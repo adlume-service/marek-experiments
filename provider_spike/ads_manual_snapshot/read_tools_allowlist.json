@@ -1,0 +1,73 @@
+{
+  "provider": "ads_manual_snapshot",
+  "created_at": "2026-05-11",
+  "owner": "CTO",
+  "default_deny": true,
+  "max_allowed_tier": "T1",
+  "policy": "FAZA 3 allows read-only provider evidence only. No auto-write to Google Ads, Meta Ads, GTM, GA4, Slack, Teams, or mail.",
+  "candidate_tools_to_review": [
+    {
+      "tool_name": "google_ads_manual_snapshot.load",
+      "capability": "Read sanitized Google Ads aggregate snapshot from LUMY_GOOGLE_ADS_SNAPSHOT_PATH.",
+      "provider": "local_file",
+      "read_or_write": "read",
+      "required_auth_scopes": [],
+      "sample_response_path": "provider_spike/ads_manual_snapshot/sample_google_ads_snapshot.json",
+      "notes": "No OAuth, no network, no write action."
+    },
+    {
+      "tool_name": "meta_ads_manual_snapshot.load",
+      "capability": "Read sanitized Meta Ads aggregate snapshot from LUMY_META_ADS_SNAPSHOT_PATH.",
+      "provider": "local_file",
+      "read_or_write": "read",
+      "required_auth_scopes": [],
+      "sample_response_path": "provider_spike/ads_manual_snapshot/sample_meta_ads_snapshot.json",
+      "notes": "No OAuth, no network, no write action."
+    },
+    {
+      "tool_name": "google_ads_api.search",
+      "capability": "Future live Google Ads report read.",
+      "provider": "google_ads_api",
+      "read_or_write": "read",
+      "required_auth_scopes": [
+        "https://www.googleapis.com/auth/adwords"
+      ],
+      "sample_response_path": "",
+      "notes": "Not implemented. Google Ads API also needs developer token and approval."
+    }
+  ],
+  "allowed_tools": [
+    {
+      "tool_name": "google_ads_manual_snapshot.load",
+      "reason": "Local read-only file adapter with no external side effects."
+    },
+    {
+      "tool_name": "meta_ads_manual_snapshot.load",
+      "reason": "Local read-only file adapter with no external side effects."
+    }
+  ],
+  "blocked_tools": [
+    {
+      "tool_name": "google_ads_api.search",
+      "reason": "Needs OAuth/API credentials, developer token, and cloud-safety approval before production use."
+    },
+    {
+      "tool_name": "meta_marketing_api.insights",
+      "reason": "Needs Meta app permissions/OAuth verification and separate allowlist."
+    },
+    {
+      "tool_name": "google_ads_api.mutate",
+      "reason": "Write action / high-risk / not needed for MVP."
+    },
+    {
+      "tool_name": "meta_marketing_api.create_or_update",
+      "reason": "Write action / high-risk / not needed for MVP."
+    }
+  ],
+  "required_kill_switches": {
+    "token_revoke_path_known": false,
+    "endpoint_rotate_path_known": true,
+    "paid_plan_cancel_path_known": false
+  },
+  "approval_required_before_use": false
+}

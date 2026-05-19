@@ -1,0 +1,33 @@
+{
+  "source": "meta_ads_manual_snapshot",
+  "ad_account_id": "act_123456789",
+  "currency": "PLN",
+  "date_range": {
+    "start_date": "2026-05-01",
+    "end_date": "2026-05-10"
+  },
+  "metrics": {
+    "spend": 400,
+    "impressions": 18000,
+    "clicks": 300,
+    "results": 10,
+    "cost_per_result": 40
+  },
+  "top_campaigns": [
+    {
+      "campaign": "Prospecting - Broad",
+      "spend": 250,
+      "clicks": 180,
+      "results": 7,
+      "cost_per_result": 35.71
+    },
+    {
+      "campaign": "Retargeting - Visitors",
+      "spend": 120,
+      "clicks": 95,
+      "results": 3,
+      "cost_per_result": 40
+    }
+  ],
+  "exported_at": "2026-05-11T12:15:00.000Z"
+}

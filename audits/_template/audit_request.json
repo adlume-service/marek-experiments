@@ -1,0 +1,25 @@
+{
+  "audit_id": "YYYY-MM-DD_company-slug",
+  "created_at": "YYYY-MM-DDTHH:MM:SS+02:00",
+  "status": "created",
+  "user": {
+    "name": null,
+    "email": "",
+    "company": null
+  },
+  "company_url": "",
+  "return_channel": "mail",
+  "return_target": "",
+  "consent": {
+    "can_analyze_ads_data": false,
+    "can_contact_external_tester": false,
+    "can_use_provider_oauth": false
+  },
+  "provided_files": [
+    {
+      "type": "ads_csv",
+      "path": "ads_export.csv"
+    }
+  ],
+  "notes": null
+}

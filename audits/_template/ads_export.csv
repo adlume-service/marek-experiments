@@ -1,0 +1,3 @@
+platform,account_name,campaign_name,status,spend,currency,impressions,clicks,conversions,conversion_value,landing_page_url,date_range,source_row
+google_ads,Example Account,Example Search Campaign,active,0,PLN,0,0,[BRAK DANYCH],,https://example.com,YYYY-MM-DD..YYYY-MM-DD,manual_row_1
+meta_ads,Example Account,Example Meta Campaign,active,0,PLN,0,0,[BRAK DANYCH],,https://example.com,YYYY-MM-DD..YYYY-MM-DD,manual_row_2

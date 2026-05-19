@@ -1,0 +1,498 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AdLume Vision MVP</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <div class="brand-scene" aria-hidden="true">
+      <video class="brand-scene-video" autoplay muted loop playsinline preload="metadata">
+        <source src="assets/adlume-bg-flow.mp4" type="video/mp4">
+        <source src="assets/adlume-bg.webm" type="video/webm">
+      </video>
+    </div>
+
+    <header class="brand-bar">
+      <img src="assets/adlume-logo.svg" alt="AdLume" class="logo">
+    </header>
+
+    <main>
+      <section class="screen active" id="start-screen" aria-label="Start">
+        <div class="operator-home single-home">
+          <section class="single-command" aria-label="Run website audit">
+            <h1>From first click to campaign in minutes. <span>Try for free.</span></h1>
+            <form id="intake-form" class="command-form">
+              <label class="sr-only" for="website-url">Website URL</label>
+              <div class="command-glass">
+                <div class="command-row">
+                  <input id="website-url" type="url" value="https://adlume.co" autocomplete="url" required>
+                  <div class="command-actions">
+                    <button class="primary-action" id="run-site-audit" type="submit">Run site audit</button>
+                    <span class="full-audit-button-wrap" data-tooltip="Connect Google Ads or Meta Ads to unlock spend and campaign data. Slack handles operator updates.">
+                      <button class="secondary-action connected-audit-action" id="run-full-audit" type="button" disabled>Run full audit</button>
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <p class="trust-line">No credit card required.</p>
+              <div class="starter-tools" aria-label="Integrations">
+                <div class="starter-tools-head">
+                  <div>
+                    <span>Integrations</span>
+                    <strong id="starter-tools-summary">Website scan works without connections.</strong>
+                  </div>
+                  <button class="tester-reset-action" id="reset-demo-state" type="button">Reset</button>
+                </div>
+                <div class="starter-tool-section">
+                  <div class="starter-tool-section-head">
+                    <span>Full audit</span>
+                    <em>Data sources</em>
+                  </div>
+                  <div class="starter-tool-grid full-audit-tools">
+                    <button class="starter-tool-card" type="button" data-start-tool="Google Ads" data-default-status="">
+                      <span class="integration-logo logo-google-ads" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" focusable="false"><path class="ads-blue" d="M9.6 4.4 3.3 15.4a3.3 3.3 0 0 0 5.7 3.3L15.3 7.8A3.3 3.3 0 0 0 9.6 4.4Z"></path><path class="ads-green" d="M14.3 4.4a3.3 3.3 0 0 1 4.5 1.2l3.9 6.8a3.3 3.3 0 1 1-5.7 3.3L13.1 8.9a3.3 3.3 0 0 1 1.2-4.5Z"></path><circle class="ads-yellow" cx="6.2" cy="17.2" r="3.2"></circle></svg>
+                      </span>
+                      <strong>Google Ads</strong>
+                      <em></em>
+                    </button>
+                    <button class="starter-tool-card" type="button" data-start-tool="Meta Ads" data-default-status="">
+                      <span class="integration-logo logo-meta" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" focusable="false"><path d="M4 14.1C4.9 9.7 7 6.5 9.4 6.5c1.5 0 2.7 1 4.1 3.1 1.4-2.1 2.6-3.1 4.1-3.1 2.4 0 4.5 3.2 5.4 7.6.6 3-.2 4.9-2.1 4.9-1.5 0-2.8-1.1-5.1-4.2l-2.3-3.1-2.3 3.1C8.9 17.9 7.6 19 6.1 19c-1.9 0-2.7-1.9-2.1-4.9Z"></path></svg>
+                      </span>
+                      <strong>Meta Ads</strong>
+                      <em></em>
+                    </button>
+                  </div>
+                </div>
+                <div class="starter-tool-section">
+                  <div class="starter-tool-section-head">
+                    <span>Communication</span>
+                    <em>Updates</em>
+                  </div>
+                  <div class="starter-tool-grid communication-tools">
+                    <button class="starter-tool-card" id="start-slack-tool" type="button" data-start-tool="Slack" data-default-status="">
+                      <span class="integration-logo logo-slack" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" focusable="false"><path class="slack-a" d="M9.2 3a2 2 0 0 1 0 4h-2a2 2 0 1 1 0-4h2Z"></path><path class="slack-b" d="M21 9.2a2 2 0 0 1-4 0v-2a2 2 0 1 1 4 0v2Z"></path><path class="slack-c" d="M14.8 21a2 2 0 0 1 0-4h2a2 2 0 1 1 0 4h-2Z"></path><path class="slack-d" d="M3 14.8a2 2 0 0 1 4 0v2a2 2 0 1 1-4 0v-2Z"></path><path class="slack-b" d="M11 5a2 2 0 0 1 4 0v6h-4V5Z"></path><path class="slack-c" d="M19 11a2 2 0 0 1 0 4h-6v-4h6Z"></path><path class="slack-d" d="M13 19a2 2 0 0 1-4 0v-6h4v6Z"></path><path class="slack-a" d="M5 13a2 2 0 0 1 0-4h6v4H5Z"></path></svg>
+                      </span>
+                      <strong>Slack</strong>
+                      <em id="start-slack-status"></em>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </form>
+          </section>
+        </div>
+      </section>
+
+      <section class="screen" id="connect-screen" aria-label="Connect integrations">
+        <div class="tool-layout minimal-tool-layout">
+          <div class="tool-header compact-header">
+            <p class="kicker">Integrations</p>
+            <h1>Connect what Lumy can use now.</h1>
+            <p class="lead">Website scan works now. Slack is live OAuth. Google Ads and Meta Ads are the read-only account sources.</p>
+          </div>
+
+          <section class="connect-board simple-connect" aria-label="Integrations">
+            <div class="setup-summary simple-summary">
+              <div>
+                <span class="section-label soft">Source readiness</span>
+                <h2>Connect read-only sources.</h2>
+                <p id="unlock-summary">Website scan is ready. Optional tools can be marked as connected.</p>
+              </div>
+              <div class="setup-meter">
+                <div class="progress-ring" aria-label="Source connection progress">
+                  <strong id="tool-count">0/3</strong>
+                </div>
+              </div>
+            </div>
+
+            <div class="simple-tool-grid">
+              <button class="audit-tool-card simple-tool recommended" id="connect-slack-button" type="button" data-audit-tool="Slack">
+                <span class="connector-icon meta">S</span>
+                <strong>Connect to Slack</strong>
+                <em id="slack-card-status"></em>
+              </button>
+              <button class="audit-tool-card simple-tool recommended" type="button" data-audit-tool="Meta Ads">
+                <span class="connector-icon meta">M</span>
+                <strong>Meta Ads</strong>
+                <em>Primary source</em>
+              </button>
+              <button class="audit-tool-card simple-tool recommended" type="button" data-audit-tool="Google Ads">
+                <span class="connector-icon google">G</span>
+                <strong>Google Ads</strong>
+                <em>Primary source</em>
+              </button>
+            </div>
+
+            <div class="demo-data-panel">
+              <div class="section-head">
+                <div>
+                  <span class="section-label">Live run</span>
+                  <h3>Lumy will fetch the URL and generate this audit now</h3>
+                </div>
+                <span class="api-status" id="api-status">checking</span>
+              </div>
+              <p id="provider-status">MCP provider: not configured yet. This build uses live website scrape + screenshot + LLM/fallback audit.</p>
+            </div>
+
+            <div class="result-actions simple-actions">
+              <button class="secondary-action" id="back-to-start" type="button">Back</button>
+              <button class="secondary-action" id="skip-connect" type="button">Run website only</button>
+              <button class="primary-action" id="start-audit-button" type="button">Run Lumy</button>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section class="screen" id="loading-screen" aria-label="Analysis">
+        <div class="loading-card">
+          <div class="lumy-orb">
+            <img src="assets/adlume-sygnet.svg" alt="">
+          </div>
+          <p class="kicker">Lumy is working</p>
+          <h2 id="loading-title">Fetching the website.</h2>
+          <div class="loading-track">
+            <div class="loading-progress" id="loading-progress"></div>
+          </div>
+          <div class="analysis-steps">
+            <span data-analysis-step="url">Fetch</span>
+            <span data-analysis-step="tracking">Extract</span>
+            <span data-analysis-step="google">Screenshot</span>
+            <span data-analysis-step="meta">AI audit</span>
+            <span data-analysis-step="roadmap">Fixes</span>
+          </div>
+          <p class="loading-note" id="loading-note">Lumy is pulling public page data and preparing operator tasks.</p>
+          <div class="handoff-note">
+            <span></span>
+            <strong>Using: <em id="loading-channel-label">Website scan</em></strong>
+          </div>
+        </div>
+      </section>
+
+      <section class="screen" id="result-screen" aria-label="Audit result">
+        <div class="audit-workbench-layout with-sidebar">
+          <aside class="result-sidebar" aria-label="Audit workspace navigation">
+            <button class="result-nav-item active" type="button" data-result-view="audit" aria-current="page">
+              <span>Audit</span>
+              <em>Current state</em>
+            </button>
+            <button class="result-nav-item" type="button" data-result-view="plan">
+              <span>Fixes</span>
+              <em>Safe queue</em>
+            </button>
+            <button class="result-nav-item" type="button" data-result-view="integrations">
+              <span>Integrations</span>
+              <em>Sources</em>
+            </button>
+            <button class="result-nav-item" type="button" data-result-view="context">
+              <span>Context</span>
+              <em>Company facts</em>
+            </button>
+          </aside>
+
+          <section class="audit-workbench-shell">
+            <header class="audit-workbench-header" hidden>
+              <div>
+                <span>Audit ready</span>
+                <h2 id="audit-headline">Run an audit first</h2>
+                <p id="audit-summary-text">Review the current state by source. Queue only the fixes you want.</p>
+              </div>
+            </header>
+
+            <div class="result-view active" data-result-panel="audit">
+              <section class="audit-score-card" aria-label="Audit scorecard">
+                <div class="audit-score-hero">
+                  <div class="audit-score-title-block">
+                    <span>Results for</span>
+                    <h3 id="audit-score-title">Run an audit first</h3>
+                  <p id="audit-score-copy">Lumy will score what needs attention before campaign decisions.</p>
+                  </div>
+                  <div class="audit-score-gauge" id="audit-score-gauge" style="--score: 0" data-band="waiting">
+                    <strong id="audit-score-value">--</strong>
+                    <span id="audit-score-label">Waiting</span>
+                  </div>
+                </div>
+                <div class="audit-section-grid" id="audit-section-grid">
+                  <p>Run an audit to see scored sections and pass/fail checks.</p>
+                </div>
+              </section>
+
+              <section class="audit-next-action-card" aria-label="Next audit action">
+                <div>
+                  <span>Next</span>
+                  <h3>Choose what Lumy should fix</h3>
+                  <p id="audit-next-action-copy">Turn failed checks into a short, approval-gated task queue.</p>
+                </div>
+                <div class="audit-next-actions">
+                  <button class="secondary-action compact" id="download-pdf-button" type="button">Download PDF</button>
+                  <button class="primary-action compact" id="audit-to-plan-button" type="button">Fix issues</button>
+                </div>
+              </section>
+
+              <section class="audit-tabs-card" aria-label="Audit source tabs">
+                <div class="workbench-section-head">
+                  <div>
+                    <span>Source drill-down</span>
+                    <h3 id="audit-state-summary">Waiting for audit</h3>
+                  </div>
+                </div>
+                <div class="audit-source-tabs" role="tablist" aria-label="Audit sources">
+                  <button class="audit-source-tab active" type="button" role="tab" data-audit-tab="website">Website</button>
+                  <button class="audit-source-tab" type="button" role="tab" data-audit-tab="meta">Meta Ads</button>
+                  <button class="audit-source-tab" type="button" role="tab" data-audit-tab="google">Google Ads</button>
+                  <button class="audit-source-tab" type="button" role="tab" data-audit-tab="analytics">Website tracking</button>
+                </div>
+                <div class="audit-tab-panel" id="audit-tab-panel">
+                  <p>Run an audit to see source-level findings.</p>
+                </div>
+              </section>
+            </div>
+
+            <div class="result-view" data-result-panel="plan" hidden>
+              <section class="result-plan-card" aria-label="Fix queue">
+                <div class="result-plan-head">
+                  <div>
+                    <span>Fix queue</span>
+                    <h3 id="result-plan-title">Waiting for audit</h3>
+                    <p id="result-plan-copy">Run an audit to choose the first safe fixes.</p>
+                  </div>
+                </div>
+                <div class="result-plan-summary" id="result-plan-summary">
+                  <p>No fixes yet.</p>
+                </div>
+                <div class="workflow-strip" aria-label="Fix approval workflow">
+                  <div class="workflow-step active">
+                    <span>01</span>
+                    <strong>Select</strong>
+                    <p>Choose the checks Lumy should work on.</p>
+                  </div>
+                  <div class="workflow-step">
+                    <span>02</span>
+                    <strong>Approve</strong>
+                    <p>Create safe tasks and local artifacts.</p>
+                  </div>
+                  <div class="workflow-step">
+                    <span>03</span>
+                    <strong>Prepare</strong>
+                    <p>Lumy drafts checklists, notes, and follow-up work.</p>
+                  </div>
+                  <div class="workflow-step">
+                    <span>04</span>
+                    <strong>Review</strong>
+                    <p>You decide what gets marked done or blocked.</p>
+                  </div>
+                </div>
+                <div class="fix-queue-controls" id="fix-queue-controls" hidden>
+                  <button class="secondary-action compact" id="fix-select-all-button" type="button">Select all</button>
+                  <button class="secondary-action compact" id="fix-clear-selection-button" type="button">Clear all</button>
+                </div>
+                <div class="roadmap-accordion-list result-plan-list" id="result-plan-list">
+                  <details class="roadmap-accordion" open>
+                    <summary>
+                      <span class="plan-step-badge">01</span>
+                      <div>
+                        <strong>Run an audit first</strong>
+                        <em>Build fixes from the scorecard.</em>
+                      </div>
+                      <span class="plan-step-effort">--</span>
+                    </summary>
+                    <div class="roadmap-accordion-body">
+                      <p>Build fixes from the scorecard.</p>
+                    </div>
+                  </details>
+                </div>
+                <div class="plan-comms-card" id="plan-comms-card">
+                  <div>
+                    <span>Chat updates</span>
+                    <strong>Want updates outside the dashboard?</strong>
+                    <p>Connect Slack and Lumy will send progress there.</p>
+                  </div>
+                  <div class="plan-comms-actions">
+                    <button class="secondary-action compact" id="plan-slack-button" type="button">Connect Slack</button>
+                  </div>
+                </div>
+                <div class="plan-approval-gate">
+                  <div>
+                    <span>Approval gate</span>
+                    <strong>Approve selected fixes.</strong>
+                    <p id="roadmap-next-copy">Creates a task board and local artifacts. No ad account writes.</p>
+                  </div>
+                  <button class="secondary-action" id="roadmap-next-button" type="button">Approve fixes</button>
+                </div>
+              </section>
+            </div>
+
+            <div class="result-view" data-result-panel="integrations" hidden>
+              <section class="result-integrations-card" aria-label="Connected sources">
+                <div class="workbench-section-head">
+                  <div>
+                    <span>Integrations</span>
+                    <h3>Sources Lumy can use</h3>
+                    <p>Read-only evidence sources for the next audit. Account writes stay approval-gated.</p>
+                  </div>
+                </div>
+                <div class="result-integration-grid" id="result-integrations-panel">
+                  <p>Loading integration status.</p>
+                </div>
+              </section>
+            </div>
+
+            <div class="result-view" data-result-panel="context" hidden>
+              <section class="company-context-card" aria-label="Company context">
+                <div class="workbench-section-head">
+                  <div>
+                    <span>Company context</span>
+                    <h3>What Lumy knows about this company</h3>
+                    <p>Facts inferred from the website and connected accounts. Confirm or fill the gaps before deeper automation.</p>
+                  </div>
+                </div>
+                <div class="company-context-panel" id="company-context-panel">
+                  <p>Run an audit to generate company context.</p>
+                </div>
+              </section>
+            </div>
+
+          </section>
+        </div>
+
+        <div class="floating-chat" id="floating-chat" aria-live="polite">
+          <button class="floating-chat-toggle" id="floating-chat-toggle" type="button" aria-expanded="false" aria-controls="floating-chat-panel">
+            <span>Ask Lumy</span>
+          </button>
+          <aside class="floating-chat-panel" id="floating-chat-panel" aria-label="Ask Lumy" aria-hidden="true">
+            <div class="floating-chat-head">
+              <div>
+                <span>Discuss</span>
+                <strong>Ask Lumy</strong>
+              </div>
+              <button class="floating-chat-close" id="floating-chat-close" type="button" aria-label="Close chat">Close</button>
+            </div>
+            <div class="quick-question-row compact" aria-label="Suggested audit questions">
+              <button type="button" data-chat-prompt="What should I fix first?">First fix?</button>
+              <button type="button" data-chat-prompt="What data is missing?">Missing data?</button>
+              <button type="button" data-chat-prompt="Can I make budget decisions from this audit?">Budget ready?</button>
+            </div>
+            <div class="chat-feed" id="chat-feed">
+              <div class="message lumy">
+                <p>Ask what to fix first, what data is missing, or whether this audit is enough for budget decisions.</p>
+              </div>
+            </div>
+            <form class="chat-form" id="chat-form">
+              <input id="chat-input" type="text" placeholder="Ask about this audit">
+              <button class="chat-submit" type="submit">Send</button>
+            </form>
+          </aside>
+        </div>
+      </section>
+
+      <section class="screen" id="implementation-screen" aria-label="Lumy work board">
+        <div class="implementation-workbench-layout with-sidebar">
+          <aside class="result-sidebar implementation-sidebar" aria-label="Lumy workspace navigation">
+            <button class="result-nav-item" type="button" data-implementation-view="audit">
+              <span>Audit</span>
+              <em>Current state</em>
+            </button>
+            <button class="result-nav-item" type="button" data-implementation-view="plan">
+              <span>Fixes</span>
+              <em>Selected work</em>
+            </button>
+            <button class="result-nav-item active" type="button" data-implementation-view="implementation" aria-current="page">
+              <span>Lumy</span>
+              <em>Work board</em>
+            </button>
+            <button class="result-nav-item" type="button" data-implementation-view="integrations">
+              <span>Sources</span>
+              <em>Read-only</em>
+            </button>
+          </aside>
+
+          <div class="roadmap-layout repair-roadmap">
+            <header class="roadmap-hero">
+              <div>
+                <span class="section-label" id="execution-label">Lumy active</span>
+                <h1 id="execution-hero-title">Lumy is working.</h1>
+                <p id="execution-copy">Approved fixes became local drafts and checklists. External account changes stay blocked.</p>
+              </div>
+              <button class="secondary-action" id="edit-plan-button" type="button">Back to fixes</button>
+            </header>
+
+            <section class="roadmap-plan-card" aria-label="Lumy work board">
+              <div class="roadmap-plan-head">
+                <div>
+                  <span>Operator board</span>
+                  <h2 id="execution-title">Task board</h2>
+                  <p id="roadmap-board-copy">Lumy prepares local artifacts only. You decide what is reviewed, held, or done.</p>
+                </div>
+                <button class="secondary-action compact" id="run-watch-button" type="button">Check now</button>
+              </div>
+              <div class="lumy-work-note" aria-label="Lumy operating rules">
+                <span>How Lumy works</span>
+                <p>Tasks move as Lumy works. API or human blockers land in Needs action.</p>
+              </div>
+              <div class="approval-outcomes" id="approval-outcome-list" aria-label="Approval outcome" hidden></div>
+              <div class="plan-comms-card" id="execution-comms-card" hidden>
+                <div>
+                  <span>Chat updates</span>
+                  <strong>Want updates outside the dashboard?</strong>
+                  <p>Connect Slack and Lumy will send progress there.</p>
+                </div>
+                <div class="plan-comms-actions">
+                  <button class="secondary-action compact" id="execution-slack-button" type="button">Connect Slack</button>
+                </div>
+              </div>
+              <div class="watch-report-panel" id="watch-report-panel" hidden></div>
+              <div class="roadmap-accordion-list" id="task-status-list">
+                <details class="roadmap-accordion" open>
+                  <summary>
+                    <span class="plan-step-badge">01</span>
+                    <div>
+                      <strong>Run an audit first</strong>
+                      <em>Today · Critical</em>
+                    </div>
+                    <span class="plan-step-effort">--</span>
+                  </summary>
+                  <div class="roadmap-accordion-body">
+                    <p>Run an audit and select fixes first.</p>
+                  </div>
+                </details>
+              </div>
+            </section>
+
+            <div class="visually-hidden" id="console-state">waiting</div>
+            <div class="visually-hidden" id="activity-feed"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="task-modal" id="task-modal" role="dialog" aria-modal="true" aria-labelledby="task-modal-title" hidden>
+    <button class="task-modal-backdrop" type="button" data-task-modal-close aria-label="Close task details"></button>
+    <section class="task-modal-panel" aria-label="Task details">
+      <div class="task-modal-head">
+        <div>
+          <span id="task-modal-status">Task</span>
+          <h2 id="task-modal-title">Task details</h2>
+        </div>
+        <button class="task-modal-close" id="task-modal-close" type="button">Close</button>
+      </div>
+      <p id="task-modal-summary">Open a task to see what Lumy is doing.</p>
+      <div class="task-modal-body" id="task-modal-body"></div>
+      <div class="task-modal-actions">
+        <button class="task-action-button" id="task-modal-done" type="button">Mark done</button>
+        <button class="task-action-button block" id="task-modal-hold" type="button">Hold</button>
+      </div>
+    </section>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>

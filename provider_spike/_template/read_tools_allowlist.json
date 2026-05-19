@@ -1,0 +1,32 @@
+{
+  "provider": "",
+  "created_at": "YYYY-MM-DD",
+  "owner": "",
+  "default_deny": true,
+  "max_allowed_tier": "T1",
+  "policy": "May MVP allows read-only and draft tools only. No auto-write to Meta, Google Ads, GTM, GA4, Slack, or mail.",
+  "candidate_tools_to_review": [
+    {
+      "tool_name": "",
+      "capability": "",
+      "provider": "",
+      "read_or_write": "read|draft|write",
+      "required_auth_scopes": [],
+      "sample_response_path": "",
+      "notes": ""
+    }
+  ],
+  "allowed_tools": [],
+  "blocked_tools": [
+    {
+      "tool_name": "",
+      "reason": "write action / high-risk / not needed for May MVP"
+    }
+  ],
+  "required_kill_switches": {
+    "token_revoke_path_known": false,
+    "endpoint_rotate_path_known": false,
+    "paid_plan_cancel_path_known": false
+  },
+  "approval_required_before_use": true
+}
