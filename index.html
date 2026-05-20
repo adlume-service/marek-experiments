@@ -384,18 +384,40 @@
                 <div>
                   <span>Dashboard</span>
                   <h2 id="execution-title">Lumy status</h2>
-                  <p id="roadmap-board-copy">Track the work in progress.</p>
+                  <p id="roadmap-board-copy">Daily view of Lumy's work.</p>
                 </div>
                 <button class="secondary-action compact" id="run-watch-button" type="button">Check now</button>
               </div>
               <div class="lumy-work-note" aria-label="Lumy operating rules">
-                <span>How Lumy works</span>
-                <p>Lumy handles the work. Account changes ask for approval first.</p>
+                <span>Rule</span>
+                <p>Lumy works in the background. Account changes wait for approval.</p>
+              </div>
+              <div class="dashboard-work-grid" id="dashboard-work-grid" aria-label="Lumy work summary">
+                <article class="dashboard-work-card" data-dashboard-summary="doing">
+                  <span>Doing</span>
+                  <strong>0</strong>
+                  <p>Waiting for approved work.</p>
+                </article>
+                <article class="dashboard-work-card" data-dashboard-summary="needs_approval">
+                  <span>Needs approval</span>
+                  <strong>0</strong>
+                  <p>No blocker.</p>
+                </article>
+                <article class="dashboard-work-card" data-dashboard-summary="watching">
+                  <span>Watching</span>
+                  <strong>0</strong>
+                  <p>No recurring checks.</p>
+                </article>
+                <article class="dashboard-work-card" data-dashboard-summary="done">
+                  <span>Done</span>
+                  <strong>0</strong>
+                  <p>Nothing finished yet.</p>
+                </article>
               </div>
               <section class="operator-wow-card execution" id="execution-action-registry" aria-label="Lumy status">
                 <span>Lumy status</span>
                 <h4>Waiting for approved work.</h4>
-                <p>After approval, Lumy shows the short version here and sends the same update to Slack.</p>
+                <p>Approve actions first.</p>
               </section>
               <div class="approval-outcomes" id="approval-outcome-list" aria-label="Approval outcome" hidden></div>
               <div class="plan-comms-card" id="execution-comms-card" hidden>

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-05-20 - Local: dashboard as daily Lumy work view
+
+- Changed the post-approval Dashboard into a daily work surface with `Doing`, `Needs approval`, `Watching`, and `Done` summaries.
+- Made existing approved executions open the Dashboard by default when an `audit_id` is loaded without an explicit result view.
+- Removed the long Slack preview from the Dashboard status card and kept the top status focused on the current Lumy action.
+- Changed `Check now` to run the watch check without sending Slack by default; the report still returns Slack-ready copy.
+- Updated source-of-truth docs to state that audit is a first-run/periodic health check, while Dashboard is the recurring work view.
+- Local only: no Cloud Run deploy, no Slack send, no provider mutation, and no ad/tracking account write.
+
 ## 2026-05-19 - Production deploy: functional taskboard lifecycle
 
 - Deployed source commit `8067b36` to Cloud Run revision `adlume-vision-mvp-00038-6hx`; it is serving 100% of traffic at `https://adlume-vision-mvp-tf5xtxpx3a-lm.a.run.app`.

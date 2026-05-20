@@ -16,6 +16,8 @@ Nowy kierunek:
 
 To nie ma byc kolejny dashboard dla klienta. Dashboard jest kokpitem i logiem pracy. Glowna interakcja klienta i operatora ma sie dziac w Slacku, mailu albo innym komunikatorze.
 
+Po pierwszym audycie i pierwszych fixach dashboard ma byc codziennym widokiem pracy Lumy'ego: co robi, co czeka na approval, co jest monitorowane i co zostalo zakonczone. Audyt pozostaje takeover/health-checkiem uruchamianym na starcie i okresowo, ale nie powinien byc stalym centrum produktu.
+
 Nowy krytyczny wymog:
 
 > Lumy ma tlumaczyc techniczne decyzje performance marketingowe na jasny jezyk biznesowy dla nietechnicznego end-customera.

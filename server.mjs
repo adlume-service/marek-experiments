@@ -4327,10 +4327,10 @@ export function operatorSlackMessage(event, context = {}) {
     const report = context.report || {};
     const first = report.checks?.[0];
     return [
-      `I need a decision for ${report.audit_id || "the latest audit"}.`,
+      `I found something to approve in ${report.audit_id || "the latest audit"}.`,
       `Status: ${report.status || "unknown"} (${report.summary?.checks || 0} checks)`,
-      first ? `Top issue: ${first.title}` : "No critical issue found.",
-      first?.next ? `Needed: ${first.next}` : "",
+      first ? `Issue: ${first.title}` : "No critical issue found.",
+      first?.next ? `I can handle the next step after approval: ${first.next}` : "",
       "No ad account changes were made.",
     ].filter(Boolean).join("\n");
   }
@@ -5647,10 +5647,10 @@ export function buildWatchReport(audit = {}, context = {}, approval = null, slac
 export function watchSlackMessage(report = {}) {
   const first = report.checks?.[0];
   return [
-    `Lumy check for ${report.audit_id || "the latest audit"}.`,
+    `Lumy checked ${report.audit_id || "the latest audit"}.`,
     `Status: ${report.status || "unknown"} (${report.summary?.checks || 0} checks)`,
-    first ? `Top issue: ${first.title}` : "No critical issue found.",
-    first?.next ? `Needed: ${first.next}` : "",
+    first ? `I found: ${first.title}` : "No critical issue found.",
+    first?.next ? `I can handle the next step after approval: ${first.next}` : "",
     "No ad account changes were made.",
   ].filter(Boolean).join("\n");
 }

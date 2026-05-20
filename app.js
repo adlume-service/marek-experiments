@@ -108,6 +108,7 @@ const executionSlackButton = document.querySelector("#execution-slack-button");
 const runWatchButton = document.querySelector("#run-watch-button");
 const watchReportPanel = document.querySelector("#watch-report-panel");
 const executionActionRegistry = document.querySelector("#execution-action-registry");
+const dashboardWorkGrid = document.querySelector("#dashboard-work-grid");
 const memoryList = document.querySelector("#memory-list");
 const toast = document.querySelector("#toast");
 const taskModal = document.querySelector("#task-modal");
@@ -767,14 +768,10 @@ function renderExecutionOperatorModel(payload = {}) {
     const summary = firstTask?.execution?.artifact?.summary
       || firstTask?.execution?.result
       || (payload.audit_id ? "Lumy is preparing the approved work." : "Approve a fix to start.");
-    const slackPreview = payload.slack_message
-      ? `<pre class="slack-preview">${escapeHtml(shortText(payload.slack_message, 420))}</pre>`
-      : "";
     executionActionRegistry.innerHTML = `
-      <span>Status</span>
+      <span>Now</span>
       <h4>${escapeHtml(title)}</h4>
       <p>${escapeHtml(summary)}</p>
-      ${slackPreview}
     `;
   }
   if (consoleState) consoleState.textContent = `operator model ready for ${payload.audit_id || "mock audit"}`;
@@ -2131,6 +2128,8 @@ async function hydrateSharedStateFromUrl() {
       else if (requestedView) {
         showScreen("result");
         setResultView(requestedView);
+      } else {
+        showScreen("implementation");
       }
     } else if (payload.audit && (window.location.hash === "#implementation" || window.location.hash === "#result" || requestedView)) {
       showScreen("result");
@@ -2297,7 +2296,7 @@ async function runWatchReport() {
     const response = await fetch("/api/watch/run", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ audit_id: auditId, notify: true }),
+      body: JSON.stringify({ audit_id: auditId, notify: false }),
     });
     const payload = await response.json();
     if (!response.ok) throw new Error(payload.error || "Watch check failed.");
@@ -2647,6 +2646,77 @@ function executionTaskWorkDetail(task = {}) {
     return `Prepares the next step, then asks for human review before marking it done.${writePolicy}`;
   }
   return `Turns the selected issue into the smallest safe operator action Lumy can prepare now.${writePolicy}`;
+}
+
+function isWatchingTask(task = {}) {
+  return task.type === "recurring_watch" || task.execution?.adapter?.kind === "recurring_watch";
+}
+
+function dashboardWorkBuckets(tasks = []) {
+  const buckets = {
+    doing: [],
+    needs_approval: [],
+    watching: [],
+    done: [],
+  };
+  tasks
+    .filter((task) => task.type !== "send_slack_update")
+    .forEach((task) => {
+      const status = executionTaskStatus(task);
+      if (status === "done") {
+        buckets.done.push(task);
+        return;
+      }
+      if (isWatchingTask(task)) {
+        buckets.watching.push(task);
+        return;
+      }
+      if (status === "needs_action") {
+        buckets.needs_approval.push(task);
+        return;
+      }
+      buckets.doing.push(task);
+    });
+  return buckets;
+}
+
+function dashboardTaskLabel(task = {}, fallback = "") {
+  return repairTaskTitle(task, 0) || task.title || fallback;
+}
+
+function updateDashboardWorkCard(key, count, copy) {
+  const card = dashboardWorkGrid?.querySelector(`[data-dashboard-summary="${key}"]`);
+  if (!card) return;
+  const strong = card.querySelector("strong");
+  const paragraph = card.querySelector("p");
+  if (strong) strong.textContent = String(count);
+  if (paragraph) paragraph.textContent = copy;
+  card.dataset.count = String(count);
+}
+
+function renderDashboardWorkSummary(payload = {}) {
+  if (!dashboardWorkGrid) return;
+  const buckets = dashboardWorkBuckets(payload.tasks || []);
+  updateDashboardWorkCard(
+    "doing",
+    buckets.doing.length,
+    buckets.doing.length ? dashboardTaskLabel(buckets.doing[0], "Work in progress.") : "No active fix.",
+  );
+  updateDashboardWorkCard(
+    "needs_approval",
+    buckets.needs_approval.length,
+    buckets.needs_approval.length ? dashboardTaskLabel(buckets.needs_approval[0], "Waiting for approval.") : "No blocker.",
+  );
+  updateDashboardWorkCard(
+    "watching",
+    buckets.watching.length,
+    buckets.watching.length ? dashboardTaskLabel(buckets.watching[0], "Recurring checks active.") : "No recurring checks.",
+  );
+  updateDashboardWorkCard(
+    "done",
+    buckets.done.length,
+    buckets.done.length ? dashboardTaskLabel(buckets.done[0], "Completed work.") : "Nothing finished yet.",
+  );
 }
 
 function appendTaskModalBlock(title, content) {
@@ -3416,6 +3486,7 @@ function renderExecution(payload) {
   const actionableTasks = tasks.filter((task) => task.type !== "send_slack_update");
   taskStatusList.innerHTML = "";
   renderExecutionOutcomes(tasks, slackDone, slackNeedsAttention);
+  renderDashboardWorkSummary(payload);
   taskStatusList.appendChild(renderExecutionBoard(actionableTasks));
   scheduleLumyBoardRunner(actionableTasks);
   renderExecutionOperatorModel(payload);
@@ -3423,7 +3494,7 @@ function renderExecution(payload) {
   if (roadmapBoardCopy) {
     roadmapBoardCopy.textContent = slackDone
       ? "Slack update sent."
-      : "Lumy is preparing the approved work.";
+      : "Daily view of Lumy's work.";
   }
 
   if (executionLabel) executionLabel.textContent = "Dashboard";

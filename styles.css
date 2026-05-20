@@ -4926,6 +4926,66 @@ body[data-screen="implementation"] .focused-log {
   line-height: 1.35;
 }
 
+.dashboard-work-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 0 14px;
+}
+
+.dashboard-work-card {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  min-height: 118px;
+  padding: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.dashboard-work-card[data-count="0"] {
+  opacity: 0.72;
+}
+
+.dashboard-work-card span {
+  color: rgba(255, 255, 255, 0.58);
+  font-size: 11px;
+  font-weight: 850;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.dashboard-work-card strong {
+  color: var(--white);
+  font-size: 30px;
+  line-height: 1;
+}
+
+.dashboard-work-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-work-card[data-dashboard-summary="doing"] {
+  border-color: rgba(184, 221, 255, 0.24);
+}
+
+.dashboard-work-card[data-dashboard-summary="needs_approval"] {
+  border-color: rgba(255, 214, 102, 0.24);
+}
+
+.dashboard-work-card[data-dashboard-summary="watching"] {
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.dashboard-work-card[data-dashboard-summary="done"] {
+  border-color: rgba(134, 255, 29, 0.24);
+}
+
 .approval-outcomes {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -7971,6 +8031,7 @@ body[data-screen="implementation"] .focused-log {
 
   .roadmap-summary-grid,
   .roadmap-lanes,
+  .dashboard-work-grid,
   .execution-board,
   .approval-outcomes,
   .workflow-strip {

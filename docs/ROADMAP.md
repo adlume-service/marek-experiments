@@ -20,6 +20,7 @@ The active product direction is:
 - First pilot target: Compani if ready, but the MVP must work for any ready client with accounts and access.
 - First operating mode: Marek approves every external change.
 - Main interface: Slack/email for client and operator communication; dashboard is cockpit, queue, evidence, schedule, and execution log.
+- Dashboard after approval is the daily work view: doing, needs approval, watching, and done. Audit is first-run/periodic health check, not the permanent home screen.
 - Core loop: takeover audit + recurring operator checks + approval-to-execution.
 - Recurring task taxonomy source: `data/task-taxonomy.json`, exported from `/Users/marekdabrowski/Downloads/Task list with weight.xlsx`.
 - Required client bridge: every technical action needs a plain-language business explanation for a nontechnical end customer.

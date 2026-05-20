@@ -781,7 +781,7 @@ test("operator Slack messages cover connected, ready, approved, and needs-action
       checks: [{ title: "Task queue needs a decision", next: "Approve, block, or mark the next task done." }],
     },
   });
-  assert.equal(needsAction.includes("I need a decision"), true);
+  assert.equal(needsAction.includes("I found something to approve"), true);
   assert.equal(needsAction.includes("Status: needs_attention (2 checks)"), true);
   assert.equal(needsAction.includes("No ad account changes were made."), true);
 });
