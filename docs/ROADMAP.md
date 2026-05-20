@@ -63,6 +63,12 @@ Working hypothesis:
 
 Slack/email behavior is now specified in `../LUMY_SLACK_OPERATING_MODEL_2026-05-20.md`. That file is the implementation contract for the next build step: message builder, approval parser, action proposal record, history log, mock Slack loop, and then real audit/context/task-taxonomy integration.
 
+Important 2026-05-20 clarification:
+
+> The first Slack/email update must be selected by a bottleneck selection layer, not by a hardcoded "tracking blocker" scenario.
+
+Lumy should rank candidate findings across tracking, wasted spend, campaign structure, landing page, creative, missing context, and stable-account status. Tracking wins only when the evidence says tracking is the highest-confidence blocker. If tracking is healthy, Lumy should identify the next real bottleneck instead of forcing a tracking narrative.
+
 ### Frozen product decisions
 
 - Primary customer motion: `AdLume Agency` for end customers, especially SMBs without strong in-house performance capacity.
@@ -72,6 +78,7 @@ Slack/email behavior is now specified in `../LUMY_SLACK_OPERATING_MODEL_2026-05-
 - First web touchpoint remains setup: website URL plus source connections. Dashboard/panel after setup is secondary, compact, glassmorphic, and non-operational: Workspace, Integrations, Context, and History. Workspace should push users to verify context and connect tools; Context is editable and rich; History is the safety log of Lumy changes. It stays in AdLume dark UI, is not the daily client surface, and must not show scorecards, fixes, action queues, or cockpit-style work.
 - Audit is first-run/periodic health check, not a web-panel experience. Findings, recommendations, and approvals should be communicated through Slack/email; the panel remains admin-only. After the first fixes, the recurring experience is "Lumy pings me when something matters".
 - Core loop: takeover audit + recurring operator checks + approval-to-execution.
+- First message logic: cross-source bottleneck detection, then one selected business issue, then one next action. No fixed first scenario.
 - Recurring task taxonomy source: `data/task-taxonomy.json`, exported from `/Users/marekdabrowski/Downloads/Task list with weight.xlsx`.
 - Required client bridge: every technical action needs a plain-language business explanation for a nontechnical end customer.
 - Writes are no longer a non-goal. They are allowed only through Action Registry, preview/diff where possible, explicit approval, verification, and log.
@@ -109,7 +116,11 @@ By the end of the 2-3 week MVP push, have a working operator/autopilot that can 
 
 1. Freeze the current dashboard mock unless a real usability issue appears.
 2. Use `LUMY_SLACK_OPERATING_MODEL_2026-05-20.md` as the source of truth for Slack/email behavior.
-3. Map task taxonomy categories to message types:
+3. Implement bottleneck selection before writing message templates:
+   - rank candidate findings by `severity x confidence x business_impact x fixability x safety`,
+   - choose exactly one primary bottleneck for the first Slack/email update,
+   - support `stable_account` when no urgent blocker exists.
+4. Map task taxonomy categories to message types:
    - tracking broken,
    - conversion mapping unclear,
    - search terms to exclude,
@@ -118,13 +129,13 @@ By the end of the 2-3 week MVP push, have a working operator/autopilot that can 
    - landing page issue,
    - creative issue,
    - recurring weekly summary.
-4. Define the approval payload: what the user sees, what Marek sees in MVP, what gets executed, what gets logged.
-5. Implement the first Slack-first loop on mock data:
+5. Define the approval payload: what the user sees, what Marek sees in MVP, what gets executed, what gets logged.
+6. Implement the first Slack-first loop on mock data:
    - generate one client-mode message and one operator-mode payload,
    - support `approve latest`, `reject latest`, `edit latest: ...`, `why`, `status`, `schedule weekly`, and `pause schedule`,
    - write approval/execution/history records,
    - then connect it to real audit/context data.
-6. Only after Slack behavior feels right, continue provider write research and automatic execution adapters.
+7. Only after Slack behavior feels right, continue provider write research and automatic execution adapters.
 
 Everything below this section documents the previous private-demo/read-only roadmap and remains useful implementation context, not the active product definition.
 

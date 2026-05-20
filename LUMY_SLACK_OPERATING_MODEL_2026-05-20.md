@@ -159,7 +159,76 @@ In operator mode, the same message also needs the technical payload:
 }
 ```
 
-## 6. Trigger policy
+## 6. Bottleneck selection layer
+
+Lumy must not hardcode the first finding.
+
+The first post-audit Slack/email message should come from a cross-source bottleneck diagnosis, not from a fixed scenario like "tracking blocker".
+
+Core rule:
+
+> Lumy runs a cross-source diagnosis, selects the highest-confidence business bottleneck, explains it simply, and proposes one next action.
+
+The selection order is not "tracking first every time". The selection order is:
+
+1. Can we trust the data enough to optimize?
+2. Where is money/time most likely leaking?
+3. Which issue has the clearest business impact?
+4. Which issue can Lumy safely fix or prepare now?
+5. Which issue would be risky to ignore?
+
+Use this scoring model for candidate findings:
+
+```text
+priority_score =
+  severity
+  x confidence
+  x business_impact
+  x fixability
+  x safety
+```
+
+Where:
+
+- `severity`: how much this can block performance,
+- `confidence`: how strong the evidence is,
+- `business_impact`: whether it affects leads, purchases, wasted spend, or decision quality,
+- `fixability`: whether Lumy can execute, assist, or clearly guide the fix,
+- `safety`: whether the next action can be proposed without creating unnecessary risk.
+
+### Candidate bottleneck families
+
+Lumy should choose from these families:
+
+- `tracking_untrusted`: conversion data is broken, missing, duplicated, or unverified.
+- `wasted_spend`: spend goes to irrelevant search terms, weak placements, wrong audiences, or campaigns with no business result.
+- `campaign_structure`: structure, bidding, goals, budgets, or learning state make optimization unreliable.
+- `landing_page`: paid traffic reaches a page with weak CTA, broken conversion path, low trust, or unclear offer.
+- `creative`: creative fatigue, weak angles, low relevance, or insufficient asset variety.
+- `missing_context`: Lumy lacks one business fact needed to avoid a bad recommendation.
+- `stable_account`: no urgent blocker; Lumy should report stability and one watch item, not invent drama.
+
+### Selection examples
+
+If tracking is broken and evidence is strong:
+
+> I found that we cannot reliably see which ads create real leads. I recommend fixing measurement before changing campaigns.
+
+If tracking is good but search terms waste spend:
+
+> I found searches that do not match your business. I recommend excluding the obvious irrelevant terms first.
+
+If traffic looks acceptable but the page blocks conversion:
+
+> I found a page issue that can make paid traffic less effective. I recommend fixing the main conversion path first.
+
+If the account looks stable:
+
+> The account looks stable today. I found one improvement worth watching, but no urgent action is needed.
+
+This layer is mandatory before generating the first proactive Slack/email update. Scenarios below are templates for the selected bottleneck, not a fixed order of operations.
+
+## 7. Trigger policy
 
 Lumy should ping only when there is a reason to interrupt.
 
@@ -183,7 +252,7 @@ Do not ping when:
 
 When nothing important happens, weekly summary is enough.
 
-## 7. Approval policy
+## 8. Approval policy
 
 ### MVP
 
@@ -221,24 +290,24 @@ Every approved action must create:
 - history log,
 - client-facing message if the customer should be notified.
 
-## 8. First message scenarios
+## 9. First message scenarios
 
 ### Scenario A - after setup
 
 ```text
 I have enough access to start watching the account.
 
-First I will check whether conversion tracking is reliable. If tracking is broken, I will fix that before recommending budget or campaign changes.
+First I will check the account for the biggest bottleneck: measurement, wasted spend, campaign structure, landing page, creative, or missing business context.
 ```
 
 ### Scenario B - first audit completed
 
 ```text
-I found 3 things that are blocking the account right now.
+I found the most important bottleneck in the account.
 
-The first one is measurement: we cannot reliably see which ads create real business results. I recommend fixing that before changing budgets or scaling campaigns.
+[Selected bottleneck in plain business language.]
 
-Reply `approve latest` and I will prepare the repair plan.
+Reply `approve latest` and I will prepare the next step.
 ```
 
 ### Scenario C - tracking blocker
@@ -337,7 +406,7 @@ Tracking is stable. I found one small budget leak and one creative issue worth w
 I will keep monitoring and only interrupt you if something needs a decision.
 ```
 
-## 9. Recurring cadence
+## 10. Recurring cadence
 
 Suggested starting cadence:
 
@@ -354,7 +423,7 @@ If a recurring run finds 30 issues, Lumy should not send 30 issues. It should se
 2. one safe immediate improvement,
 3. one thing to watch.
 
-## 10. Dashboard boundary
+## 11. Dashboard boundary
 
 The dashboard is not where daily work happens.
 
@@ -382,31 +451,32 @@ Not:
 
 > Open the dashboard to manage these tasks.
 
-## 11. Implementation contract
+## 12. Implementation contract
 
 The first implementation should not try to solve all provider writes.
 
 Build this sequence:
 
-1. Message builder for client mode and operator mode.
-2. Mock scenarios from section 8.
-3. Approval parser for the commands in section 7.
-4. Action proposal record with payload from section 5.
-5. History log write.
-6. Slack command loop on mock data.
-7. Connect message builder to real audit/context/task taxonomy.
-8. Then connect execution adapters.
+1. Bottleneck selector that ranks candidate findings across tracking, wasted spend, campaign structure, landing page, creative, missing context, and stable account.
+2. Message builder for client mode and operator mode.
+3. Mock scenarios from section 9.
+4. Approval parser for the commands in section 8.
+5. Action proposal record with payload from section 5.
+6. History log write.
+7. Slack command loop on mock data.
+8. Connect message builder to real audit/context/task taxonomy.
+9. Then connect execution adapters.
 
 Acceptance criteria:
 
-- a user can run an audit and receive one clear Slack next step,
+- a user can run an audit and receive one clear Slack next step selected by bottleneck priority, not by a hardcoded scenario,
 - `approve latest` creates an approval record,
 - execution can be `auto_execute`, `assisted_execute`, or `manual_execute`,
 - History shows what Lumy proposed, who approved, what happened, and verification status,
 - the customer-facing message has no unnecessary jargon,
 - operator mode contains enough technical detail for Marek to approve safely.
 
-## 12. Non-goals
+## 13. Non-goals
 
 Not now:
 

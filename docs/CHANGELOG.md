@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-05-20 - Local: bottleneck selection clarification
+
+- Updated `LUMY_SLACK_OPERATING_MODEL_2026-05-20.md` so the first proactive Lumy message is selected by cross-source bottleneck priority, not a hardcoded tracking-blocker scenario.
+- Added the bottleneck scoring model: `severity x confidence x business_impact x fixability x safety`.
+- Updated roadmap immediate next steps to implement bottleneck selection before Slack templates.
+- Local/docs only: no Cloud Run deploy, no Slack send, no provider mutation, and no ad/tracking account write.
+
 ## 2026-05-20 - Local: Lumy Slack operating model
 
 - Added `LUMY_SLACK_OPERATING_MODEL_2026-05-20.md` as the source-of-truth spec for the Slack/email-first MVP loop.
