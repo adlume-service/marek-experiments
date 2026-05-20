@@ -57,6 +57,8 @@ const auditSourceTabs = document.querySelectorAll(".audit-source-tab");
 const auditTabPanel = document.querySelector("#audit-tab-panel");
 const companyContextPanel = document.querySelector("#company-context-panel");
 const pilotReviewPanel = document.querySelector("#pilot-review-panel");
+const officeNavLinks = document.querySelectorAll(".office-result-shell .office-nav a[href^='#panel-']");
+const officePages = document.querySelectorAll(".office-result-shell .office-main > .office-page[id^='panel-']");
 const resultNavItems = document.querySelectorAll("[data-result-view]");
 const resultPanels = document.querySelectorAll("[data-result-panel]");
 const resultIntegrationsPanel = document.querySelector("#result-integrations-panel");
@@ -166,6 +168,87 @@ const providerLabels = {
   slack: "Slack",
 };
 const CONNECTION_STATE_KEY = "lumy_connection_state_v1";
+const OFFICE_CONTEXT_STATE_KEY = "lumy_office_context_mock_v1";
+const OFFICE_CONTEXT_FIELDS = [
+  {
+    id: "offer",
+    label: "Offer",
+    question: "What does this company sell?",
+    answer: "AI performance marketing operator for companies that already run paid ads and want the work handled for them.",
+  },
+  {
+    id: "persona",
+    label: "Persona",
+    question: "Who is the primary customer?",
+    answer: "Busy business owner, founder, or marketer who is responsible for paid acquisition but does not want another dashboard or more manual work.",
+  },
+  {
+    id: "usp",
+    label: "USP",
+    question: "Why should that customer choose this company?",
+    answer: "Lumy finds the most important performance marketing issues, explains them in plain business language, asks for approval when needed, and moves the work forward.",
+  },
+  {
+    id: "primary_conversion",
+    label: "Conversion",
+    question: "What is the primary conversion event?",
+    answer: "Client-specific business result: lead, purchase, registration, ticket purchase, demo request, or another confirmed revenue-driving action.",
+  },
+  {
+    id: "meta_event_mapping",
+    label: "Event mapping",
+    question: "Which ad-platform event most likely represents the primary business conversion?",
+    answer: "Must be confirmed per client before CPA, ROAS, scaling, pausing, or budget decisions. If mapping is unclear, Lumy should fix tracking first.",
+  },
+  {
+    id: "pricing_model",
+    label: "Pricing",
+    question: "What pricing, trial, or commercial model is visible?",
+    answer: "Usage/credit-based product with a possible higher-touch managed tier after the pilot. Exact tiers are not frozen yet.",
+  },
+  {
+    id: "market",
+    label: "Market",
+    question: "Which geography or segment appears targeted?",
+    answer: "SMBs and micro/mid-market companies with active ad accounts, especially teams without strong in-house performance capacity.",
+  },
+  {
+    id: "active_channels",
+    label: "Channels",
+    question: "Which acquisition channels are active or connected?",
+    answer: "Website, Slack/email, Google Ads, Meta Ads, GA4, GTM, and later other communication or commerce sources when needed.",
+  },
+  {
+    id: "budget",
+    label: "Budget",
+    question: "What paid-media budget or spend is visible?",
+    answer: "Client-specific. Lumy must never change budget or bidding strategy without approval and trusted conversion data.",
+  },
+  {
+    id: "campaign_focus",
+    label: "Campaign focus",
+    question: "What campaign objective or message is being pushed?",
+    answer: "First fix tracking and conversion proof, then review account structure, search terms, wasted spend, landing pages, and creative quality.",
+  },
+  {
+    id: "tracking_stack",
+    label: "Tracking",
+    question: "Which tracking and analytics sources are visible?",
+    answer: "Website, GA4, GTM, ad-platform conversion actions, pixels, and server-side tracking where needed.",
+  },
+  {
+    id: "proof",
+    label: "Proof",
+    question: "What proof, guarantees, or trust signals are visible?",
+    answer: "Audit findings, approved changes, safety history, recurring checks, and simple business updates that show work is happening.",
+  },
+  {
+    id: "constraints",
+    label: "Constraints",
+    question: "What should Lumy avoid changing without separate approval?",
+    answer: "No external writes, budget changes, tracking publishes, or client-facing claims without approval. Communicate without performance jargon.",
+  },
+];
 
 function readConnectionState() {
   try {
@@ -228,6 +311,23 @@ function showScreen(name) {
   });
   document.body.dataset.screen = name;
   window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+  if (name === "result") setOfficePage(window.location.hash);
+}
+
+function setOfficePage(hash = "") {
+  if (!officePages.length) return;
+  const requestedId = String(hash || "").replace("#", "");
+  const target = [...officePages].find((page) => page.id === requestedId) || document.querySelector("#panel-workspace");
+  officePages.forEach((page) => {
+    page.hidden = page !== target;
+  });
+  officeNavLinks.forEach((link) => {
+    const active = link.getAttribute("href") === `#${target.id}`;
+    link.classList.toggle("active", active);
+    if (active) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  });
+  if (target?.id === "panel-context") renderCompanyContext(latestAudit);
 }
 
 function setResultView(view = "audit") {
@@ -1240,8 +1340,91 @@ function companyContextStatusLabel(status) {
   return "Missing";
 }
 
+function readOfficeContextState() {
+  try {
+    return JSON.parse(window.localStorage.getItem(OFFICE_CONTEXT_STATE_KEY) || "{}");
+  } catch {
+    return {};
+  }
+}
+
+function writeOfficeContextState(answers) {
+  window.localStorage.setItem(OFFICE_CONTEXT_STATE_KEY, JSON.stringify({ answers, updated_at: new Date().toISOString() }));
+}
+
+function renderOfficeContextFallback() {
+  if (!companyContextPanel) return;
+  const saved = readOfficeContextState();
+  const answers = saved.answers || {};
+  const summary = document.createElement("div");
+  const grid = document.createElement("div");
+  const actions = document.createElement("div");
+  const save = document.createElement("button");
+  const status = document.createElement("span");
+
+  companyContextPanel.innerHTML = "";
+  summary.className = "company-context-summary";
+  summary.innerHTML = `
+    <strong>${OFFICE_CONTEXT_FIELDS.length}/${OFFICE_CONTEXT_FIELDS.length} fields</strong>
+    <span>${saved.updated_at ? "Edited locally" : "Default mock context"}</span>
+  `;
+
+  grid.className = "company-context-grid";
+  OFFICE_CONTEXT_FIELDS.forEach((field) => {
+    const card = document.createElement("article");
+    const head = document.createElement("div");
+    const label = document.createElement("span");
+    const state = document.createElement("em");
+    const prompt = document.createElement("strong");
+    const textarea = document.createElement("textarea");
+
+    card.className = "company-question-card confirmed";
+    card.dataset.questionId = field.id;
+    head.className = "company-question-head";
+    label.textContent = field.label;
+    state.textContent = "Editable";
+    prompt.textContent = field.question;
+    textarea.value = answers[field.id] || field.answer;
+    textarea.maxLength = 1200;
+    textarea.rows = 3;
+    textarea.dataset.companyContextAnswer = field.id;
+
+    head.appendChild(label);
+    head.appendChild(state);
+    card.appendChild(head);
+    card.appendChild(prompt);
+    card.appendChild(textarea);
+    grid.appendChild(card);
+  });
+
+  actions.className = "company-context-actions";
+  save.type = "button";
+  save.className = "secondary-action";
+  save.textContent = "Save context";
+  status.textContent = saved.updated_at ? "Loaded from local mock." : "Editable mock context.";
+  save.addEventListener("click", () => {
+    const nextAnswers = {};
+    companyContextPanel.querySelectorAll("[data-company-context-answer]").forEach((input) => {
+      nextAnswers[input.dataset.companyContextAnswer] = input.value;
+    });
+    writeOfficeContextState(nextAnswers);
+    status.textContent = "Saved locally.";
+    showToast("Context saved locally.");
+  });
+
+  actions.appendChild(save);
+  actions.appendChild(status);
+  companyContextPanel.appendChild(summary);
+  companyContextPanel.appendChild(grid);
+  companyContextPanel.appendChild(actions);
+}
+
 function renderCompanyContext(audit) {
-  if (!companyContextPanel || !audit?.audit_id) return;
+  if (!companyContextPanel) return;
+  if (!audit?.audit_id) {
+    renderOfficeContextFallback();
+    return;
+  }
   const context = latestDecisionContext?.audit_id === audit.audit_id ? latestDecisionContext : null;
   if (!context?.company_context) {
     companyContextPanel.innerHTML = "<p>Building company context from available sources.</p>";
@@ -3790,13 +3973,20 @@ document.querySelectorAll(".edit-section").forEach((button) => {
 
 function routeFromHash() {
   const nextScreen = routes[window.location.hash];
-  if (nextScreen) showScreen(nextScreen);
+  if (nextScreen) {
+    showScreen(nextScreen);
+    return;
+  }
+  if (window.location.hash.startsWith("#panel-")) {
+    showScreen("result");
+    setOfficePage(window.location.hash);
+  }
 }
 
 applyConnectionSignalsFromUrl();
 routeFromHash();
 window.addEventListener("hashchange", routeFromHash);
-if (!routes[window.location.hash]) document.body.dataset.screen = "start";
+if (!routes[window.location.hash] && !window.location.hash.startsWith("#panel-")) document.body.dataset.screen = "start";
 setNotificationChannel(selectedNotificationChannel);
 updateUnlockSummary();
 updateStarterToolsSummary();

@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-05-20 - Local: editable context and Slack-first roadmap
+
+- Replaced the static Context document with the richer editable context model from the previous app version: offer, persona, USP, conversion, event mapping, pricing, market, channels, budget, campaign focus, tracking, proof, and constraints.
+- Removed repeated Context headings and duplicate AdLume labels from the Context tab.
+- Added local editable fallback context for the mock when no audit is loaded.
+- Updated roadmap with the dashboard scope freeze and the next Slack/email operating-model phase.
+- Local only: no Cloud Run deploy, no Slack send, no provider mutation, and no ad/tracking account write.
+
+## 2026-05-20 - Local: glass admin tabs
+
+- Enlarged the admin sidebar and navigation labels for readability.
+- Reworked the account panel into real tabs: Workspace, Integrations, Context, and History no longer render as one long page.
+- Restyled the Workspace screen with AdLume glassmorphism, removed placeholder icon blocks, and kept both setup CTAs visually consistent.
+- Reduced Communication to logo-plus-name cards only.
+- Local only: no Cloud Run deploy, no Slack send, no provider mutation, and no ad/tracking account write.
+
 ## 2026-05-20 - Local: workspace CTA and safety history
 
 - Reworked Workspace into two setup calls to action: review business context and connect required integrations.

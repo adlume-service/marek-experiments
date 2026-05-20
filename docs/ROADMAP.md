@@ -14,13 +14,62 @@ The active product direction is:
 
 > Lumy is a proactive AI performance marketing operator for existing ad accounts. It monitors, diagnoses, recommends concrete changes, explains them in simple business language to the end customer, and executes or guides implementation after Marek approval.
 
+### Session synthesis - dashboard scope freeze
+
+After the 2026-05-20 product session with Marek, Dawid, and Lukasz, the dashboard direction is considered `good enough` for the MVP mock. The web app is not the product's daily operating surface. It is a setup and safety panel.
+
+The end customer is assumed to be a busy owner, marketer, or ad hoc person responsible for performance marketing. They do not want to learn another dashboard, review dense scorecards, or manage hundreds of technical tasks. They want to feel that marketing is being handled, receive short useful updates, and only make simple approval decisions when needed.
+
+The dashboard must therefore stay deliberately small:
+
+- `Workspace`: first post-setup screen with two calls to action: verify context and connect integrations.
+- `Integrations`: only the tools needed for Lumy to work: website, Slack/email, Google Ads, Meta Ads, GA4, GTM, and later client-specific sources.
+- `Context`: editable business context used by Lumy before writing Slack/email updates or preparing changes. It should use the richer old context model: offer, persona, USP, conversion, event mapping, pricing, market, channels, budget, campaign focus, tracking, proof, and constraints.
+- `History`: safety log of what Lumy changed, where, when, and under whose approval.
+
+The dashboard must not show operational work by default:
+
+- no audit scorecard as the main experience,
+- no `Fix this` queue,
+- no taskboard,
+- no cockpit,
+- no chat as the primary interface,
+- no billing/settings filler in the MVP mock,
+- no dense source drill-down for the end customer.
+
+If the dashboard is touched again, the bar is: remove confusion, reduce visible surface, or fix a real usability bug. New operational capability should go to Slack/email first.
+
+### Next strategic block - Slack operating model
+
+The next product work is not more dashboard polish. The next work is defining how Lumy should behave in Slack/email.
+
+Slack/email is the daily product experience. Lumy should feel like a performance marketing operator that proactively watches the account, reports only what matters, and asks for approval in a way a nontechnical end customer understands.
+
+The next session should define:
+
+- when Lumy should ping the user,
+- what counts as important enough to interrupt,
+- how Lumy should explain tracking, campaign, landing page, search term, budget, and creative issues without jargon,
+- how one Slack message should map to a proposed action, approval, execution, verification, and history log,
+- how Lumy should avoid overwhelming the user when an audit finds many issues,
+- when Lumy should ask for approval and when it should only inform,
+- how Marek's MVP approval layer maps to future fully autonomous execution,
+- what the recurring check cadence should be for daily, every-72h, weekly, and monthly checks,
+- what message formats Dawid and Lukasz should implement first.
+
+Working hypothesis:
+
+> Lumy should communicate one important business issue at a time, explain why it matters, state what it will do next, ask for one simple approval when needed, and then report the result. Detailed evidence and logs stay in the dashboard.
+
+This needs a separate Slack-first product spec before more implementation work.
+
 ### Frozen product decisions
 
 - Primary customer motion: `AdLume Agency` for end customers, especially SMBs without strong in-house performance capacity.
 - First pilot target: Compani if ready, but the MVP must work for any ready client with accounts and access.
 - First operating mode: Marek approves every external change.
 - Main interface: Slack/email for client and operator communication. Lumy should send short, proactive updates there and avoid making the client learn a dashboard.
-- First web touchpoint remains setup: website URL plus source connections. Dashboard/panel after setup is secondary, compact, and non-operational: Workspace, Integrations, Context, and History. Workspace should push users to verify context and connect tools; History is the safety log of Lumy changes. It stays in AdLume dark UI, is not the daily client surface, and must not show scorecards, fixes, action queues, or cockpit-style work.
+- First web touchpoint remains setup: website URL plus source connections. Dashboard/panel after setup is secondary, compact, glassmorphic, and non-operational: Workspace, Integrations, Context, and History. Workspace should push users to verify context and connect tools; Context is editable and rich; History is the safety log of Lumy changes. It stays in AdLume dark UI, is not the daily client surface, and must not show scorecards, fixes, action queues, or cockpit-style work.
 - Audit is first-run/periodic health check, not a web-panel experience. Findings, recommendations, and approvals should be communicated through Slack/email; the panel remains admin-only. After the first fixes, the recurring experience is "Lumy pings me when something matters".
 - Core loop: takeover audit + recurring operator checks + approval-to-execution.
 - Recurring task taxonomy source: `data/task-taxonomy.json`, exported from `/Users/marekdabrowski/Downloads/Task list with weight.xlsx`.
@@ -52,8 +101,26 @@ By the end of the 2-3 week MVP push, have a working operator/autopilot that can 
 - Old read-only-only docs are clearly marked as historical.
 - The app can be run locally without secrets in the repo.
 - First screen keeps the URL input and connection cards. Account panel exists as a passive admin surface after setup: workspace setup, integrations, context, and safety history. It does not show operational findings, scores, fix buttons, billing/settings filler, or taskboards.
+- Dashboard mock is no longer the active product risk. The active product risk is Slack/email communication quality: useful, concise, nontechnical, proactive, and approval-safe.
 - At least several task classes have full flow: finding -> recommendation -> client message -> Marek approval -> execute/assisted/manual -> verification/log.
 - Provider spike documents which Google/Meta/GTM/GA4 actions are `auto_execute`, `assisted_execute`, or `manual_execute`.
+
+### Immediate next implementation sequence
+
+1. Freeze the current dashboard mock unless a real usability issue appears.
+2. Write the Slack/email operating spec for Lumy.
+3. Map task taxonomy categories to message types:
+   - tracking broken,
+   - conversion mapping unclear,
+   - search terms to exclude,
+   - spend without business result,
+   - campaign structure issue,
+   - landing page issue,
+   - creative issue,
+   - recurring weekly summary.
+4. Define the approval payload: what the user sees, what Marek sees in MVP, what gets executed, what gets logged.
+5. Implement the first Slack-first loop on mock data, then connect it to real audit/context data.
+6. Only after Slack behavior feels right, continue provider write research and automatic execution adapters.
 
 Everything below this section documents the previous private-demo/read-only roadmap and remains useful implementation context, not the active product definition.
 
