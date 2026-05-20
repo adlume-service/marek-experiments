@@ -3,15 +3,17 @@
   "created_at": "YYYY-MM-DD",
   "owner": "",
   "default_deny": true,
-  "max_allowed_tier": "T1",
-  "policy": "May MVP allows read-only and draft tools only. No auto-write to Meta, Google Ads, GTM, GA4, Slack, or mail.",
+  "max_allowed_tier": "approval_gated_write",
+  "policy": "V2 allows read, draft, assisted, and write tools only after explicit Marek approval. Tool availability does not equal permission to execute.",
   "candidate_tools_to_review": [
     {
       "tool_name": "",
       "capability": "",
       "provider": "",
-      "read_or_write": "read|draft|write",
+      "execution_mode": "read_only|draft|assisted_execute|auto_execute|manual_execute",
       "required_auth_scopes": [],
+      "dry_run_or_diff_available": false,
+      "requires_marek_approval": true,
       "sample_response_path": "",
       "notes": ""
     }
@@ -20,7 +22,7 @@
   "blocked_tools": [
     {
       "tool_name": "",
-      "reason": "write action / high-risk / not needed for May MVP"
+      "reason": "unsafe / no approval path / no verification path / not needed for this MVP"
     }
   ],
   "required_kill_switches": {

@@ -1,29 +1,171 @@
 # Dev Ticket Set - Lumy Operator MVP
 
-> Date: 2026-05-19.
-> Status: implementation handoff for the GitHub mockup; Functional Taskboard v1 is deployed on Cloud Run revision `adlume-vision-mvp-00038-6hx` and ready for review.
+> Date: 2026-05-20.
+> Status: v1 taskboard ticket set is historical; v2 operator ticket set starts below.
 > Source UI: `index.html`, `app.js`, `styles.css`.
-> Product rule: Lumy can prepare read-only checks, drafts, and local artifacts. It must not write to Google Ads, Meta Ads, GTM, Slack, or email without a separate approval gate.
+> Current source of truth: `AGENCY_OPERATOR_MVP_HANDOFF_2026-05-20.md`.
+> Product rule: every external change requires Marek approval in the pilot. Read-only-only is no longer the target model.
 
-## Epic
+## V2 Epic - Agency Operator
 
-Turn the current mockup into an implementable workflow:
+Turn the current MVP into a proactive operator for existing ad accounts:
 
-1. user runs an audit,
-2. Lumy shows source-level checks,
-3. user selects fixes,
-4. user approves selected fixes,
-5. Lumy creates a task board,
-6. user sees what is waiting, what Lumy is doing, what needs action, and what is done.
+1. client/operator connects Website, Google Ads, Meta Ads, GA4, GTM, and Slack/email where available,
+2. Lumy runs takeover audit and recurring checks,
+3. Lumy produces prioritized findings instead of a huge raw task list,
+4. each finding becomes an executable or assisted action proposal,
+5. Lumy generates two explanations:
+   - operator brief for Marek with technical details, source, risk, preview/diff,
+   - end-customer message in plain business language,
+6. Marek approves, edits, or rejects,
+7. Lumy executes through MCP/API where possible, otherwise prepares assisted/manual instructions,
+8. Lumy verifies and logs the result.
 
-Non-goals:
+### Frozen decisions
+
+- First pilot candidate: Compani, but implementation cannot hardcode Compani.
+- First approval layer: Marek approves all external changes.
+- Main UI: operator inbox / approvals / schedules / execution log, not a dense dashboard.
+- Client communication: Slack/email messages must avoid performance jargon and explain business impact.
+- Recurring task source: `data/task-taxonomy.json`, exported from `/Users/marekdabrowski/Downloads/Task list with weight.xlsx`.
+- Target repo for GitHub handoff: current `marek-experiments`.
+
+### V2 non-goals
 
 - public self-serve launch,
-- billing,
-- multi-client workspace,
-- auto-write to ad or tracking accounts,
-- full autonomous optimization,
-- custom commercial promises in UI copy.
+- billing/pricing implementation,
+- full multi-client workspace,
+- full autonomy without Marek approval,
+- pretending automation exists where the adapter only supports manual work,
+- sending real client messages without explicit approval.
+
+## Ticket V2-1 - Operator view
+
+Owner: frontend/backend.
+
+Scope:
+
+- replace the primary taskboard framing with operator inbox,
+- show `Findings`, `Recommended actions`, `Needs approval`, `Scheduled`, `In progress`, `Done`, and `Execution log`,
+- keep source evidence and dashboard detail available without forcing daily client usage.
+
+Acceptance criteria:
+
+- user can understand the next 1-3 highest-priority actions without reading the full audit catalog,
+- no default screen shows hundreds of tasks,
+- every recommendation has source, reason, recommended action, approval state, and execution state,
+- dashboard language does not imply external work was done unless there is a real adapter/log.
+
+## Ticket V2-2 - Action Registry
+
+Owner: backend.
+
+Scope:
+
+- create action registry contract for Google Ads, Meta Ads, GTM, GA4, Slack/email, and internal actions,
+- each action defines provider, required inputs, preconditions, risk metadata, preview/diff availability, approval policy, execution adapter, verification step, and log fields,
+- support execution modes: `auto_execute`, `assisted_execute`, `manual_execute`.
+
+Acceptance criteria:
+
+- every proposed action maps to one registry action,
+- missing adapter becomes manual fallback, not fake automation,
+- all external writes require Marek approval,
+- execution log records approved_by, approved_at, adapter, payload/diff, result, verification, and errors.
+
+## Ticket V2-3 - Provider execution spike
+
+Owner: backend.
+
+Scope:
+
+- evaluate Google Ads write path: direct Google Ads API, Pipedream Connect Proxy, Composio Google Ads, and any better MCP candidate,
+- evaluate Meta Ads write path: direct Meta Marketing API, Composio MetaAds, and any better MCP/CLI candidate,
+- validate GTM write path through GTM/STAPE-style MCP,
+- classify actions from `Task list with weight.xlsx` as `auto_execute`, `assisted_execute`, or `manual_execute`.
+
+Acceptance criteria:
+
+- documented provider matrix exists in repo,
+- at least one GTM action path supports diagnosis + plan + implementation route,
+- Google/Meta first executable actions are chosen from evidence, not guesses,
+- if campaign/ad creation is not feasible through MCP in this sprint, manual fallback is explicit.
+
+## Ticket V2-4 - Task taxonomy import/model
+
+Owner: backend/frontend.
+
+Scope:
+
+- model task rows from `data/task-taxonomy.json`,
+- cover Google Ads recurring, Meta Ads recurring, Google audit/setup, and Meta audit/setup,
+- preserve frequency, category, weight, definition of done, steps, and API availability where present.
+
+Acceptance criteria:
+
+- recurring loop uses taxonomy-derived checks,
+- tasks can be scheduled from a recommendation,
+- each task can produce operator-facing and client-facing copy,
+- task list can be filtered by platform, category, frequency, and execution mode.
+
+## Ticket V2-5 - Client communication bridge
+
+Owner: frontend/backend/copy.
+
+Scope:
+
+- generate two message layers for every important recommendation:
+  - operator brief for Marek,
+  - plain-language client message for end customer,
+- remove unnecessary CTR/CPC/CPA jargon from client mode unless explained,
+- business framing must explain impact, risk, next action, and expected update.
+
+Acceptance criteria:
+
+- tracking issue example explains lost confidence in sales/lead attribution, not just missing tags,
+- report example explains business outcome, not only metric movements,
+- client message is short enough for Slack/email,
+- Marek can edit before sending.
+
+## Ticket V2-6 - Approval and scheduled recurring loop
+
+Owner: backend/frontend.
+
+Scope:
+
+- support approve/edit/reject/ask why for recommendations,
+- support `schedule weekly` / `pause schedule` style flow,
+- scheduled recurring checks produce recommendations or status updates,
+- external writes still require approval.
+
+Acceptance criteria:
+
+- schedule records frequency, next_run, source data, action type, and owner,
+- scheduled runs do not spam the user with low-value findings,
+- Marek can approve a schedule separately from approving a write,
+- Slack/email command or UI action can show current scheduled tasks.
+
+## Ticket V2-7 - First executable/assisted action set
+
+Owner: backend/frontend.
+
+Scope:
+
+- implement first small action set after provider spike:
+  - GTM tracking diagnosis + repair proposal + implementation path,
+  - Google search terms / negative keyword recommendation,
+  - Google or Meta spend-without-result review,
+  - Meta creative/ad fatigue review,
+  - Slack/email approval and status update.
+
+Acceptance criteria:
+
+- each action has preview/diff or clear manual fallback,
+- each action generates client-facing explanation,
+- each action logs outcome,
+- no campaign/account mutation happens without Marek approval.
+
+## Historical V1 Epic
 
 ## GitHub handoff status
 
@@ -186,6 +328,47 @@ Acceptance criteria:
 - local browser review covers start, audit, fix selection, approval, and work board,
 - no duplicate or contradictory copy around `Plan`, `Fixes`, `Approve`, and `Lumy is working`,
 - GitHub handoff references this file plus `START_HERE.md` and `docs/ROADMAP.md`.
+
+## Private tester QA findings - 2026-05-19
+
+Owner: frontend/backend.
+
+Status: Marek manual production review, after GitHub handoff.
+
+Priority order:
+
+1. **P0 - Connector state trust.**
+   - After `Reset`, Meta Ads can still show `Connected` because the MVP Meta path uses the shared Flyweel workspace and the reset does not revoke Flyweel provider access.
+   - Fix either the behavior or the copy: reset must not imply it cleared external provider state if the provider cannot be revoked.
+   - Remove the confusing moment where tools briefly look disconnected and then flip to connected. Use a loading/syncing state until `/api/integrations/status` is authoritative.
+2. **P0 - Fix queue explosion.**
+   - Current review showed `229` need-attention items and `211` manual-review items. That is not usable as an operator workflow.
+   - Fix queue must surface a small prioritized work set, not the raw audit/check catalog.
+   - `Select all` / `Clear all` must be visible as primary queue controls, not feel hidden or secondary.
+   - Acceptance target: default queue should show max 5-10 prioritized fixes unless the user opens an advanced/source drill-down.
+3. **P1 - Status language consistency.**
+   - Google Ads showed `Ready`, Meta Ads showed `Connected`, Slack showed `Connected`. This reads as inconsistent when all are usable.
+   - Define one status model and apply it consistently across first screen, result integrations, and task board.
+   - Recommended labels: `Connected`, `Needs setup`, `Syncing`, `Unavailable`. Use `Ready` only for non-account checks such as Website scan if needed.
+4. **P1 - Result integrations UI polish.**
+   - The result integrations screen feels unfinished visually.
+   - Improve spacing, card hierarchy, icon treatment, status chips, and copy.
+   - Avoid mixed states like `Connected` plus `Data read setup is still pending` unless there is a clear secondary explanation.
+5. **P1 - Explain what "Lumy is working" really means.**
+   - The task board must not imply external autonomous work.
+   - Copy should say this is safe local work: drafts, checklists, decision notes, and read-only checks.
+   - If a task has no real artifact or adapter output, do not present it as completed work.
+6. **P1 - Slack message language and clarity.**
+   - Slack output currently mixes Polish and English and is not clear enough.
+   - Use one language per tester/session. For Marek's test path, use Polish unless the product surface is intentionally English-only.
+   - Slack messages need one clear structure: what happened, what Lumy prepared, what is blocked, and what the user can do next.
+7. **P2 - Slack workspace limitation.**
+   - In the current private app flow, workspace switching may not be available from Slack OAuth.
+   - Document the expected testing path: install into Marek's workspace, or prepare app distribution / separate workspace install before external tester review.
+8. **P0 - Secrets handoff to Lukasz/Dawid.**
+   - Do not paste raw keys into chat, Slack, GitHub, docs, or email.
+   - Share only Secret Manager names and access instructions, or grant `secretmanager.secretAccessor` on the specific GCP secrets after explicit approval.
+   - Current known GCP Secret Manager names are listed in `DATA/api-inventory.md`.
 
 ## Release gate
 

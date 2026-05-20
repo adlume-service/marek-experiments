@@ -1,11 +1,33 @@
 # Start Here - AdLume Vision MVP
 
-> Date: 2026-05-19.
-> Current phase: private-tester production workflow live; Functional Taskboard v1 is deployed and ready for review.
+> Date: 2026-05-20.
+> Current phase: v2 Agency Operator handoff. Functional Taskboard v1 exists, but the active build direction is now proactive operator + approval-to-execution.
+> Current source of truth: `AGENCY_OPERATOR_MVP_HANDOFF_2026-05-20.md`.
+
+## Read This First
+
+The old read-only demo is not the target product anymore.
+
+Active target:
+
+- Lumy monitors existing Google Ads / Meta Ads accounts.
+- Lumy diagnoses tracking, setup, structure, creative, spend, and recurring optimization tasks.
+- Lumy recommends concrete actions and asks Marek for approval before external writes.
+- Lumy communicates decisions to nontechnical end customers in plain business language.
+- Dashboard is the cockpit and execution log; Slack/email is the main communication surface.
+- Provider writes are allowed only through Action Registry, approval, verification, and log. Missing provider capability becomes assisted/manual fallback.
+
+Use these files first:
+
+1. `AGENCY_OPERATOR_MVP_HANDOFF_2026-05-20.md`
+2. `docs/ROADMAP.md`
+3. `DEV_TICKET_SET_MAY_MVP.md`
+4. `docs/api-inventory.md`
+5. `data/task-taxonomy.json`
 
 ## Snapshot
 
-This is now a working Node MVP, not only the original HTML mockup.
+This is a working Node MVP, not only the original HTML mockup. The current deployed app is the implementation base for v2, not the final product model.
 
 Done:
 

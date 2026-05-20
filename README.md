@@ -1,6 +1,21 @@
 # AdLume Vision MVP
 
-Status: private Cloud Run operator demo for Lumy, protected by a demo access gate, with no external ad-account writes.
+Status: private Cloud Run operator demo for Lumy, now being reframed from a read-only audit/taskboard into an Agency Operator MVP.
+
+Current handoff source of truth:
+
+- `AGENCY_OPERATOR_MVP_HANDOFF_2026-05-20.md`
+- `docs/ROADMAP.md`
+- `DEV_TICKET_SET_MAY_MVP.md`
+
+Product direction as of 2026-05-20:
+
+- Lumy is a proactive AI performance marketing operator for existing Google Ads / Meta Ads accounts.
+- Slack/email is the primary communication surface; dashboard is cockpit, approval queue, schedule, evidence, and execution log.
+- Every external change requires Marek approval in the pilot.
+- Client-facing messages must explain business impact in plain language, not performance jargon.
+- Provider writes are allowed only through Action Registry, approval, verification, and log. If an adapter cannot execute a change, Lumy must provide assisted/manual fallback.
+- Task taxonomy for Google/Meta audit and recurring checks lives in `data/task-taxonomy.json`.
 
 This is no longer only a clickable mockup. The current MVP flow does real local work:
 

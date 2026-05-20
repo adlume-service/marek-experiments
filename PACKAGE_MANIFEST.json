@@ -1,8 +1,8 @@
 {
   "name": "AdLume Vision MVP planning package",
-  "date": "2026-05-10",
-  "status": "ready_for_scope_freeze_not_approved",
-  "blocking_gate": "Marek must answer P1-P10 or approve recommended CTO defaults before Day 1 audit, provider spike, external contact, cloud usage, paid provider, or auto-write.",
+  "date": "2026-05-20",
+  "status": "v2_agency_operator_handoff_ready",
+  "blocking_gate": "No external writes, client messages, cloud deploys, paid provider commitments, or secret handoff without explicit Marek approval. In pilot, every external account change requires Marek approval.",
   "entrypoint": "START_HERE.md",
   "verification_command": "bash verify_package.sh",
   "source_mockup_files": [
@@ -14,6 +14,7 @@
   ],
   "required_documents": [
     "START_HERE.md",
+    "AGENCY_OPERATOR_MVP_HANDOFF_2026-05-20.md",
     "DECISION_BRIEF_FOR_MAREK.md",
     "INTERVIEW_95_PERCENT_SCOPE_FREEZE.md",
     "SCOPE_FREEZE_DRAFT_2026-05-10.md",
@@ -30,6 +31,9 @@
     "DEV_TICKET_SET_MAY_MVP.md",
     "COMPLETION_AUDIT_2026-05-10.md",
     "README.md",
+    "docs/ROADMAP.md",
+    "docs/api-inventory.md",
+    "data/task-taxonomy.json",
     "verify_package.sh"
   ],
   "audit_template_files": [
@@ -52,6 +56,7 @@
   ],
   "json_files_to_validate": [
     "PACKAGE_MANIFEST.json",
+    "data/task-taxonomy.json",
     "audits/_template/audit_request.json",
     "audits/_template/audit_input.json",
     "audits/_template/rule_output.json",
@@ -78,6 +83,8 @@
     "No provider OAuth on external account without separate approval.",
     "No external tester contact without separate approval.",
     "No cloud deploy or secret storage outside local workspace without separate approval.",
-    "No auto-write to Meta, Google Ads, GTM, GA4, Slack, or mail in May MVP."
+    "No external write to Meta, Google Ads, GTM, GA4, Slack, email, or client-facing channel without explicit Marek approval.",
+    "No fake automation: if a provider cannot execute an action, Lumy must mark it assisted/manual and provide fallback.",
+    "Client-facing communication must explain business impact in plain language, not raw performance jargon."
   ]
 }

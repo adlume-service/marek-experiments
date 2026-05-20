@@ -1,9 +1,58 @@
 # Provider Spike Matrix - Lumy Operator MVP
 
-> Data: 2026-05-10.
-> Status: research + checklist do 2-dniowego spike, nie decyzja zakupowa.
-> Cel: szybko sprawdzic, czy mozemy zbudowac majowy MVP na istniejacych providerach zamiast budowac wlasne OAuth/API od zera.
+> Data: 2026-05-20 update.
+> Status: v1 read-only spike matrix plus v2 execution-provider update.
+> Cel: sprawdzic, ktore provider paths pozwola Lumy wykonywac lub wspierac akcje po approvalu Marka.
 > Koszty i kill switche: `PROVIDER_COST_NOTES_2026-05-10.md`.
+> Current source of truth: `AGENCY_OPERATOR_MVP_HANDOFF_2026-05-20.md`.
+
+## 0. V2 provider thesis - 2026-05-20
+
+V1 szukalo glownie read-only evidence. V2 potrzebuje execution layer.
+
+Nie zakladamy jednego magicznego MCP. Budujemy adapter layer:
+
+- `auto_execute`: provider potrafi wykonac akcje po approvalu,
+- `assisted_execute`: provider potrafi wygenerowac payload/diff albo wykonac czesc pracy,
+- `manual_execute`: Lumy mowi, co zrobic w panelu, i zapisuje to jako manual fallback.
+
+Wstepne ustalenia:
+
+| Surface | Current best bet | Notes |
+|---|---|---|
+| Google Ads read/write | Direct Google Ads API or Pipedream Connect Proxy; Composio as candidate | Google Ads API `mutate` supports create/update/remove. Pipedream can proxy Google Ads API. Composio has `MUTATE_CAMPAIGNS` and `MUTATE_AD_GROUPS`, but looks narrower than full campaign/creative management. |
+| Meta Ads read/write | Composio MetaAds or direct Meta Marketing API | Composio exposes create campaign/ad set/ad/ad creative/upload image/get insights. Direct API is fallback if Composio is too limiting. |
+| GTM write | GTM/STAPE-style MCP | Local MCP discovery shows create/list/update/remove for tags, triggers, variables, workspaces and version/publish operations. This is likely the fastest real write path. |
+| GA4 | Read/proof first | GA4 is validation/proof source in this MVP. Write is not top priority. |
+| Creative generation | OpenAI API + Meta/Google publish path later | MVP should at least generate copy/briefs and diagnose fatigue. Full asset generation/publishing can be roadmap. |
+
+Provider spike output must be an action matrix, not only a provider preference:
+
+- action name,
+- platform,
+- source task from Excel if applicable,
+- required data,
+- adapter candidate,
+- execution mode,
+- dry-run/diff possible,
+- approval copy,
+- client-facing message,
+- verification method,
+- manual fallback.
+
+Primary sources checked on 2026-05-20:
+
+- Google Ads API mutate docs: https://developers.google.com/google-ads/api/rest/common/mutate
+- Google Ads API campaign docs: https://developers.google.cn/google-ads/api/docs/campaigns/overview
+- Google Ads API create ads docs: https://developers.google.cn/google-ads/api/docs/ads/create-ads
+- Pipedream Connect API Proxy docs: https://pipedream.com/docs/connect/api-proxy
+- Composio Google Ads toolkit: https://docs.composio.dev/toolkits/googleads
+- Composio MetaAds toolkit: https://composio.dev/toolkits/metaads/framework/cli
+- Meta Marketing API campaign docs: https://developers.facebook.com/docs/marketing-api/reference/ad-campaign-group
+- Meta Marketing API ad creatives docs: https://developers.facebook.com/docs/marketing-api/reference/ad-account/adcreatives
+- Google Tag Manager API docs: https://developers.google.com/tag-platform/tag-manager/api/reference/rest
+
+Everything below is the original v1 read-only provider matrix and should be treated as historical context unless updated above.
 
 ## 1. Teza robocza
 

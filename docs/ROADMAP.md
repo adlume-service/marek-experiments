@@ -1,9 +1,59 @@
 # ROADMAP - AdLume Vision MVP
 
-> Status: active execution roadmap, 2026-05-19.
+> Status: superseded execution roadmap plus current v2 direction, 2026-05-20.
 > Owner: Marek + CTO.
 > Live service: `adlume-vision-mvp` in `adlume-prod` / `europe-central2`.
 > Product name in demo: `Lumy Operator MVP`.
+> Current source of truth: `../AGENCY_OPERATOR_MVP_HANDOFF_2026-05-20.md`.
+
+## Current Direction - 2026-05-20
+
+The active product direction is no longer "audit -> fix selection -> local taskboard".
+
+The active product direction is:
+
+> Lumy is a proactive AI performance marketing operator for existing ad accounts. It monitors, diagnoses, recommends concrete changes, explains them in simple business language to the end customer, and executes or guides implementation after Marek approval.
+
+### Frozen product decisions
+
+- Primary customer motion: `AdLume Agency` for end customers, especially SMBs without strong in-house performance capacity.
+- First pilot target: Compani if ready, but the MVP must work for any ready client with accounts and access.
+- First operating mode: Marek approves every external change.
+- Main interface: Slack/email for client and operator communication; dashboard is cockpit, queue, evidence, schedule, and execution log.
+- Core loop: takeover audit + recurring operator checks + approval-to-execution.
+- Recurring task taxonomy source: `data/task-taxonomy.json`, exported from `/Users/marekdabrowski/Downloads/Task list with weight.xlsx`.
+- Required client bridge: every technical action needs a plain-language business explanation for a nontechnical end customer.
+- Writes are no longer a non-goal. They are allowed only through Action Registry, preview/diff where possible, explicit approval, verification, and log.
+
+### Implementation assumptions
+
+- GTM writes are likely feasible through the available GTM/STAPE-style MCP path: tags, triggers, variables, workspaces, versions, and publish flow.
+- Google Ads writes require provider research. Candidate paths: direct Google Ads API, Pipedream Connect Proxy, Composio Google Ads, or another MCP.
+- Meta Ads writes require provider research. Candidate paths: direct Meta Marketing API, Composio MetaAds, or another MCP/CLI.
+- If an action cannot be executed automatically, the MVP must support assisted/manual execution instead of pretending it is automated.
+- Creative production is on the roadmap: first as analysis/copy/brief generation, later as asset generation and publishing.
+
+### Active goal
+
+By the end of the 2-3 week MVP push, have a working operator/autopilot that can run on Compani or another ready client:
+
+- connect/read core sources: Google Ads, Meta Ads, GA4, GTM, website/domain, Slack/email,
+- produce prioritized operator findings from real data,
+- generate operator approval briefs and end-customer explanations,
+- schedule recurring checks from the task taxonomy,
+- execute at least a small set of approved actions automatically or with assisted/manual fallback,
+- log what was approved, executed, verified, blocked, or deferred.
+
+### MVP done when
+
+- GitHub repo points Dawid and Lukasz to one current handoff.
+- Old read-only-only docs are clearly marked as historical.
+- The app can be run locally without secrets in the repo.
+- Operator view exists: findings, recommendations, approvals, schedules, execution log.
+- At least several task classes have full flow: finding -> recommendation -> client message -> Marek approval -> execute/assisted/manual -> verification/log.
+- Provider spike documents which Google/Meta/GTM/GA4 actions are `auto_execute`, `assisted_execute`, or `manual_execute`.
+
+Everything below this section documents the previous private-demo/read-only roadmap and remains useful implementation context, not the active product definition.
 
 ## Realia
 

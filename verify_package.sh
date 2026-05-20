@@ -19,10 +19,10 @@ command -v jq >/dev/null 2>&1 || fail "jq is required"
 jq empty "$MANIFEST"
 
 jq -e '
-  .status == "ready_for_scope_freeze_not_approved"
+  .status == "v2_agency_operator_handoff_ready"
   and (.blocking_gate | type == "string")
   and (.blocking_gate | length > 0)
-' "$MANIFEST" >/dev/null || fail "manifest must remain blocked on scope freeze"
+' "$MANIFEST" >/dev/null || fail "manifest must describe v2 agency operator handoff"
 
 while IFS= read -r rel; do
   require_file "$rel"
@@ -51,11 +51,13 @@ ALLOWLIST="$ROOT_DIR/provider_spike/_template/read_tools_allowlist.json"
 jq -e '
   .default_deny == true
   and (.allowed_tools | length == 0)
-  and .max_allowed_tier == "T1"
+  and .max_allowed_tier == "approval_gated_write"
   and .approval_required_before_use == true
+  and (.candidate_tools_to_review[0].execution_mode | type == "string")
+  and .candidate_tools_to_review[0].requires_marek_approval == true
   and .required_kill_switches.token_revoke_path_known == false
   and .required_kill_switches.endpoint_rotate_path_known == false
   and .required_kill_switches.paid_plan_cancel_path_known == false
-' "$ALLOWLIST" >/dev/null || fail "provider allowlist is not default-deny safe"
+' "$ALLOWLIST" >/dev/null || fail "provider allowlist is not v2 approval-gated safe"
 
 printf 'OK: AdLume Vision MVP package verified.\n'
