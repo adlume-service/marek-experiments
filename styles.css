@@ -147,8 +147,8 @@ input {
 }
 
 body[data-screen="result"] {
-  color: #2d2f33;
-  background: #fafafa;
+  color: var(--white);
+  background: var(--night);
 }
 
 body[data-screen="result"]::before,
@@ -171,10 +171,10 @@ body[data-screen="result"] .app-shell {
 
 .office-shell {
   display: grid;
-  grid-template-columns: 176px minmax(0, 1fr);
+  grid-template-columns: 148px minmax(0, 1fr);
   min-height: 100vh;
-  background: #fbfbfb;
-  color: #303238;
+  background: var(--night);
+  color: var(--white);
 }
 
 .office-sidebar {
@@ -182,86 +182,86 @@ body[data-screen="result"] .app-shell {
   top: 0;
   display: grid;
   grid-template-rows: auto 1fr auto;
-  gap: 18px;
+  gap: 14px;
   height: 100vh;
-  padding: 20px 12px 14px;
-  border-right: 1px solid #ececec;
-  background: #ffffff;
+  padding: 16px 8px 12px;
+  border-right: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(0, 0, 0, 0.18);
 }
 
 .office-logo {
   display: flex;
-  gap: 8px;
+  gap: 7px;
   align-items: center;
-  min-height: 32px;
-  padding: 0 4px;
+  min-height: 28px;
+  padding: 0 5px;
 }
 
 .office-logo img {
-  width: 20px;
-  height: 20px;
-  filter: invert(1);
+  width: 17px;
+  height: 17px;
 }
 
 .office-logo strong {
-  color: #202124;
-  font-size: 20px;
+  color: var(--white);
+  font-size: 16px;
   line-height: 1;
 }
 
 .office-nav,
 .office-sidebar-bottom {
   display: grid;
-  gap: 4px;
+  gap: 2px;
+  align-content: start;
 }
 
 .office-nav a,
 .office-sidebar-bottom a {
   display: flex;
   align-items: center;
-  min-height: 38px;
-  padding: 0 10px;
-  border-radius: 8px;
-  color: #62646b;
+  min-height: 30px;
+  padding: 0 8px;
+  border-radius: 7px;
+  color: rgba(255, 255, 255, 0.58);
   text-decoration: none;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
 }
 
 .office-nav a.active,
 .office-nav a:hover,
 .office-sidebar-bottom a:hover {
-  background: #eeeeef;
-  color: #222327;
+  background: rgba(134, 255, 29, 0.12);
+  color: var(--chartreuse);
 }
 
 .office-sidebar-bottom {
   padding-top: 12px;
-  border-top: 1px solid #eeeeef;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .office-main {
-  width: min(100%, 900px);
+  width: min(100%, 820px);
   margin: 0 auto;
-  padding: 30px 28px 56px;
+  padding: 28px 28px 52px;
 }
 
 .office-page {
   scroll-margin-top: 24px;
-  margin-bottom: 34px;
+  margin-bottom: 24px;
 }
 
 .office-page-head {
   display: grid;
-  gap: 8px;
-  margin-bottom: 22px;
+  gap: 7px;
+  margin-bottom: 16px;
 }
 
 .office-page-head span,
 .office-panel > span,
 .office-summary-grid span {
-  color: #8a8d94;
-  font-size: 11px;
+  color: rgba(134, 255, 29, 0.94);
+  font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -269,16 +269,27 @@ body[data-screen="result"] .app-shell {
 
 .office-page-head h1 {
   margin: 0;
-  color: #282a30;
-  font-size: clamp(30px, 4vw, 42px);
+  color: var(--white);
+  font-size: clamp(28px, 4vw, 38px);
   line-height: 1.04;
 }
 
-.office-page-head p {
-  max-width: 620px;
+.office-page-head h2 {
   margin: 0;
-  color: #6d7078;
-  font-size: 14px;
+  color: var(--white);
+  font-size: 22px;
+  line-height: 1.1;
+}
+
+.office-page-head.compact {
+  margin-bottom: 12px;
+}
+
+.office-page-head p {
+  max-width: 560px;
+  margin: 0;
+  color: rgba(255, 255, 255, 0.58);
+  font-size: 13px;
   line-height: 1.5;
 }
 
@@ -295,30 +306,30 @@ body[data-screen="result"] .app-shell {
 .office-summary-grid article,
 .office-panel {
   min-width: 0;
-  border: 1px solid #e7e7e8;
+  border: 1px solid rgba(255, 255, 255, 0.11);
   border-radius: 8px;
-  background: #ffffff;
-  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+  background: rgba(255, 255, 255, 0.04);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.18);
 }
 
 .office-summary-grid article {
   display: grid;
   gap: 6px;
-  min-height: 112px;
-  padding: 14px;
+  min-height: 88px;
+  padding: 13px;
 }
 
 .office-summary-grid strong {
-  color: #24262b;
-  font-size: 18px;
+  color: var(--white);
+  font-size: 17px;
   line-height: 1.15;
 }
 
 .office-summary-grid p,
 .office-panel p {
   margin: 0;
-  color: #737780;
-  font-size: 13px;
+  color: rgba(255, 255, 255, 0.52);
+  font-size: 12px;
   line-height: 1.4;
 }
 
@@ -345,17 +356,17 @@ body[data-screen="result"] .app-shell {
   width: 100%;
   min-height: 44px;
   padding: 0 14px;
-  border: 1px solid #e4e5e7;
+  border: 1px solid rgba(255, 255, 255, 0.11);
   border-radius: 8px;
-  background: #ffffff;
-  color: #303238;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--white);
   font-size: 14px;
   outline: none;
 }
 
 .office-search input:focus {
-  border-color: #c9ccd2;
-  box-shadow: 0 0 0 3px rgba(48, 50, 56, 0.06);
+  border-color: rgba(134, 255, 29, 0.42);
+  box-shadow: 0 0 0 3px rgba(134, 255, 29, 0.08);
 }
 
 .office-tabs {
@@ -369,7 +380,7 @@ body[data-screen="result"] .app-shell {
   padding: 0 14px;
   border-radius: 8px;
   background: transparent;
-  color: #71747b;
+  color: rgba(255, 255, 255, 0.58);
   cursor: pointer;
   font-size: 13px;
   font-weight: 800;
@@ -377,8 +388,8 @@ body[data-screen="result"] .app-shell {
 
 .office-tabs button.active,
 .office-tabs button:hover {
-  background: #eeeeef;
-  color: #2d2f33;
+  background: rgba(134, 255, 29, 0.12);
+  color: var(--chartreuse);
 }
 
 .office-integration-grid {
@@ -387,20 +398,24 @@ body[data-screen="result"] .app-shell {
   gap: 8px;
 }
 
+.office-integration-grid.essential-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .office-integration-card {
   display: grid;
   grid-template-columns: 34px minmax(0, 1fr);
   gap: 10px;
   align-items: center;
   min-width: 0;
-  min-height: 54px;
+  min-height: 52px;
   padding: 10px 12px;
-  border: 1px solid #e5e5e7;
+  border: 1px solid rgba(255, 255, 255, 0.11);
   border-radius: 8px;
-  background: #ffffff;
-  color: #303238;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--white);
   text-align: left;
-  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.035);
+  box-shadow: none;
 }
 
 button.office-integration-card {
@@ -408,12 +423,12 @@ button.office-integration-card {
 }
 
 .office-integration-card:hover {
-  border-color: #d4d6da;
-  background: #fdfdfd;
+  border-color: rgba(134, 255, 29, 0.32);
+  background: rgba(134, 255, 29, 0.06);
 }
 
 .office-integration-card.connected {
-  border-color: #dce8d7;
+  border-color: rgba(134, 255, 29, 0.3);
 }
 
 .office-integration-card .integration-logo,
@@ -424,7 +439,7 @@ button.office-integration-card {
   width: 28px;
   height: 28px;
   border-radius: 6px;
-  background: #f2f3f5;
+  background: rgba(255, 255, 255, 0.09);
 }
 
 .office-integration-card svg {
@@ -433,8 +448,8 @@ button.office-integration-card {
 }
 
 .office-app-mark {
-  color: #454850;
-  font-size: 13px;
+  color: var(--white);
+  font-size: 11px;
   font-weight: 900;
 }
 
@@ -445,13 +460,13 @@ button.office-integration-card {
 }
 
 .office-integration-card strong {
-  color: #303238;
+  color: var(--white);
   font-size: 14px;
   line-height: 1.1;
 }
 
 .office-integration-card em {
-  color: #8b8e96;
+  color: rgba(255, 255, 255, 0.44);
   font-size: 12px;
   font-style: normal;
   line-height: 1.15;
@@ -460,7 +475,7 @@ button.office-integration-card {
 .office-integration-card.connected em,
 .office-integration-card[data-connection-state="ready"] em,
 .office-integration-card[data-connection-state="connected"] em {
-  color: #119b61;
+  color: var(--chartreuse);
 }
 
 .office-two-column {
@@ -473,8 +488,8 @@ button.office-integration-card {
 
 .office-panel h2 {
   margin: 5px 0 12px;
-  color: #292b30;
-  font-size: 20px;
+  color: var(--white);
+  font-size: 17px;
   line-height: 1.15;
 }
 
@@ -487,8 +502,8 @@ button.office-integration-card {
   gap: 12px;
   align-items: center;
   justify-content: space-between;
-  min-height: 40px;
-  border-top: 1px solid #eeeeef;
+  min-height: 36px;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
 }
 
 .office-list > div:first-child {
@@ -496,12 +511,12 @@ button.office-integration-card {
 }
 
 .office-list strong {
-  color: #343740;
-  font-size: 13px;
+  color: rgba(255, 255, 255, 0.84);
+  font-size: 12px;
 }
 
 .office-list em {
-  color: #81848c;
+  color: rgba(255, 255, 255, 0.5);
   font-size: 12px;
   font-style: normal;
   font-weight: 700;
@@ -8505,26 +8520,26 @@ body[data-screen="implementation"] .focused-log {
 
 .office-integration-card.starter-tool-card {
   grid-template-columns: 34px minmax(0, 1fr);
-  min-height: 54px;
+  min-height: 52px;
   padding: 10px 12px;
-  border: 1px solid #e5e5e7;
+  border: 1px solid rgba(255, 255, 255, 0.11);
   border-radius: 8px;
-  background: #ffffff;
-  color: #303238;
-  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.035);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--white);
+  box-shadow: none;
   backdrop-filter: none;
 }
 
 .office-integration-card.starter-tool-card:hover {
-  border-color: #d4d6da;
-  background: #fdfdfd;
+  border-color: rgba(134, 255, 29, 0.32);
+  background: rgba(134, 255, 29, 0.06);
 }
 
 .office-integration-card.starter-tool-card .integration-logo {
   width: 28px;
   height: 28px;
   border-radius: 6px;
-  background: #f2f3f5;
+  background: rgba(255, 255, 255, 0.92);
   box-shadow: none;
 }
 
@@ -8534,27 +8549,27 @@ body[data-screen="implementation"] .focused-log {
 }
 
 .office-integration-card.starter-tool-card strong {
-  color: #303238;
+  color: var(--white);
   font-size: 14px;
   line-height: 1.1;
 }
 
 .office-integration-card.starter-tool-card em {
   margin: 0;
-  color: #8b8e96;
+  color: rgba(255, 255, 255, 0.44);
   font-size: 12px;
   font-weight: 700;
 }
 
 .office-integration-card.starter-tool-card.connected,
 .office-integration-card.starter-tool-card.tool-selected {
-  border-color: #dce8d7;
-  background: #ffffff;
+  border-color: rgba(134, 255, 29, 0.3);
+  background: rgba(134, 255, 29, 0.06);
 }
 
 .office-integration-card.starter-tool-card.connected em,
 .office-integration-card.starter-tool-card.tool-selected em {
-  color: #119b61;
+  color: var(--chartreuse);
 }
 
 @media (max-width: 880px) {
@@ -8567,7 +8582,7 @@ body[data-screen="implementation"] .focused-log {
     height: auto;
     grid-template-rows: auto auto;
     border-right: 0;
-    border-bottom: 1px solid #ececec;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   }
 
   .office-sidebar-bottom {
@@ -8575,13 +8590,18 @@ body[data-screen="implementation"] .focused-log {
   }
 
   .office-nav {
-    display: flex;
-    overflow-x: auto;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    overflow: visible;
     padding-bottom: 2px;
   }
 
   .office-nav a {
-    flex: 0 0 auto;
+    justify-content: center;
+    min-width: 0;
+    padding: 0 6px;
+    font-size: 11px;
   }
 
   .office-main {
@@ -8592,6 +8612,10 @@ body[data-screen="implementation"] .focused-log {
   .office-integration-grid,
   .office-two-column {
     grid-template-columns: 1fr;
+  }
+
+  .office-integration-grid.essential-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .audit-workbench-layout.with-sidebar,

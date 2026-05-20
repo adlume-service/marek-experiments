@@ -673,27 +673,34 @@ function renderSlackStatus(status) {
   latestSlackStatus = status;
   if (!connectSlackButton || !slackCardStatus) return;
   const connected = Boolean(status?.connected && status?.channel_configured);
+  const slackStarterCards = [...document.querySelectorAll(`[data-start-tool="Slack"]`)];
   connectSlackButton.classList.toggle("connected", connected);
   if (connected) {
     markConnectorConnected("Slack");
     slackCardStatus.textContent = "Connected";
     maybeNotifySlackWelcome(status);
+    slackStarterCards.forEach((card) => {
+      card.classList.add("connected");
+      card.classList.remove("tool-selected");
+      const label = card.querySelector("em");
+      if (label) label.textContent = "Connected";
+    });
     if (startSlackTool) {
-      startSlackTool.classList.add("connected");
-      startSlackTool.classList.remove("tool-selected");
       selectedStarterTools.add("Slack");
     }
-    if (startSlackStatus) startSlackStatus.textContent = "Connected";
     updateStarterToolsSummary();
     updatePlanApprovalGate();
     renderResultIntegrations();
     return;
   }
   slackCardStatus.textContent = status?.oauth_configured ? "Connect" : "Setup needed";
-  if (startSlackTool) startSlackTool.classList.remove("connected");
-  if (startSlackStatus && !startSlackTool?.classList.contains("tool-selected")) {
-    startSlackStatus.textContent = status?.oauth_configured ? "Connect" : "Setup needed";
-  }
+  slackStarterCards.forEach((card) => {
+    card.classList.remove("connected");
+    const label = card.querySelector("em");
+    if (label && !card.classList.contains("tool-selected")) {
+      label.textContent = status?.oauth_configured ? "Connect" : "Setup needed";
+    }
+  });
   updateStarterToolsSummary();
   updatePlanApprovalGate();
   renderResultIntegrations();

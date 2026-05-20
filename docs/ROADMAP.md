@@ -20,7 +20,7 @@ The active product direction is:
 - First pilot target: Compani if ready, but the MVP must work for any ready client with accounts and access.
 - First operating mode: Marek approves every external change.
 - Main interface: Slack/email for client and operator communication. Lumy should send short, proactive updates there and avoid making the client learn a dashboard.
-- First web touchpoint remains setup: website URL plus source connections. Dashboard/panel after setup is secondary and non-operational: integrations, company/account context, settings, billing, and account history. It is not the daily client surface and must not show scorecards, fixes, action queues, or cockpit-style work.
+- First web touchpoint remains setup: website URL plus source connections. Dashboard/panel after setup is secondary, compact, and non-operational: Workspace, Connections, Context, History, Billing, and Settings. It stays in AdLume dark UI, is not the daily client surface, and must not show scorecards, fixes, action queues, or cockpit-style work.
 - Audit is first-run/periodic health check, not a web-panel experience. Findings, recommendations, and approvals should be communicated through Slack/email; the panel remains admin-only. After the first fixes, the recurring experience is "Lumy pings me when something matters".
 - Core loop: takeover audit + recurring operator checks + approval-to-execution.
 - Recurring task taxonomy source: `data/task-taxonomy.json`, exported from `/Users/marekdabrowski/Downloads/Task list with weight.xlsx`.

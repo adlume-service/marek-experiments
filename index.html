@@ -360,38 +360,122 @@
               <strong>AdLume</strong>
             </div>
             <nav class="office-nav">
-              <a href="#office-dashboard"><span>Dashboard</span></a>
-              <a class="active" href="#office-integrations"><span>Integrations</span></a>
-              <a href="#office-history"><span>History</span></a>
-              <a href="#office-billing"><span>Billing</span></a>
-              <a href="#office-account"><span>Account</span></a>
-              <a href="#office-settings"><span>Settings</span></a>
+              <a class="active" href="#panel-workspace"><span>Workspace</span></a>
+              <a href="#panel-connections"><span>Connections</span></a>
+              <a href="#panel-context"><span>Context</span></a>
+              <a href="#panel-history"><span>History</span></a>
+              <a href="#panel-billing"><span>Billing</span></a>
+              <a href="#panel-settings"><span>Settings</span></a>
             </nav>
           </aside>
           <section class="office-main">
-            <section class="office-page">
+            <section class="office-page" id="panel-workspace">
               <header class="office-page-head">
-                <span>Dashboard</span>
-                <h1>Account setup</h1>
-                <p>Lumy sends audit findings and next steps in Slack or email. The web panel stays limited to setup, billing, settings, and account history.</p>
+                <span>Workspace</span>
+                <h1>AdLume setup</h1>
+                <p>Lumy works in Slack and email. This panel only manages access, context, records, and billing.</p>
               </header>
               <div class="office-summary-grid">
                 <article>
-                  <span>Primary channel</span>
+                  <span>Channel</span>
                   <strong>Slack / email</strong>
-                  <p>Operational updates do not live in this panel.</p>
+                  <p>Main interaction.</p>
                 </article>
                 <article>
-                  <span>History</span>
-                  <strong>Records only</strong>
-                  <p>Approvals and account changes appear here after they happen.</p>
-                </article>
-                <article>
-                  <span>Billing</span>
+                  <span>Mode</span>
                   <strong>MVP pilot</strong>
-                  <p>No metered usage in this mock.</p>
+                  <p>Approval required.</p>
+                </article>
+                <article>
+                  <span>Owner</span>
+                  <strong>Marek</strong>
+                  <p>Single workspace.</p>
                 </article>
               </div>
+            </section>
+
+            <section class="office-page" id="panel-connections">
+              <header class="office-page-head compact">
+                <span>Connections</span>
+                <h2>Core sources</h2>
+              </header>
+              <div class="office-integration-grid essential-grid">
+                <article class="office-integration-card connected">
+                  <span class="office-app-mark">W</span>
+                  <strong>Website</strong>
+                  <em>Ready</em>
+                </article>
+                <button class="office-integration-card starter-tool-card" type="button" data-start-tool="Slack">
+                  <span class="integration-logo logo-slack" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" focusable="false"><path class="slack-a" d="M9.2 3a2 2 0 0 1 0 4h-2a2 2 0 1 1 0-4h2Z"></path><path class="slack-b" d="M21 9.2a2 2 0 0 1-4 0v-2a2 2 0 1 1 4 0v2Z"></path><path class="slack-c" d="M14.8 21a2 2 0 0 1 0-4h2a2 2 0 1 1 0 4h-2Z"></path><path class="slack-d" d="M3 14.8a2 2 0 0 1 4 0v2a2 2 0 1 1-4 0v-2Z"></path><path class="slack-b" d="M11 5a2 2 0 0 1 4 0v6h-4V5Z"></path><path class="slack-c" d="M19 11a2 2 0 0 1 0 4h-6v-4h6Z"></path><path class="slack-d" d="M13 19a2 2 0 0 1-4 0v-6h4v6Z"></path><path class="slack-a" d="M5 13a2 2 0 0 1 0-4h6v4H5Z"></path></svg>
+                  </span>
+                  <strong>Slack</strong>
+                  <em>Connect</em>
+                </button>
+                <button class="office-integration-card starter-tool-card" type="button" data-start-tool="Google Ads">
+                  <span class="integration-logo logo-google-ads" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" focusable="false"><path class="ads-blue" d="M9.6 4.4 3.3 15.4a3.3 3.3 0 0 0 5.7 3.3L15.3 7.8A3.3 3.3 0 0 0 9.6 4.4Z"></path><path class="ads-green" d="M14.3 4.4a3.3 3.3 0 0 1 4.5 1.2l3.9 6.8a3.3 3.3 0 1 1-5.7 3.3L13.1 8.9a3.3 3.3 0 0 1 1.2-4.5Z"></path><circle class="ads-yellow" cx="6.2" cy="17.2" r="3.2"></circle></svg>
+                  </span>
+                  <strong>Google Ads</strong>
+                  <em>Connect</em>
+                </button>
+                <button class="office-integration-card starter-tool-card" type="button" data-start-tool="Meta Ads">
+                  <span class="integration-logo logo-meta" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" focusable="false"><path d="M4 14.1C4.9 9.7 7 6.5 9.4 6.5c1.5 0 2.7 1 4.1 3.1 1.4-2.1 2.6-3.1 4.1-3.1 2.4 0 4.5 3.2 5.4 7.6.6 3-.2 4.9-2.1 4.9-1.5 0-2.8-1.1-5.1-4.2l-2.3-3.1-2.3 3.1C8.9 17.9 7.6 19 6.1 19c-1.9 0-2.7-1.9-2.1-4.9Z"></path></svg>
+                  </span>
+                  <strong>Meta Ads</strong>
+                  <em>Connect</em>
+                </button>
+                <article class="office-integration-card">
+                  <span class="office-app-mark">GA</span>
+                  <strong>GA4</strong>
+                  <em>Not connected</em>
+                </article>
+                <article class="office-integration-card">
+                  <span class="office-app-mark">TM</span>
+                  <strong>GTM</strong>
+                  <em>Not connected</em>
+                </article>
+              </div>
+            </section>
+
+            <section class="office-page office-two-column" id="panel-context" aria-label="Context">
+              <article class="office-panel">
+                <span>Context</span>
+                <h2>Business facts</h2>
+                <div class="office-list">
+                  <div><strong>Website</strong><em>adlume.co</em></div>
+                  <div><strong>Goal</strong><em>Performance marketing</em></div>
+                  <div><strong>Updates</strong><em>Slack/email</em></div>
+                </div>
+              </article>
+              <article class="office-panel" id="panel-history">
+                <span>History</span>
+                <h2>Records</h2>
+                <div class="office-list">
+                  <div><strong>Workspace created</strong><em>Today</em></div>
+                  <div><strong>Changes</strong><em>None yet</em></div>
+                  <div><strong>Reports</strong><em>Slack/email</em></div>
+                </div>
+              </article>
+              <article class="office-panel" id="panel-billing">
+                <span>Billing</span>
+                <h2>Plan</h2>
+                <div class="office-list">
+                  <div><strong>Current plan</strong><em>MVP pilot</em></div>
+                  <div><strong>Usage</strong><em>Not metered</em></div>
+                  <div><strong>Invoice</strong><em>Inactive</em></div>
+                </div>
+              </article>
+              <article class="office-panel" id="panel-settings">
+                <span>Settings</span>
+                <h2>Permissions</h2>
+                <div class="office-list">
+                  <div><strong>External writes</strong><em>Approval required</em></div>
+                  <div><strong>Client UI</strong><em>Slack/email</em></div>
+                  <div><strong>Panel role</strong><em>Admin only</em></div>
+                </div>
+              </article>
             </section>
           </section>
         </div>

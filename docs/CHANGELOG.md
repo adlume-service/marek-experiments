@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-05-20 - Local: branded compact admin panel
+
+- Reworked the post-setup account panel back into AdLume dark UI instead of a white office screen.
+- Shrunk the sidebar navigation and reduced visible sections to Workspace, Connections, Context, History, Billing, and Settings.
+- Kept only essential admin data in the panel; Slack/email remain the operational surface.
+- Local only: no Cloud Run deploy, no Slack send, no provider mutation, and no ad/tracking account write.
+
 ## 2026-05-20 - Local: restore first setup view
 
 - Restored the first screen as the simple URL + connection setup view.
