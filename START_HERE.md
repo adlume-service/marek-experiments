@@ -2,7 +2,7 @@
 
 > Date: 2026-05-20.
 > Current phase: v2 Agency Operator handoff. Functional Taskboard v1 exists, but the active build direction is now proactive operator + approval-to-execution.
-> Current source of truth: `AGENCY_OPERATOR_MVP_HANDOFF_2026-05-20.md`.
+> Current source of truth: `AGENCY_OPERATOR_MVP_HANDOFF_2026-05-20.md` and `LUMY_SLACK_OPERATING_MODEL_2026-05-20.md`.
 
 ## Read This First
 
@@ -14,16 +14,17 @@ Active target:
 - Lumy diagnoses tracking, setup, structure, creative, spend, and recurring optimization tasks.
 - Lumy recommends concrete actions and asks Marek for approval before external writes.
 - Lumy communicates decisions to nontechnical end customers in plain business language.
-- Dashboard is the cockpit and execution log; Slack/email is the main communication surface.
+- Slack/email is the main communication surface; the dashboard is only setup, integrations, editable context, and change history.
 - Provider writes are allowed only through Action Registry, approval, verification, and log. Missing provider capability becomes assisted/manual fallback.
 
 Use these files first:
 
 1. `AGENCY_OPERATOR_MVP_HANDOFF_2026-05-20.md`
-2. `docs/ROADMAP.md`
-3. `DEV_TICKET_SET_MAY_MVP.md`
-4. `docs/api-inventory.md`
-5. `data/task-taxonomy.json`
+2. `LUMY_SLACK_OPERATING_MODEL_2026-05-20.md`
+3. `docs/ROADMAP.md`
+4. `DEV_TICKET_SET_MAY_MVP.md`
+5. `docs/api-inventory.md`
+6. `data/task-taxonomy.json`
 
 ## Snapshot
 
@@ -39,14 +40,14 @@ Done:
 - Lumy can be invoked in Slack DM with `audit https://adlume.co`.
 - The dashboard can run a real website audit from a URL.
 - The audit fetches public website data, extracts page signals, attempts a Playwright screenshot, uses OpenAI when configured, and falls back to deterministic analysis if needed.
-- The result view is audit-first: compact 1-100 scorecard, per-source scores, expandable source checks, floating `Ask Lumy`, and one `Go to plan` CTA.
+- The deployed result view is still audit-first, but the local MVP direction freezes that as implementation history. The intended customer surface after setup is Slack/email plus a compact admin panel.
 - A compact first-screen setup section is visible under the URL input with only the MVP sources: Website, Google Ads, Meta Ads, and Slack.
 - The first screen has two audit CTAs: `Run site audit` always runs the website scan, while `Run full audit` unlocks from real readable Google/Meta status.
 - Flyweel remote MCP remains configured as a legacy/data fallback. The live connector UX no longer treats Flyweel as the target onboarding path.
-- The audit result has one primary next CTA: `Go to plan`. The `Plan` workspace has one approval gate; approval creates local task artifacts and attempts one Slack status message automatically. No ad-account write is triggered by this approval.
+- The old audit result has one primary next CTA: `Go to plan`. The next build should move findings, approvals, and updates into the Slack-first loop from `LUMY_SLACK_OPERATING_MODEL_2026-05-20.md`. No ad-account write is triggered without separate approval.
 - The result workspace has `Audit`, `Plan`, `Integrations`, and `Context`. `Audit` remains the first post-run view, while `Context` stores client-editable facts about offer, persona, USP, conversion, pricing, market, channels, budget, campaign focus, tracking, proof, and approval constraints.
-- Approved plans now have a per-task queue. Tasks can be approved, blocked, marked done, or watched from the panel; Slack task commands are implemented for the same queue once Slack is reconnected.
-- Functional Taskboard v1 is deployed: `To do`, `In progress`, `Needs action`, and `Done` columns are backed by persisted `board_status`, `/api/tasks/run`, lightweight cards, and task detail modal context.
+- Approved plans still have backend task state, but the client-facing panel should not expose a daily taskboard. Slack/email should carry the short message, approval, execution status, and history handoff.
+- Functional Taskboard v1 exists in deployed history, but it is no longer the active customer UX direction.
 - `/api/watch/run` is deployed as a read-only operator check that combines anomalies, context gaps, task queue state, and Slack readiness.
 - The roadmap screen is now a simple repair plan with expandable action steps.
 - Approved plans create task/decision artifacts and post one Slack status automatically; Slack-post failures become `needs_attention`.

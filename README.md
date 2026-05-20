@@ -5,13 +5,14 @@ Status: private Cloud Run operator demo for Lumy, now being reframed from a read
 Current handoff source of truth:
 
 - `AGENCY_OPERATOR_MVP_HANDOFF_2026-05-20.md`
+- `LUMY_SLACK_OPERATING_MODEL_2026-05-20.md`
 - `docs/ROADMAP.md`
 - `DEV_TICKET_SET_MAY_MVP.md`
 
 Product direction as of 2026-05-20:
 
 - Lumy is a proactive AI performance marketing operator for existing Google Ads / Meta Ads accounts.
-- Slack/email is the primary communication surface; dashboard is cockpit, approval queue, schedule, evidence, and execution log.
+- Slack/email is the primary communication surface; dashboard is only setup, integrations, editable context, and change history.
 - Every external change requires Marek approval in the pilot.
 - Client-facing messages must explain business impact in plain language, not performance jargon.
 - Provider writes are allowed only through Action Registry, approval, verification, and log. If an adapter cannot execute a change, Lumy must provide assisted/manual fallback.
@@ -25,7 +26,7 @@ This is no longer only a clickable mockup. The current MVP flow does real local 
 4. Lumy generates an audit with OpenAI when `OPENAI_API_KEY` is configured, Anthropic when `ANTHROPIC_API_KEY` is configured, otherwise a deterministic fallback.
 5. The audit is saved to `demo/state/audits/` and `demo/state/latest_audit.json`.
 6. User can ask Lumy questions about the current audit in the chat.
-7. User clicks `Approve plan`. Lumy writes task artifacts, records the decision, and attempts one Slack status message if Slack credentials exist.
+7. User approves from Slack/email or the operator flow. Lumy writes approval/history artifacts and only then attempts execution or assisted/manual fallback.
 
 ## Run
 

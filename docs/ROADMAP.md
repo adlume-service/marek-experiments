@@ -4,7 +4,7 @@
 > Owner: Marek + CTO.
 > Live service: `adlume-vision-mvp` in `adlume-prod` / `europe-central2`.
 > Product name in demo: `Lumy Operator MVP`.
-> Current source of truth: `../AGENCY_OPERATOR_MVP_HANDOFF_2026-05-20.md`.
+> Current source of truth: `../AGENCY_OPERATOR_MVP_HANDOFF_2026-05-20.md` plus `../LUMY_SLACK_OPERATING_MODEL_2026-05-20.md`.
 
 ## Current Direction - 2026-05-20
 
@@ -61,7 +61,7 @@ Working hypothesis:
 
 > Lumy should communicate one important business issue at a time, explain why it matters, state what it will do next, ask for one simple approval when needed, and then report the result. Detailed evidence and logs stay in the dashboard.
 
-This needs a separate Slack-first product spec before more implementation work.
+Slack/email behavior is now specified in `../LUMY_SLACK_OPERATING_MODEL_2026-05-20.md`. That file is the implementation contract for the next build step: message builder, approval parser, action proposal record, history log, mock Slack loop, and then real audit/context/task-taxonomy integration.
 
 ### Frozen product decisions
 
@@ -108,7 +108,7 @@ By the end of the 2-3 week MVP push, have a working operator/autopilot that can 
 ### Immediate next implementation sequence
 
 1. Freeze the current dashboard mock unless a real usability issue appears.
-2. Write the Slack/email operating spec for Lumy.
+2. Use `LUMY_SLACK_OPERATING_MODEL_2026-05-20.md` as the source of truth for Slack/email behavior.
 3. Map task taxonomy categories to message types:
    - tracking broken,
    - conversion mapping unclear,
@@ -119,7 +119,11 @@ By the end of the 2-3 week MVP push, have a working operator/autopilot that can 
    - creative issue,
    - recurring weekly summary.
 4. Define the approval payload: what the user sees, what Marek sees in MVP, what gets executed, what gets logged.
-5. Implement the first Slack-first loop on mock data, then connect it to real audit/context data.
+5. Implement the first Slack-first loop on mock data:
+   - generate one client-mode message and one operator-mode payload,
+   - support `approve latest`, `reject latest`, `edit latest: ...`, `why`, `status`, `schedule weekly`, and `pause schedule`,
+   - write approval/execution/history records,
+   - then connect it to real audit/context data.
 6. Only after Slack behavior feels right, continue provider write research and automatic execution adapters.
 
 Everything below this section documents the previous private-demo/read-only roadmap and remains useful implementation context, not the active product definition.

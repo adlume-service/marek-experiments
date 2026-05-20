@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-05-20 - Local: Lumy Slack operating model
+
+- Added `LUMY_SLACK_OPERATING_MODEL_2026-05-20.md` as the source-of-truth spec for the Slack/email-first MVP loop.
+- Defined client mode vs operator mode, message principles, trigger policy, approval commands, recurring cadence, dashboard boundaries, and first implementation sequence.
+- Updated `START_HERE.md`, `README.md`, and `docs/ROADMAP.md` so Dawid and Lukasz do not treat the dashboard/taskboard as the active customer UX.
+- Local/docs only: no Cloud Run deploy, no Slack send, no provider mutation, and no ad/tracking account write.
+
 ## 2026-05-20 - Local: editable context and Slack-first roadmap
 
 - Replaced the static Context document with the richer editable context model from the previous app version: offer, persona, USP, conversion, event mapping, pricing, market, channels, budget, campaign focus, tracking, proof, and constraints.
