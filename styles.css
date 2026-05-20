@@ -146,6 +146,368 @@ input {
   display: block;
 }
 
+body[data-screen="start"],
+body[data-screen="result"] {
+  color: #2d2f33;
+  background: #fafafa;
+}
+
+body[data-screen="start"]::before,
+body[data-screen="result"]::before,
+body[data-screen="start"] .brand-scene,
+body[data-screen="result"] .brand-scene,
+body[data-screen="start"] .brand-bar,
+body[data-screen="result"] .brand-bar {
+  display: none;
+}
+
+body[data-screen="start"] .app-shell,
+body[data-screen="result"] .app-shell {
+  padding: 0;
+}
+
+.legacy-runtime[hidden] {
+  display: none !important;
+}
+
+.office-shell {
+  display: grid;
+  grid-template-columns: 176px minmax(0, 1fr);
+  min-height: 100vh;
+  background: #fbfbfb;
+  color: #303238;
+}
+
+.office-sidebar {
+  position: sticky;
+  top: 0;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 18px;
+  height: 100vh;
+  padding: 20px 12px 14px;
+  border-right: 1px solid #ececec;
+  background: #ffffff;
+}
+
+.office-logo {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 4px;
+}
+
+.office-logo img {
+  width: 20px;
+  height: 20px;
+  filter: invert(1);
+}
+
+.office-logo strong {
+  color: #202124;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.office-nav,
+.office-sidebar-bottom {
+  display: grid;
+  gap: 4px;
+}
+
+.office-nav a,
+.office-sidebar-bottom a {
+  display: flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: #62646b;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.office-nav a.active,
+.office-nav a:hover,
+.office-sidebar-bottom a:hover {
+  background: #eeeeef;
+  color: #222327;
+}
+
+.office-sidebar-bottom {
+  padding-top: 12px;
+  border-top: 1px solid #eeeeef;
+}
+
+.office-main {
+  width: min(100%, 900px);
+  margin: 0 auto;
+  padding: 30px 28px 56px;
+}
+
+.office-page {
+  scroll-margin-top: 24px;
+  margin-bottom: 34px;
+}
+
+.office-page-head {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 22px;
+}
+
+.office-page-head span,
+.office-panel > span,
+.office-summary-grid span {
+  color: #8a8d94;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.office-page-head h1 {
+  margin: 0;
+  color: #282a30;
+  font-size: clamp(30px, 4vw, 42px);
+  line-height: 1.04;
+}
+
+.office-page-head p {
+  max-width: 620px;
+  margin: 0;
+  color: #6d7078;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.office-summary-grid,
+.office-two-column {
+  display: grid;
+  gap: 12px;
+}
+
+.office-summary-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.office-summary-grid article,
+.office-panel {
+  min-width: 0;
+  border: 1px solid #e7e7e8;
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+}
+
+.office-summary-grid article {
+  display: grid;
+  gap: 6px;
+  min-height: 112px;
+  padding: 14px;
+}
+
+.office-summary-grid strong {
+  color: #24262b;
+  font-size: 18px;
+  line-height: 1.15;
+}
+
+.office-summary-grid p,
+.office-panel p {
+  margin: 0;
+  color: #737780;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.office-toolbar {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.office-search {
+  position: relative;
+  display: block;
+}
+
+.office-search span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+
+.office-search input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid #e4e5e7;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #303238;
+  font-size: 14px;
+  outline: none;
+}
+
+.office-search input:focus {
+  border-color: #c9ccd2;
+  box-shadow: 0 0 0 3px rgba(48, 50, 56, 0.06);
+}
+
+.office-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.office-tabs button {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 8px;
+  background: transparent;
+  color: #71747b;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.office-tabs button.active,
+.office-tabs button:hover {
+  background: #eeeeef;
+  color: #2d2f33;
+}
+
+.office-integration-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.office-integration-card {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+  min-height: 54px;
+  padding: 10px 12px;
+  border: 1px solid #e5e5e7;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #303238;
+  text-align: left;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.035);
+}
+
+button.office-integration-card {
+  cursor: pointer;
+}
+
+.office-integration-card:hover {
+  border-color: #d4d6da;
+  background: #fdfdfd;
+}
+
+.office-integration-card.connected {
+  border-color: #dce8d7;
+}
+
+.office-integration-card .integration-logo,
+.office-app-mark {
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: #f2f3f5;
+}
+
+.office-integration-card svg {
+  width: 20px;
+  height: 20px;
+}
+
+.office-app-mark {
+  color: #454850;
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.office-integration-card strong,
+.office-integration-card em {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.office-integration-card strong {
+  color: #303238;
+  font-size: 14px;
+  line-height: 1.1;
+}
+
+.office-integration-card em {
+  color: #8b8e96;
+  font-size: 12px;
+  font-style: normal;
+  line-height: 1.15;
+}
+
+.office-integration-card.connected em,
+.office-integration-card[data-connection-state="ready"] em,
+.office-integration-card[data-connection-state="connected"] em {
+  color: #119b61;
+}
+
+.office-two-column {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.office-panel {
+  padding: 16px;
+}
+
+.office-panel h2 {
+  margin: 5px 0 12px;
+  color: #292b30;
+  font-size: 20px;
+  line-height: 1.15;
+}
+
+.office-list {
+  display: grid;
+}
+
+.office-list > div {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  border-top: 1px solid #eeeeef;
+}
+
+.office-list > div:first-child {
+  border-top: 0;
+}
+
+.office-list strong {
+  color: #343740;
+  font-size: 13px;
+}
+
+.office-list em {
+  color: #81848c;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
+}
+
 .entry-layout,
 .tool-layout,
 .result-layout,
@@ -8142,7 +8504,97 @@ body[data-screen="implementation"] .focused-log {
   color: var(--chartreuse);
 }
 
+.office-integration-card.starter-tool-card {
+  grid-template-columns: 34px minmax(0, 1fr);
+  min-height: 54px;
+  padding: 10px 12px;
+  border: 1px solid #e5e5e7;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #303238;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.035);
+  backdrop-filter: none;
+}
+
+.office-integration-card.starter-tool-card:hover {
+  border-color: #d4d6da;
+  background: #fdfdfd;
+}
+
+.office-integration-card.starter-tool-card .integration-logo {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: #f2f3f5;
+  box-shadow: none;
+}
+
+.office-integration-card.starter-tool-card svg {
+  width: 20px;
+  height: 20px;
+}
+
+.office-integration-card.starter-tool-card strong {
+  color: #303238;
+  font-size: 14px;
+  line-height: 1.1;
+}
+
+.office-integration-card.starter-tool-card em {
+  margin: 0;
+  color: #8b8e96;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.office-integration-card.starter-tool-card.connected,
+.office-integration-card.starter-tool-card.tool-selected {
+  border-color: #dce8d7;
+  background: #ffffff;
+}
+
+.office-integration-card.starter-tool-card.connected em,
+.office-integration-card.starter-tool-card.tool-selected em {
+  color: #119b61;
+}
+
 @media (max-width: 880px) {
+  .office-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .office-sidebar {
+    position: static;
+    height: auto;
+    grid-template-rows: auto auto;
+    border-right: 0;
+    border-bottom: 1px solid #ececec;
+  }
+
+  .office-sidebar-bottom {
+    display: none;
+  }
+
+  .office-nav {
+    display: flex;
+    overflow-x: auto;
+    padding-bottom: 2px;
+  }
+
+  .office-nav a {
+    flex: 0 0 auto;
+  }
+
+  .office-main {
+    padding: 24px 16px 42px;
+  }
+
+  .office-summary-grid,
+  .office-integration-grid,
+  .office-two-column {
+    grid-template-columns: 1fr;
+  }
+
   .audit-workbench-layout.with-sidebar,
   .implementation-workbench-layout.with-sidebar {
     grid-template-columns: 1fr;

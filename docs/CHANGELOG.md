@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-05-20 - Local: office-only web panel
+
+- Changed the visible web app concept from audit/result cockpit to a simple office/admin panel.
+- Default screen now focuses on integrations, account setup, history, billing, account, and settings.
+- Hid audit scorecards, `Fix this`, detailed checks, floating chat, and action UI from the visible web panel.
+- Kept existing audit/operator runtime hidden for backend compatibility while Slack/email remain the intended work surface.
+- Local only: no Cloud Run deploy, no Slack send, no provider mutation, and no ad/tracking account write.
+
 ## 2026-05-20 - Local: simplified audit result
 
 - Changed the visible post-audit result screen, not only the post-approval panel.

@@ -20,8 +20,8 @@ The active product direction is:
 - First pilot target: Compani if ready, but the MVP must work for any ready client with accounts and access.
 - First operating mode: Marek approves every external change.
 - Main interface: Slack/email for client and operator communication. Lumy should send short, proactive updates there and avoid making the client learn a dashboard.
-- Dashboard/panel is secondary and non-operational: connections, company context, settings, billing, and account history. It is not the daily client surface.
-- Audit is first-run/periodic health check, not the permanent home screen. The visible audit result should show score + first fixes only; full checklists stay secondary. After the first fixes, the recurring experience is "Lumy pings me when something matters".
+- Dashboard/panel is secondary and non-operational: integrations, company/account context, settings, billing, and account history. It is not the daily client surface and must not show scorecards, fixes, action queues, or cockpit-style work.
+- Audit is first-run/periodic health check, not a web-panel experience. Findings, recommendations, and approvals should be communicated through Slack/email; the panel remains admin-only. After the first fixes, the recurring experience is "Lumy pings me when something matters".
 - Core loop: takeover audit + recurring operator checks + approval-to-execution.
 - Recurring task taxonomy source: `data/task-taxonomy.json`, exported from `/Users/marekdabrowski/Downloads/Task list with weight.xlsx`.
 - Required client bridge: every technical action needs a plain-language business explanation for a nontechnical end customer.
@@ -51,7 +51,7 @@ By the end of the 2-3 week MVP push, have a working operator/autopilot that can 
 - GitHub repo points Dawid and Lukasz to one current handoff.
 - Old read-only-only docs are clearly marked as historical.
 - The app can be run locally without secrets in the repo.
-- Account panel exists as a passive support surface: connections, context, settings, billing, history, and source details.
+- Account panel exists as a passive admin surface: integrations, context, settings, billing, and history. It does not show operational findings, scores, fix buttons, or taskboards.
 - At least several task classes have full flow: finding -> recommendation -> client message -> Marek approval -> execute/assisted/manual -> verification/log.
 - Provider spike documents which Google/Meta/GTM/GA4 actions are `auto_execute`, `assisted_execute`, or `manual_execute`.
 
