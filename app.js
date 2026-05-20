@@ -84,9 +84,6 @@ const actionCopyNodes = [
 const backButton = document.querySelector("#back-button");
 const approveButton = document.querySelector("#approve-button");
 const editPlanButton = document.querySelector("#edit-plan-button");
-const pauseAutopilot = document.querySelector("#pause-autopilot");
-const approveNextAction = document.querySelector("#approve-next-action");
-const viewChange = document.querySelector("#view-change");
 const chatForm = document.querySelector("#chat-form");
 const chatInput = document.querySelector("#chat-input");
 const chatFeed = document.querySelector("#chat-feed");
@@ -511,7 +508,7 @@ function markApprovalCtaApproved() {
   roadmapNextButton.disabled = false;
   roadmapNextButton.textContent = "View status";
   roadmapNextButton.dataset.approvalState = "approved";
-  if (roadmapNextCopy) roadmapNextCopy.textContent = "Actions approved. Open the operator cockpit to review Lumy's work.";
+  if (roadmapNextCopy) roadmapNextCopy.textContent = "Actions approved. Open the dashboard to see what Lumy is doing.";
   updatePlanApprovalGate();
 }
 
@@ -552,7 +549,7 @@ function renderCommunicationCard(card, slackButton, teamsButton, hasPlanSurface)
   }
   if (copy) {
     copy.textContent = waitingWithoutSlack
-      ? "The operator cockpit is ready. Connect Slack if you want client/operator updates."
+      ? "The dashboard is ready. Connect Slack if you want updates there."
       : slackWaiting
         ? "Send the current board status to Slack when it is useful."
         : "Slack is optional; the workflow also works inside the dashboard.";
@@ -581,14 +578,14 @@ function updatePlanApprovalGate() {
     if (slackWaitingFromExecution() && slackReadyForApproval()) {
       roadmapNextButton.textContent = "Send update";
       roadmapNextButton.dataset.approvalState = "notify_slack";
-      if (roadmapNextCopy) roadmapNextCopy.textContent = "The operator cockpit is ready. Send the Slack update only if needed.";
+      if (roadmapNextCopy) roadmapNextCopy.textContent = "The dashboard is ready. Send the Slack update only if needed.";
     } else {
-      roadmapNextButton.textContent = "View cockpit";
+      roadmapNextButton.textContent = "View dashboard";
       roadmapNextButton.dataset.approvalState = "approved";
       if (roadmapNextCopy) {
         roadmapNextCopy.textContent = slackWaitingFromExecution()
-          ? "The operator cockpit is ready. Slack is optional."
-          : "The operator cockpit is ready. External writes wait for approval.";
+          ? "The dashboard is ready. Slack is optional."
+          : "The dashboard is ready. Lumy is working on the approved fixes.";
       }
     }
     renderPlanCommunicationPrompt();
@@ -3429,11 +3426,11 @@ function renderExecution(payload) {
       : "Lumy is preparing the approved work.";
   }
 
-  if (executionLabel) executionLabel.textContent = "Operator active";
-  if (executionHeroTitle) executionHeroTitle.textContent = "Lumy is running the account workflow.";
-  if (executionTitle) executionTitle.textContent = "Approval and execution log";
+  if (executionLabel) executionLabel.textContent = "Dashboard";
+  if (executionHeroTitle) executionHeroTitle.textContent = "Lumy is working on your marketing.";
+  if (executionTitle) executionTitle.textContent = "Lumy status";
   if (executionCopy) {
-    executionCopy.textContent = "Approved fixes and status.";
+    executionCopy.textContent = "What is done, planned, and waiting.";
   }
   if (consoleState) consoleState.textContent = slackDone ? "slack sent" : "approved";
   addActivity(slackDone ? "Operator log created and Slack update sent." : "Operator log created.", "done");
@@ -3622,22 +3619,6 @@ taskModalHold?.addEventListener("click", () => {
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && taskModal && !taskModal.hidden) closeTaskModal();
 });
-viewChange?.addEventListener("click", () => {
-  const firstTask = latestExecution?.tasks?.[0];
-  showToast(firstTask?.execution?.result || "Run an audit and build actions first.");
-});
-approveNextAction?.addEventListener("click", () => {
-  addActivity("Additional approval recorded locally. External write actions remain blocked.", "done");
-  if (consoleState) consoleState.textContent = "additional approval recorded";
-  showToast("Approval recorded locally.");
-});
-pauseAutopilot?.addEventListener("click", () => {
-  const paused = pauseAutopilot.classList.toggle("paused");
-  pauseAutopilot.textContent = paused ? "Resume operator" : "Pause operator";
-  if (consoleState) consoleState.textContent = paused ? "paused" : "actions created";
-  addActivity(paused ? "Operator paused by user." : "Operator resumed by user.", paused ? "blocked" : "active");
-});
-
 auditToolCards.forEach((card) => {
   card.addEventListener("click", () => {
     if (card.dataset.auditTool === "Slack") {
