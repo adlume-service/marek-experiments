@@ -361,11 +361,9 @@
             </div>
             <nav class="office-nav">
               <a class="active" href="#panel-workspace"><span>Workspace</span></a>
-              <a href="#panel-connections"><span>Connections</span></a>
+              <a href="#panel-integrations"><span>Integrations</span></a>
               <a href="#panel-context"><span>Context</span></a>
               <a href="#panel-history"><span>History</span></a>
-              <a href="#panel-billing"><span>Billing</span></a>
-              <a href="#panel-settings"><span>Settings</span></a>
             </nav>
           </aside>
           <section class="office-main">
@@ -373,31 +371,64 @@
               <header class="office-page-head">
                 <span>Workspace</span>
                 <h1>AdLume setup</h1>
-                <p>Lumy works in Slack and email. This panel only manages access, context, records, and billing.</p>
+                <p>Lumy works in Slack and email. This panel is only for setup, context, integrations, and change history.</p>
               </header>
-              <div class="office-summary-grid">
-                <article>
-                  <span>Channel</span>
-                  <strong>Slack / email</strong>
-                  <p>Main interaction.</p>
+
+              <section class="office-setup-panel" aria-label="Workspace setup">
+                <div class="office-setup-progress">
+                  <span></span>
+                </div>
+                <article class="office-setup-card">
+                  <div class="setup-visual context-visual" aria-hidden="true">C</div>
+                  <div>
+                    <span>Context</span>
+                    <h2>Review what Lumy knows.</h2>
+                    <p>Check the business, offer, conversion goal, audience, and rules Lumy will use before it starts making decisions.</p>
+                  </div>
+                  <a class="office-action-link" href="#panel-context">Review context</a>
                 </article>
-                <article>
-                  <span>Mode</span>
-                  <strong>MVP pilot</strong>
-                  <p>Approval required.</p>
+                <article class="office-setup-card">
+                  <div class="setup-visual integration-visual" aria-hidden="true">I</div>
+                  <div>
+                    <span>Integrations</span>
+                    <h2>Unlock Lumy's full power.</h2>
+                    <p>Connect the ad accounts, analytics, tracking, and communication tools Lumy needs to work in the background.</p>
+                  </div>
+                  <a class="office-action-link primary" href="#panel-integrations">Connect tools</a>
                 </article>
-                <article>
-                  <span>Owner</span>
-                  <strong>Marek</strong>
-                  <p>Single workspace.</p>
-                </article>
-              </div>
+              </section>
+
+              <section class="office-page compact-section" aria-label="Preferred communication channel">
+                <header class="office-page-head compact">
+                  <span>Communication</span>
+                  <h2>Preferred channel</h2>
+                </header>
+                <div class="channel-grid">
+                  <article class="channel-card selected">
+                    <strong>Slack</strong>
+                    <em>Preferred</em>
+                  </article>
+                  <article class="channel-card">
+                    <strong>Teams</strong>
+                    <em>Optional</em>
+                  </article>
+                  <article class="channel-card">
+                    <strong>Email</strong>
+                    <em>Fallback</em>
+                  </article>
+                  <article class="channel-card">
+                    <strong>WhatsApp</strong>
+                    <em>Optional</em>
+                  </article>
+                </div>
+              </section>
             </section>
 
-            <section class="office-page" id="panel-connections">
+            <section class="office-page" id="panel-integrations">
               <header class="office-page-head compact">
-                <span>Connections</span>
+                <span>Integrations</span>
                 <h2>Core sources</h2>
+                <p>Connect only what Lumy needs to understand the business, read performance, and report through the right channel.</p>
               </header>
               <div class="office-integration-grid essential-grid">
                 <article class="office-integration-card connected">
@@ -439,43 +470,74 @@
               </div>
             </section>
 
-            <section class="office-page office-two-column" id="panel-context" aria-label="Context">
-              <article class="office-panel">
+            <section class="office-page" id="panel-context" aria-label="Context">
+              <header class="office-page-head compact">
                 <span>Context</span>
-                <h2>Business facts</h2>
-                <div class="office-list">
-                  <div><strong>Website</strong><em>adlume.co</em></div>
-                  <div><strong>Goal</strong><em>Performance marketing</em></div>
-                  <div><strong>Updates</strong><em>Slack/email</em></div>
-                </div>
+                <h2>What Lumy knows</h2>
+                <p>This is the business context Lumy should use when it explains decisions and prepares changes.</p>
+              </header>
+              <article class="context-document">
+                <header>
+                  <span>Company context</span>
+                  <strong>AdLume</strong>
+                </header>
+                <dl>
+                  <div>
+                    <dt>Website</dt>
+                    <dd>adlume.co</dd>
+                  </div>
+                  <div>
+                    <dt>Business</dt>
+                    <dd>AI performance marketing operator for companies running paid ads.</dd>
+                  </div>
+                  <div>
+                    <dt>Main goal</dt>
+                    <dd>Improve paid marketing without making the client manage another dashboard.</dd>
+                  </div>
+                  <div>
+                    <dt>Primary conversion</dt>
+                    <dd>Qualified demo request or connected account that can be audited by Lumy.</dd>
+                  </div>
+                  <div>
+                    <dt>Audience</dt>
+                    <dd>Busy business owner or marketer who wants performance marketing handled for them.</dd>
+                  </div>
+                  <div>
+                    <dt>Rules</dt>
+                    <dd>Explain changes in simple business language. Ask for approval before external writes.</dd>
+                  </div>
+                </dl>
               </article>
-              <article class="office-panel" id="panel-history">
+            </section>
+
+            <section class="office-page" id="panel-history" aria-label="History">
+              <header class="office-page-head compact">
                 <span>History</span>
-                <h2>Records</h2>
-                <div class="office-list">
-                  <div><strong>Workspace created</strong><em>Today</em></div>
-                  <div><strong>Changes</strong><em>None yet</em></div>
-                  <div><strong>Reports</strong><em>Slack/email</em></div>
-                </div>
-              </article>
-              <article class="office-panel" id="panel-billing">
-                <span>Billing</span>
-                <h2>Plan</h2>
-                <div class="office-list">
-                  <div><strong>Current plan</strong><em>MVP pilot</em></div>
-                  <div><strong>Usage</strong><em>Not metered</em></div>
-                  <div><strong>Invoice</strong><em>Inactive</em></div>
-                </div>
-              </article>
-              <article class="office-panel" id="panel-settings">
-                <span>Settings</span>
-                <h2>Permissions</h2>
-                <div class="office-list">
-                  <div><strong>External writes</strong><em>Approval required</em></div>
-                  <div><strong>Client UI</strong><em>Slack/email</em></div>
-                  <div><strong>Panel role</strong><em>Admin only</em></div>
-                </div>
-              </article>
+                <h2>Safety log</h2>
+                <p>A simple record of what Lumy changed, where it happened, and when it was approved.</p>
+              </header>
+              <div class="history-log">
+                <article>
+                  <time datetime="2026-05-20T14:20">May 20, 2026 · 14:20</time>
+                  <strong>Google Ads · Search</strong>
+                  <p>Added 12 irrelevant search terms as negative keywords after approval.</p>
+                </article>
+                <article>
+                  <time datetime="2026-05-20T11:45">May 20, 2026 · 11:45</time>
+                  <strong>Google Tag Manager · Draft workspace</strong>
+                  <p>Prepared a purchase conversion tag and trigger. Not published yet.</p>
+                </article>
+                <article>
+                  <time datetime="2026-05-19T16:10">May 19, 2026 · 16:10</time>
+                  <strong>Meta Ads · Prospecting campaign</strong>
+                  <p>Paused two low-quality ads after approval and logged the reason.</p>
+                </article>
+                <article>
+                  <time datetime="2026-05-19T09:30">May 19, 2026 · 09:30</time>
+                  <strong>Slack · Client update</strong>
+                  <p>Sent a short business update with what changed and what Lumy will watch next.</p>
+                </article>
+              </div>
             </section>
           </section>
         </div>

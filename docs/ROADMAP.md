@@ -20,7 +20,7 @@ The active product direction is:
 - First pilot target: Compani if ready, but the MVP must work for any ready client with accounts and access.
 - First operating mode: Marek approves every external change.
 - Main interface: Slack/email for client and operator communication. Lumy should send short, proactive updates there and avoid making the client learn a dashboard.
-- First web touchpoint remains setup: website URL plus source connections. Dashboard/panel after setup is secondary, compact, and non-operational: Workspace, Connections, Context, History, Billing, and Settings. It stays in AdLume dark UI, is not the daily client surface, and must not show scorecards, fixes, action queues, or cockpit-style work.
+- First web touchpoint remains setup: website URL plus source connections. Dashboard/panel after setup is secondary, compact, and non-operational: Workspace, Integrations, Context, and History. Workspace should push users to verify context and connect tools; History is the safety log of Lumy changes. It stays in AdLume dark UI, is not the daily client surface, and must not show scorecards, fixes, action queues, or cockpit-style work.
 - Audit is first-run/periodic health check, not a web-panel experience. Findings, recommendations, and approvals should be communicated through Slack/email; the panel remains admin-only. After the first fixes, the recurring experience is "Lumy pings me when something matters".
 - Core loop: takeover audit + recurring operator checks + approval-to-execution.
 - Recurring task taxonomy source: `data/task-taxonomy.json`, exported from `/Users/marekdabrowski/Downloads/Task list with weight.xlsx`.
@@ -51,7 +51,7 @@ By the end of the 2-3 week MVP push, have a working operator/autopilot that can 
 - GitHub repo points Dawid and Lukasz to one current handoff.
 - Old read-only-only docs are clearly marked as historical.
 - The app can be run locally without secrets in the repo.
-- First screen keeps the URL input and connection cards. Account panel exists as a passive admin surface after setup: integrations, context, settings, billing, and history. It does not show operational findings, scores, fix buttons, or taskboards.
+- First screen keeps the URL input and connection cards. Account panel exists as a passive admin surface after setup: workspace setup, integrations, context, and safety history. It does not show operational findings, scores, fix buttons, billing/settings filler, or taskboards.
 - At least several task classes have full flow: finding -> recommendation -> client message -> Marek approval -> execute/assisted/manual -> verification/log.
 - Provider spike documents which Google/Meta/GTM/GA4 actions are `auto_execute`, `assisted_execute`, or `manual_execute`.
 

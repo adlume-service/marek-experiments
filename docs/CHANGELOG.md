@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-05-20 - Local: workspace CTA and safety history
+
+- Reworked Workspace into two setup calls to action: review business context and connect required integrations.
+- Removed MVP pilot, owner, billing, and settings cards from the visible workspace panel.
+- Added preferred communication channel options: Slack, Teams, Email, and WhatsApp.
+- Rebuilt Context as a document-style business context view and History as a safety log of Lumy changes.
+- Increased admin panel typography for better readability.
+- Local only: no Cloud Run deploy, no Slack send, no provider mutation, and no ad/tracking account write.
+
 ## 2026-05-20 - Local: branded compact admin panel
 
 - Reworked the post-setup account panel back into AdLume dark UI instead of a white office screen.
