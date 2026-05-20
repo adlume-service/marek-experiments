@@ -97,7 +97,7 @@
           <div class="tool-header compact-header">
             <p class="kicker">Operator setup</p>
             <h1>Connect what Lumy can use now.</h1>
-            <p class="lead">Live provider writes will plug in later. Today this flow shows the full operator workflow with mockable action adapters.</p>
+            <p class="lead">Today Lumi shows the shortest path: find the blocker, ask once, move the work forward.</p>
           </div>
 
           <section class="connect-board simple-connect" aria-label="Integrations">
@@ -105,7 +105,7 @@
               <div>
                 <span class="section-label soft">Source readiness</span>
                 <h2>Connect sources for the operator.</h2>
-                <p id="unlock-summary">Website scan is ready. Google, Meta, GA4, GTM, and Slack are adapter slots.</p>
+                <p id="unlock-summary">Website scan is ready. Google, Meta, GA4, GTM, and Slack can deepen the check.</p>
               </div>
               <div class="setup-meter">
                 <div class="progress-ring" aria-label="Source connection progress">
@@ -140,12 +140,12 @@
                 </div>
                 <span class="api-status" id="api-status">checking</span>
               </div>
-              <p id="provider-status">Provider writes are not required for this preview. Lumy will create action proposals, client messages, schedules, and execution slots.</p>
+              <p id="provider-status">No live account change happens here. Lumi shows what it would do and asks for approval.</p>
             </div>
 
             <div class="result-actions simple-actions">
               <button class="secondary-action" id="back-to-start" type="button">Back</button>
-              <button class="secondary-action" id="skip-connect" type="button">Use mock sources</button>
+              <button class="secondary-action" id="skip-connect" type="button">Preview without accounts</button>
               <button class="primary-action" id="start-audit-button" type="button">Build operator queue</button>
             </div>
           </section>
@@ -169,7 +169,7 @@
             <span data-analysis-step="meta">Client copy</span>
             <span data-analysis-step="roadmap">Schedule</span>
           </div>
-          <p class="loading-note" id="loading-note">Lumy is preparing action proposals, approval briefs, and a client-friendly update.</p>
+          <p class="loading-note" id="loading-note">Lumy is finding the first useful move.</p>
           <div class="handoff-note">
             <span></span>
             <strong>Using: <em id="loading-channel-label">Website scan</em></strong>
@@ -229,7 +229,7 @@
                 <div>
                   <span>Next</span>
                   <h3>Review what Lumy wants to do</h3>
-                  <p id="audit-next-action-copy">Turn findings into action proposals, client messages, and scheduled checks.</p>
+                  <p id="audit-next-action-copy">Let Lumi pick the first move and ask only for the approval it needs.</p>
                 </div>
                 <div class="audit-next-actions">
                   <button class="secondary-action compact" id="download-pdf-button" type="button">Download PDF</button>
@@ -262,72 +262,44 @@
                   <div>
                     <span>Operator inbox</span>
                     <h3 id="result-plan-title">Waiting for audit</h3>
-                    <p id="result-plan-copy">Run an operator check to see recommendations, client messages, and execution slots.</p>
+                    <p id="result-plan-copy">Run an operator check to see the next move.</p>
                   </div>
                 </div>
-                <div class="result-plan-summary" id="result-plan-summary">
+                <div class="result-plan-summary compact" id="result-plan-summary">
                   <p>No actions yet.</p>
                 </div>
-                <div class="operator-v2-grid" aria-label="Mock operator workflow">
-                  <section class="operator-v2-panel" id="operator-action-preview">
-                    <span>Recommended actions</span>
-                    <p>Run an audit to generate approval-ready actions.</p>
-                  </section>
-                  <section class="operator-v2-panel" id="client-message-preview">
-                    <span>Client message</span>
-                    <p>Lumy will translate technical work into a business update.</p>
-                  </section>
-                  <section class="operator-v2-panel" id="schedule-preview">
-                    <span>Recurring checks</span>
-                    <p>Scheduled checks will appear here before provider wiring.</p>
-                  </section>
-                </div>
-                <div class="workflow-strip" aria-label="Operator approval workflow">
-                  <div class="workflow-step active">
-                    <span>01</span>
-                    <strong>Diagnose</strong>
-                    <p>Lumy finds the business blocker.</p>
-                  </div>
-                  <div class="workflow-step">
-                    <span>02</span>
-                    <strong>Explain</strong>
-                    <p>Operator brief plus client-friendly message.</p>
-                  </div>
-                  <div class="workflow-step">
-                    <span>03</span>
-                    <strong>Approve</strong>
-                    <p>Marek approves, edits, or rejects.</p>
-                  </div>
-                  <div class="workflow-step">
-                    <span>04</span>
-                    <strong>Execute</strong>
-                    <p>Adapter runs, assists, or gives manual fallback.</p>
-                  </div>
-                </div>
+                <section class="operator-wow-card" id="operator-action-preview" aria-label="Lumy recommendation">
+                  <span>Lumy on Slack</span>
+                  <h4>Run an audit first.</h4>
+                  <p>Lumy will send one clear recommendation and ask only for the approval needed to move work forward.</p>
+                </section>
                 <div class="fix-queue-controls" id="fix-queue-controls" hidden>
                   <button class="secondary-action compact" id="fix-select-all-button" type="button">Select all</button>
                   <button class="secondary-action compact" id="fix-clear-selection-button" type="button">Clear all</button>
                 </div>
-                <div class="roadmap-accordion-list result-plan-list" id="result-plan-list">
-                  <details class="roadmap-accordion" open>
-                    <summary>
-                      <span class="plan-step-badge">01</span>
-                      <div>
-                        <strong>Run an audit first</strong>
-                        <em>Build operator actions from the scorecard.</em>
+                <details class="operator-detail-drawer">
+                  <summary>Details for Marek</summary>
+                  <div class="roadmap-accordion-list result-plan-list" id="result-plan-list">
+                    <details class="roadmap-accordion" open>
+                      <summary>
+                        <span class="plan-step-badge">01</span>
+                        <div>
+                          <strong>Run an audit first</strong>
+                          <em>Build operator actions from the scorecard.</em>
+                        </div>
+                        <span class="plan-step-effort">--</span>
+                      </summary>
+                      <div class="roadmap-accordion-body">
+                        <p>Build operator actions from the scorecard.</p>
                       </div>
-                      <span class="plan-step-effort">--</span>
-                    </summary>
-                    <div class="roadmap-accordion-body">
-                      <p>Build operator actions from the scorecard.</p>
-                    </div>
-                  </details>
-                </div>
-                <div class="plan-comms-card" id="plan-comms-card">
+                    </details>
+                  </div>
+                </details>
+                <div class="plan-comms-card minimal" id="plan-comms-card">
                   <div>
-                    <span>Chat updates</span>
-                    <strong>Want updates outside the dashboard?</strong>
-                    <p>Connect Slack and Lumy will send progress there.</p>
+                    <span>Slack-first</span>
+                    <strong>Lumy should handle this in chat.</strong>
+                    <p>The dashboard is only the fallback view for details and approval history.</p>
                   </div>
                   <div class="plan-comms-actions">
                     <button class="secondary-action compact" id="plan-slack-button" type="button">Connect Slack</button>
@@ -336,8 +308,8 @@
                 <div class="plan-approval-gate">
                   <div>
                     <span>Approval gate</span>
-                    <strong>Approve selected operator actions.</strong>
-                    <p id="roadmap-next-copy">Creates action proposals, schedule slots, client messages, and a mock execution log.</p>
+                    <strong>Let Lumy move this forward.</strong>
+                    <p id="roadmap-next-copy">Approve once. Lumy prepares the work, schedules the recurring checks, and reports back in plain language.</p>
                   </div>
                   <button class="secondary-action" id="roadmap-next-button" type="button">Approve actions</button>
                 </div>
@@ -433,7 +405,7 @@
               <div>
                 <span class="section-label" id="execution-label">Operator active</span>
                 <h1 id="execution-hero-title">Lumy is running the account workflow.</h1>
-                <p id="execution-copy">Approved actions move through mock adapters now. Real MCP providers can plug into the same slots.</p>
+                <p id="execution-copy">Lumi is handling the work. This screen is only the audit trail.</p>
               </div>
               <button class="secondary-action" id="edit-plan-button" type="button">Back to actions</button>
             </header>
@@ -443,28 +415,19 @@
                 <div>
                   <span>Operator cockpit</span>
                   <h2 id="execution-title">Approval and execution log</h2>
-                  <p id="roadmap-board-copy">Lumy separates operator work, client communication, schedules, and provider adapters.</p>
+                  <p id="roadmap-board-copy">Lumy reports what happened. The dashboard only keeps the audit trail.</p>
                 </div>
                 <button class="secondary-action compact" id="run-watch-button" type="button">Check now</button>
               </div>
               <div class="lumy-work-note" aria-label="Lumy operating rules">
                 <span>How Lumy works</span>
-                <p>Every external change waits for Marek approval. Mock adapters show where MCP/API execution will plug in.</p>
+                <p>External changes still wait for approval, but the user should experience this as one simple conversation.</p>
               </div>
-              <div class="operator-execution-grid" aria-label="Operator execution model">
-                <section class="operator-v2-panel" id="execution-action-registry">
-                  <span>Action registry</span>
-                  <p>Approve actions to see adapter modes.</p>
-                </section>
-                <section class="operator-v2-panel" id="execution-client-updates">
-                  <span>Client updates</span>
-                  <p>Client-facing drafts will appear here.</p>
-                </section>
-                <section class="operator-v2-panel" id="execution-schedule-list">
-                  <span>Schedules</span>
-                  <p>Recurring checks will appear here.</p>
-                </section>
-              </div>
+              <section class="operator-wow-card execution" id="execution-action-registry" aria-label="Lumy status">
+                <span>Lumy status</span>
+                <h4>Waiting for approved work.</h4>
+                <p>After approval, Lumy shows the short version here and sends the same update to Slack.</p>
+              </section>
               <div class="approval-outcomes" id="approval-outcome-list" aria-label="Approval outcome" hidden></div>
               <div class="plan-comms-card" id="execution-comms-card" hidden>
                 <div>

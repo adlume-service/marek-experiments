@@ -64,8 +64,6 @@ const resultPlanCopy = document.querySelector("#result-plan-copy");
 const resultPlanSummary = document.querySelector("#result-plan-summary");
 const resultPlanList = document.querySelector("#result-plan-list");
 const operatorActionPreview = document.querySelector("#operator-action-preview");
-const clientMessagePreview = document.querySelector("#client-message-preview");
-const schedulePreview = document.querySelector("#schedule-preview");
 const fixQueueControls = document.querySelector("#fix-queue-controls");
 const fixSelectAllButton = document.querySelector("#fix-select-all-button");
 const fixClearSelectionButton = document.querySelector("#fix-clear-selection-button");
@@ -113,8 +111,6 @@ const executionSlackButton = document.querySelector("#execution-slack-button");
 const runWatchButton = document.querySelector("#run-watch-button");
 const watchReportPanel = document.querySelector("#watch-report-panel");
 const executionActionRegistry = document.querySelector("#execution-action-registry");
-const executionClientUpdates = document.querySelector("#execution-client-updates");
-const executionScheduleList = document.querySelector("#execution-schedule-list");
 const memoryList = document.querySelector("#memory-list");
 const toast = document.querySelector("#toast");
 const taskModal = document.querySelector("#task-modal");
@@ -143,7 +139,6 @@ let latestPilotReview = null;
 let activeAuditTab = "website";
 let activeResultView = "audit";
 let latestFixIssues = [];
-let taskTaxonomy = null;
 let selectedFixIssueIds = new Set();
 let lumyBoardTimers = new Map();
 let activeTaskModalId = "";
@@ -168,7 +163,6 @@ const providerLabels = {
   slack: "Slack",
 };
 const CONNECTION_STATE_KEY = "lumy_connection_state_v1";
-const TASK_TAXONOMY_URL = "/data/task-taxonomy.json";
 
 function readConnectionState() {
   try {
@@ -184,31 +178,6 @@ function writeConnectionState(state) {
 
 function clearConnectionState() {
   window.localStorage.removeItem(CONNECTION_STATE_KEY);
-}
-
-async function loadTaskTaxonomy() {
-  if (taskTaxonomy) return taskTaxonomy;
-  try {
-    const response = await fetch(TASK_TAXONOMY_URL);
-    if (!response.ok) throw new Error(`taxonomy ${response.status}`);
-    taskTaxonomy = await response.json();
-  } catch {
-    taskTaxonomy = { records: [], summary: [] };
-  }
-  if (latestAudit) {
-    renderOperatorWorkflowPreview(latestAudit);
-    if (latestExecution) renderExecutionOperatorModel(latestExecution);
-  }
-  return taskTaxonomy;
-}
-
-function taxonomyRecords(filter = {}) {
-  const records = taskTaxonomy?.records || [];
-  return records.filter((record) => Object.entries(filter).every(([key, value]) => record[key] === value));
-}
-
-function taxonomyCount(filter = {}) {
-  return taxonomyRecords(filter).length;
 }
 
 function connectionKeyForTool(tool) {
@@ -637,7 +606,7 @@ function updatePlanApprovalGate() {
   roadmapNextButton.textContent = "Approve actions";
   roadmapNextButton.dataset.approvalState = "ready";
   if (roadmapNextCopy) {
-    roadmapNextCopy.textContent = "Creates action proposals, schedule slots, client messages, and a mock execution log.";
+    roadmapNextCopy.textContent = "Approve once. Lumi takes the first step and reports back.";
   }
   renderPlanCommunicationPrompt();
   updateFixSelectionUi();
@@ -785,15 +754,6 @@ function renderList(node, items) {
   });
 }
 
-function actionModeLabel(mode = "") {
-  return {
-    auto_execute: "Auto after approval",
-    assisted_execute: "Assisted",
-    manual_execute: "Manual fallback",
-    mock_execute: "Mock adapter",
-  }[mode] || "Mock adapter";
-}
-
 function escapeHtml(value = "") {
   return String(value)
     .replaceAll("&", "&amp;")
@@ -807,48 +767,46 @@ function buildOperatorActions(audit = {}) {
   const host = hostLabel(audit.url);
   const output = audit.audit || {};
   const blocker = output.primary_blocker || output.what_does_not_work?.[0] || "Tracking and account proof need validation.";
-  const googleRecurring = taxonomyCount({ platform: "google_ads", kind: "recurring" }) || 92;
-  const metaRecurring = taxonomyCount({ platform: "meta_ads", kind: "recurring" }) || 58;
   return [
     {
       id: "tracking-repair",
       provider: "GTM / GA4",
-      title: "Repair conversion measurement",
+      title: "Naprawię pomiar konwersji",
       mode: "assisted_execute",
       priority: "Critical",
-      operatorBrief: `Primary blocker: ${shortText(blocker, 120)}. Prepare GTM/GA4 fix plan, tag/trigger diff, and verification checklist before scaling decisions.`,
-      clientMessage: `I am checking whether we can reliably see which ads create real sales or leads for ${host}. If measurement is broken, the ad platforms may spend money on the wrong traffic, so I will fix that before recommending budget changes.`,
+      operatorBrief: `Najpierw sprawdzam tracking, bo bez tego nie wiemy, które reklamy naprawdę dowożą wynik. Bloker: ${shortText(blocker, 110)}.`,
+      clientMessage: `Znalazłem problem z pomiarem na ${host}. Najpierw naprawię tracking, żeby nie podejmować decyzji o budżecie na błędnych danych.`,
       schedule: "Daily tracking health until stable, then weekly.",
     },
     {
       id: "search-terms",
       provider: "Google Ads",
-      title: "Review irrelevant search terms",
+      title: "Wytnę nietrafione zapytania",
       mode: "mock_execute",
       priority: "High",
-      operatorBrief: "Group search terms that do not match the offer, prepare negative keyword diff, and wait for approval before any account change.",
-      clientMessage: "I will remove searches that clearly do not match your business, so the budget is not spent on people who are unlikely to become customers.",
-      schedule: `${googleRecurring} Google recurring checks available from taxonomy.`,
+      operatorBrief: "Sprawdzę zapytania, które nie pasują do oferty, i przygotuję listę wykluczeń po akceptacji.",
+      clientMessage: "Wytnę wyszukiwania, które nie pasują do biznesu, żeby budżet nie szedł na przypadkowy ruch.",
+      schedule: "Codziennie dla aktywnych kampanii.",
     },
     {
       id: "spend-without-result",
       provider: "Google / Meta",
-      title: "Flag spend without business result",
+      title: "Zatrzymam przepalanie budżetu",
       mode: "manual_execute",
       priority: "High",
-      operatorBrief: "Find campaigns or ads with spend and weak conversion proof. Create pause/review proposal, not a blind optimization.",
-      clientMessage: "I will look for places where the account is spending money without clear business output and bring you a simple recommendation before anything changes.",
+      operatorBrief: "Znajdę kampanie albo reklamy, które wydają budżet bez jasnego wyniku biznesowego.",
+      clientMessage: "Sprawdzę, gdzie konto wydaje pieniądze bez jasnego efektu i zaproponuję najprostszy ruch: poprawić, wstrzymać albo zostawić.",
       schedule: "Every 72 hours for live campaigns.",
     },
     {
       id: "creative-fatigue",
       provider: "Meta Ads / OpenAI",
-      title: "Prepare new creative angles",
+      title: "Przygotuję nowe kąty reklam",
       mode: "assisted_execute",
       priority: "Medium",
-      operatorBrief: "Detect fatigue signals, produce new hooks/copy/briefs, and keep publishing approval-gated.",
-      clientMessage: "If ads start getting tired, I will prepare fresh message ideas so performance does not depend on one worn-out creative.",
-      schedule: `${metaRecurring} Meta recurring checks available from taxonomy.`,
+      operatorBrief: "Jeśli kreacje słabną, przygotuję nowe kąty i teksty, ale publikacja zostaje approval-gated.",
+      clientMessage: "Jeśli reklamy zaczynają się wypalać, przygotuję nowe pomysły, żeby wynik nie zależał od jednej zużytej kreacji.",
+      schedule: "Co tydzień lub po spadku wyników.",
     },
   ];
 }
@@ -856,69 +814,29 @@ function buildOperatorActions(audit = {}) {
 function renderOperatorWorkflowPreview(audit = latestAudit) {
   const actions = audit ? buildOperatorActions(audit) : [];
   if (operatorActionPreview) {
-    operatorActionPreview.innerHTML = "<span>Recommended actions</span>";
-    actions.slice(0, 3).forEach((action) => {
-      const row = document.createElement("div");
-      row.className = "operator-action-row";
-      row.innerHTML = `
-        <strong>${escapeHtml(action.title)}</strong>
-        <p>${escapeHtml(action.operatorBrief)}</p>
-        <em>${escapeHtml(action.provider)} / ${escapeHtml(actionModeLabel(action.mode))} / ${escapeHtml(action.priority)}</em>
-      `;
-      operatorActionPreview.appendChild(row);
-    });
-  }
-  if (clientMessagePreview) {
     const first = actions[0];
-    clientMessagePreview.innerHTML = `
-      <span>Client message draft</span>
-      <strong>${escapeHtml(first ? first.title : "Business update")}</strong>
-      <p>${escapeHtml(first ? first.clientMessage : "Lumy will translate technical account work into a simple business update.")}</p>
-      <button class="secondary-action compact" type="button" data-copy-client-message>Use as draft</button>
+    operatorActionPreview.innerHTML = `
+      <span>Lumy on Slack</span>
+      <h4>${escapeHtml(first ? first.title : "Mam pierwszy ruch.")}</h4>
+      <p>${escapeHtml(first ? first.clientMessage : "Znalazłem najważniejszy następny krok i mogę go przygotować po akceptacji.")}</p>
+      <ul>
+        ${actions.slice(1, 3).map((action) => `<li>${escapeHtml(action.clientMessage)}</li>`).join("")}
+      </ul>
+      <em>Jedna decyzja: approve, popraw albo odrzuć.</em>
     `;
-    clientMessagePreview.querySelector("[data-copy-client-message]")?.addEventListener("click", () => {
-      showToast("Client message draft is ready for review.");
-    });
-  }
-  if (schedulePreview) {
-    schedulePreview.innerHTML = "<span>Recurring checks</span>";
-    actions.slice(0, 3).forEach((action) => {
-      const item = document.createElement("div");
-      item.className = "schedule-row";
-      item.innerHTML = `<strong>${escapeHtml(action.title)}</strong><p>${escapeHtml(action.schedule)}</p>`;
-      schedulePreview.appendChild(item);
-    });
   }
 }
 
 function renderExecutionOperatorModel(payload = {}) {
   const actions = buildOperatorActions(latestAudit || {});
   if (executionActionRegistry) {
-    executionActionRegistry.innerHTML = "<span>Action registry</span>";
-    actions.forEach((action) => {
-      const row = document.createElement("div");
-      row.className = "operator-action-row";
-      row.innerHTML = `<strong>${escapeHtml(action.provider)}</strong><p>${escapeHtml(action.title)}</p><em>${escapeHtml(actionModeLabel(action.mode))}</em>`;
-      executionActionRegistry.appendChild(row);
-    });
-  }
-  if (executionClientUpdates) {
-    executionClientUpdates.innerHTML = "<span>Client updates</span>";
-    actions.slice(0, 2).forEach((action) => {
-      const row = document.createElement("div");
-      row.className = "operator-action-row";
-      row.innerHTML = `<strong>${escapeHtml(action.title)}</strong><p>${escapeHtml(action.clientMessage)}</p>`;
-      executionClientUpdates.appendChild(row);
-    });
-  }
-  if (executionScheduleList) {
-    executionScheduleList.innerHTML = "<span>Schedules</span>";
-    actions.slice(0, 3).forEach((action, index) => {
-      const row = document.createElement("div");
-      row.className = "schedule-row";
-      row.innerHTML = `<strong>${index === 0 ? "Daily" : "Weekly"}</strong><p>${escapeHtml(action.schedule)}</p>`;
-      executionScheduleList.appendChild(row);
-    });
+    const first = actions[0];
+    executionActionRegistry.innerHTML = `
+      <span>Lumy status</span>
+      <h4>${escapeHtml(first ? "Przyjąłem akceptację. Działam." : "Czekam na akceptację.")}</h4>
+      <p>${escapeHtml(first ? "Najpierw ogarniam tracking, potem sprawdzam budżet i zapytania. Dam znać na Slacku, gdy będzie gotowe albo gdy coś wymaga decyzji." : "Po akceptacji pokażę tu tylko krótki status, nie osobny dashboard do obsługi.")}</p>
+      <em>Dashboard = historia. Slack = główna interakcja.</em>
+    `;
   }
   if (consoleState) consoleState.textContent = `operator model ready for ${payload.audit_id || "mock audit"}`;
 }
@@ -1303,7 +1221,7 @@ function buildClientDecisionContext(audit) {
   const hints = signals.trackingHints || {};
   const assumptions = [
     "Provider data is treated as decision evidence first.",
-    "Any external account write waits for explicit approval and an execution adapter.",
+    "Any external account write waits for explicit approval.",
     !evidence.available_sources?.length ? "Paid-media decisions are not supported by account evidence in this run." : "",
     evidence.status === "partial" ? "The audit has partial provider proof, so missing sources may change the action priority." : "",
     metaMappingBlocked(audit) ? "Meta conversion numbers are context only until the business event mapping is validated." : "",
@@ -2114,7 +2032,7 @@ function renderAudit(audit) {
     : "No major blockers found. Lumy will still prepare monitoring actions and client updates.";
   if (auditStateSummary) auditStateSummary.textContent = "Detailed checks";
   if (roadmapNextCopy) {
-    roadmapNextCopy.textContent = `${taskCount} action${taskCount === 1 ? "" : "s"} ready. Lumy will create approval briefs, client messages, schedules, and a mock execution log.`;
+    roadmapNextCopy.textContent = `${taskCount} action${taskCount === 1 ? "" : "s"} ready. Lumi will pick the first move and ask once.`;
   }
   renderAuditScorecard(audit, output);
 
@@ -2524,7 +2442,7 @@ function buildRepairPlanSteps(tasks) {
     : [
       "Use the connected ad data as decision context.",
       "Compare spend, clicks, and conversions against the website event map.",
-      "Keep write actions behind Marek approval and an adapter slot.",
+      "Keep write actions behind Marek approval.",
     ];
   const sourceProofDone = missingAdSources.length
     ? "The next audit includes the missing account-backed evidence."
@@ -3133,17 +3051,17 @@ function updateFixSelectionUi() {
     roadmapNextButton.disabled = !latestAudit || selectedCount === 0;
     roadmapNextButton.textContent = selectedCount === 0
       ? "Select actions"
-      : selectedCount === latestFixIssues.length ? "Approve all actions" : "Approve selected actions";
+      : "Approve and let Lumy work";
   }
   if (roadmapNextCopy) {
     roadmapNextCopy.textContent = selectedCount
-      ? `${selectedCount} selected. Lumy will create operator briefs, client messages, schedules, and adapter slots.`
-      : "Select at least one action before approving the queue.";
+      ? "Lumy will take the first step, keep recurring checks running, and report back in Slack."
+      : "Select at least one action before approving.";
   }
   resultPlanList?.querySelectorAll("input[data-fix-issue-id]").forEach((input) => {
     input.checked = selectedFixIssueIds.has(input.dataset.fixIssueId);
   });
-  resultPlanSummary?.querySelector("[data-fix-selected]")?.replaceChildren(document.createTextNode(String(selectedCount)));
+  resultPlanSummary?.querySelector("[data-fix-selected]")?.replaceChildren(document.createTextNode(`${selectedCount} action${selectedCount === 1 ? "" : "s"}`));
 }
 
 function renderFixIssueRow(issue = {}) {
@@ -3202,35 +3120,27 @@ function renderResultPlan(audit, output = {}) {
     selectedFixIssueIds = new Set(recommendedFixIssueIds(audit, latestFixIssues));
   }
 
-  if (resultPlanTitle) resultPlanTitle.textContent = "Approve Lumy's operator actions";
-  if (resultPlanCopy) resultPlanCopy.textContent = "Pick what Lumy should prepare. Approval creates operator briefs, client-friendly messages, recurring schedules, and mock execution slots.";
+  if (resultPlanTitle) resultPlanTitle.textContent = "Lumy has the next move.";
+  if (resultPlanCopy) resultPlanCopy.textContent = "One short recommendation, one approval, then Lumi handles the work and reports back in Slack.";
   if (auditNextActionCopy) {
     auditNextActionCopy.textContent = `${latestFixIssues.length} check${latestFixIssues.length === 1 ? "" : "s"} can become approval-ready operator actions.`;
   }
 
   resultPlanSummary.innerHTML = "";
   const selectedCount = latestFixIssues.filter((issue) => selectedFixIssueIds.has(issue.id)).length;
-  const manualCount = latestFixIssues.filter((issue) => issue.manualReviewRequired).length;
-  const summaryItems = [
-    { label: "Need attention", value: String(latestFixIssues.length) },
-    { label: "Action proposals", value: String(selectedCount), selected: true },
-    { label: "Need Marek", value: String(manualCount) },
-  ];
-  summaryItems.forEach((item) => {
-    const card = document.createElement("div");
-    const label = document.createElement("span");
-    const value = document.createElement("strong");
-    card.className = "result-plan-summary-item";
-    label.textContent = item.label;
-    value.textContent = item.value;
-    if (item.selected) value.dataset.fixSelected = "true";
-    card.appendChild(label);
-    card.appendChild(value);
-    resultPlanSummary.appendChild(card);
-  });
+  const card = document.createElement("div");
+  const label = document.createElement("span");
+  const value = document.createElement("strong");
+  card.className = "result-plan-summary-item";
+  label.textContent = "Ready to run";
+  value.textContent = `${selectedCount || latestFixIssues.length || 1} action${(selectedCount || latestFixIssues.length || 1) === 1 ? "" : "s"}`;
+  value.dataset.fixSelected = "true";
+  card.appendChild(label);
+  card.appendChild(value);
+  resultPlanSummary.appendChild(card);
 
   resultPlanList.innerHTML = "";
-  if (fixQueueControls) fixQueueControls.hidden = latestFixIssues.length === 0;
+  if (fixQueueControls) fixQueueControls.hidden = true;
   if (!latestFixIssues.length) {
     const empty = document.createElement("p");
     empty.className = "fix-empty-state";
@@ -3527,18 +3437,18 @@ function renderExecution(payload) {
 
   if (roadmapBoardCopy) {
     roadmapBoardCopy.textContent = slackDone
-      ? "Slack update sent. Operator actions remain approval-gated."
-      : "Lumy is running the mock operator flow. Provider writes plug into these adapters after approval.";
+      ? "Slack update sent. Details are saved here only as history."
+      : "Lumy is running the work and will report back in Slack-style updates.";
   }
 
   if (executionLabel) executionLabel.textContent = "Operator active";
   if (executionHeroTitle) executionHeroTitle.textContent = "Lumy is running the account workflow.";
   if (executionTitle) executionTitle.textContent = "Approval and execution log";
   if (executionCopy) {
-    executionCopy.textContent = "Approved actions became operator work: a brief for Marek, a client message, a recurring schedule, and an adapter slot.";
+    executionCopy.textContent = "The dashboard is no longer the main surface. Lumi acts, asks only when needed, and leaves the audit trail here.";
   }
   if (consoleState) consoleState.textContent = slackDone ? "slack sent" : "approved";
-  addActivity(slackDone ? "Operator log created and Slack update sent." : "Operator log created and mock adapters prepared.", "done");
+  addActivity(slackDone ? "Operator log created and Slack update sent." : "Operator log created.", "done");
 
   if (memoryList) {
     memoryList.innerHTML = "";
@@ -3840,6 +3750,5 @@ if (!routes[window.location.hash]) document.body.dataset.screen = "start";
 setNotificationChannel(selectedNotificationChannel);
 updateUnlockSummary();
 updateStarterToolsSummary();
-loadTaskTaxonomy().catch(() => {});
 loadHealth();
 hydrateSharedStateFromUrl();

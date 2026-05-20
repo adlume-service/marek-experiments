@@ -6114,6 +6114,10 @@ body[data-screen="implementation"] .focused-log {
   gap: 10px;
 }
 
+.result-plan-summary.compact {
+  grid-template-columns: minmax(0, 220px);
+}
+
 .result-plan-summary > p {
   margin: 0;
   color: var(--muted);
@@ -6195,26 +6199,17 @@ body[data-screen="implementation"] .focused-log {
   line-height: 1.35;
 }
 
-.operator-v2-grid,
-.operator-execution-grid {
+.operator-wow-card {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.operator-v2-panel {
-  display: grid;
-  align-content: start;
   gap: 10px;
   min-width: 0;
-  min-height: 160px;
-  padding: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.105);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.034);
+  padding: 18px;
+  border: 1px solid rgba(134, 255, 29, 0.24);
+  border-radius: 14px;
+  background: rgba(134, 255, 29, 0.055);
 }
 
-.operator-v2-panel > span {
+.operator-wow-card > span {
   color: var(--chartreuse);
   font-size: 11px;
   font-weight: 900;
@@ -6223,47 +6218,48 @@ body[data-screen="implementation"] .focused-log {
   text-transform: uppercase;
 }
 
-.operator-v2-panel > strong,
-.operator-action-row strong,
-.schedule-row strong {
-  display: block;
-  min-width: 0;
+.operator-wow-card h4 {
+  margin: 0;
   color: var(--white);
+  font-size: clamp(22px, 3vw, 34px);
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+}
+
+.operator-wow-card p {
+  max-width: 780px;
+  margin: 0;
+  color: rgba(255, 255, 255, 0.76);
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.operator-wow-card ul {
+  display: grid;
+  gap: 7px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.operator-wow-card li {
+  color: rgba(255, 255, 255, 0.7);
   font-size: 14px;
-  line-height: 1.18;
-  overflow-wrap: anywhere;
-}
-
-.operator-v2-panel p,
-.operator-action-row p,
-.schedule-row p {
-  min-width: 0;
-  margin: 3px 0 0;
-  color: var(--muted);
-  font-size: 12px;
   line-height: 1.38;
-  overflow-wrap: anywhere;
 }
 
-.operator-action-row,
-.schedule-row {
-  min-width: 0;
-  padding-top: 10px;
-  border-top: 1px solid rgba(255, 255, 255, 0.075);
+.operator-wow-card li::before {
+  content: "→";
+  margin-right: 8px;
+  color: var(--chartreuse);
 }
 
-.operator-v2-panel > .operator-action-row:first-of-type,
-.operator-v2-panel > .schedule-row:first-of-type {
-  padding-top: 0;
-  border-top: 0;
-}
-
-.operator-action-row em {
+.operator-wow-card em {
   display: inline-flex;
   align-items: center;
+  width: fit-content;
   max-width: 100%;
   min-height: 24px;
-  margin-top: 7px;
   padding: 4px 8px;
   border: 1px solid rgba(134, 255, 29, 0.18);
   border-radius: 999px;
@@ -6276,8 +6272,41 @@ body[data-screen="implementation"] .focused-log {
   overflow-wrap: anywhere;
 }
 
+.operator-wow-card.execution {
+  margin-bottom: 14px;
+}
+
 .execution-flow {
   margin: 0 0 14px;
+}
+
+.operator-detail-drawer {
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.025);
+  overflow: hidden;
+}
+
+.operator-detail-drawer > summary {
+  min-height: 44px;
+  padding: 12px 14px;
+  color: rgba(255, 255, 255, 0.72);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 850;
+  list-style: none;
+}
+
+.operator-detail-drawer > summary::-webkit-details-marker {
+  display: none;
+}
+
+.operator-detail-drawer[open] > summary {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.operator-detail-drawer .result-plan-list {
+  padding: 10px;
 }
 
 .fix-issue-group {
@@ -7874,8 +7903,6 @@ body[data-screen="implementation"] .focused-log {
   .roadmap-lanes,
   .execution-board,
   .approval-outcomes,
-  .operator-v2-grid,
-  .operator-execution-grid,
   .workflow-strip {
     grid-template-columns: 1fr;
   }
