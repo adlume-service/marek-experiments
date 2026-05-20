@@ -178,26 +178,7 @@
       </section>
 
       <section class="screen" id="result-screen" aria-label="Operator result">
-        <div class="audit-workbench-layout with-sidebar">
-          <aside class="result-sidebar" aria-label="Audit workspace navigation">
-            <button class="result-nav-item active" type="button" data-result-view="audit" aria-current="page">
-              <span>Operator</span>
-              <em>Findings</em>
-            </button>
-            <button class="result-nav-item" type="button" data-result-view="plan">
-              <span>Fixes</span>
-              <em>Top issues</em>
-            </button>
-            <button class="result-nav-item" type="button" data-result-view="integrations">
-              <span>Integrations</span>
-              <em>Sources</em>
-            </button>
-            <button class="result-nav-item" type="button" data-result-view="context">
-              <span>Context</span>
-              <em>Company facts</em>
-            </button>
-          </aside>
-
+        <div class="audit-workbench-layout simple-audit">
           <section class="audit-workbench-shell">
             <header class="audit-workbench-header" hidden>
               <div>
@@ -225,25 +206,32 @@
                 </div>
               </section>
 
-              <section class="audit-next-action-card" aria-label="Next audit action">
-                <div>
-                  <span>Next</span>
-                  <h3>Review what Lumy wants to do</h3>
-                  <p id="audit-next-action-copy">Let Lumi pick the first move and ask only for the approval it needs.</p>
-                </div>
-                <div class="audit-next-actions">
+              <section class="result-plan-card audit-primary-actions-card" aria-label="Top actions">
+                <div class="result-plan-head">
+                  <div>
+                    <span>Fix first</span>
+                    <h3>Lumy found the first fixes.</h3>
+                    <p id="audit-next-action-copy">Start with the issues most likely to waste budget or block good decisions.</p>
+                  </div>
                   <button class="secondary-action compact" id="download-pdf-button" type="button">Download PDF</button>
-                  <button class="primary-action compact" id="audit-to-plan-button" type="button">Review actions</button>
+                </div>
+                <div class="top-issue-list result-plan-list" id="audit-primary-actions-list">
+                  <article class="top-issue-card">
+                    <span>01</span>
+                    <div>
+                      <strong>Run an audit first</strong>
+                      <p>Lumy will show the first fixes worth doing.</p>
+                    </div>
+                    <button class="primary-action compact" type="button" disabled>Fix this</button>
+                  </article>
                 </div>
               </section>
 
-              <section class="audit-tabs-card" aria-label="Audit source tabs">
-                <div class="workbench-section-head">
-                  <div>
-                    <span>Source drill-down</span>
-                    <h3 id="audit-state-summary">Waiting for audit</h3>
-                  </div>
-                </div>
+              <details class="audit-tabs-card technical-details-card" aria-label="Audit source tabs">
+                <summary>
+                  <span>Detailed checks</span>
+                  <em id="audit-state-summary">Hidden by default</em>
+                </summary>
                 <div class="audit-source-tabs" role="tablist" aria-label="Audit sources">
                   <button class="audit-source-tab active" type="button" role="tab" data-audit-tab="website">Website</button>
                   <button class="audit-source-tab" type="button" role="tab" data-audit-tab="meta">Meta Ads</button>
@@ -253,7 +241,7 @@
                 <div class="audit-tab-panel" id="audit-tab-panel">
                   <p>Run an audit to see source-level findings.</p>
                 </div>
-              </section>
+              </details>
             </div>
 
             <div class="result-view" data-result-panel="plan" hidden>

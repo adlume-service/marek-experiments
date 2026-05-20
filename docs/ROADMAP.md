@@ -21,7 +21,7 @@ The active product direction is:
 - First operating mode: Marek approves every external change.
 - Main interface: Slack/email for client and operator communication. Lumy should send short, proactive updates there and avoid making the client learn a dashboard.
 - Dashboard/panel is secondary and non-operational: connections, company context, settings, billing, and account history. It is not the daily client surface.
-- Audit is first-run/periodic health check, not the permanent home screen. After the first fixes, the recurring experience is "Lumy pings me when something matters".
+- Audit is first-run/periodic health check, not the permanent home screen. The visible audit result should show score + first fixes only; full checklists stay secondary. After the first fixes, the recurring experience is "Lumy pings me when something matters".
 - Core loop: takeover audit + recurring operator checks + approval-to-execution.
 - Recurring task taxonomy source: `data/task-taxonomy.json`, exported from `/Users/marekdabrowski/Downloads/Task list with weight.xlsx`.
 - Required client bridge: every technical action needs a plain-language business explanation for a nontechnical end customer.

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-05-20 - Local: simplified audit result
+
+- Changed the visible post-audit result screen, not only the post-approval panel.
+- Removed the default left audit workspace navigation from the first result view.
+- Added first-screen top actions with direct `Fix this` buttons under the score.
+- Moved source-level detailed checks behind a collapsed `Detailed checks` drawer.
+- Local only: no Cloud Run deploy, no Slack send, no provider mutation, and no ad/tracking account write.
+
 ## 2026-05-20 - Local: passive account dashboard
 
 - Replaced the post-approval operational dashboard with a passive account panel inspired by "don't make me think" UX principles: obvious labels, no work board, no operational decisions.

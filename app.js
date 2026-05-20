@@ -64,6 +64,7 @@ const resultPlanTitle = document.querySelector("#result-plan-title");
 const resultPlanCopy = document.querySelector("#result-plan-copy");
 const resultPlanSummary = document.querySelector("#result-plan-summary");
 const resultPlanList = document.querySelector("#result-plan-list");
+const auditPrimaryActionsList = document.querySelector("#audit-primary-actions-list");
 const operatorActionPreview = document.querySelector("#operator-action-preview");
 const fixQueueControls = document.querySelector("#fix-queue-controls");
 const fixSelectAllButton = document.querySelector("#fix-select-all-button");
@@ -1970,7 +1971,7 @@ function renderAudit(audit) {
   auditSummaryText.textContent = issueCount
     ? `${issueCount} checks need attention. Lumy has turned the most important ones into operator actions.`
     : "No major blockers found. Lumy will still prepare monitoring actions and client updates.";
-  if (auditStateSummary) auditStateSummary.textContent = "Detailed checks";
+  if (auditStateSummary) auditStateSummary.textContent = "Open full checklist";
   if (roadmapNextCopy) {
     roadmapNextCopy.textContent = `${taskCount} action${taskCount === 1 ? "" : "s"} ready. Lumi will pick the first move and ask once.`;
   }
@@ -3094,6 +3095,19 @@ function renderTopIssueCard(issue = {}, index = 0) {
   return card;
 }
 
+function renderTopIssues(container, issues = []) {
+  if (!container) return;
+  container.innerHTML = "";
+  if (!issues.length) {
+    const empty = document.createElement("p");
+    empty.className = "fix-empty-state";
+    empty.textContent = "No operator actions needed from the current audit.";
+    container.appendChild(empty);
+    return;
+  }
+  issues.forEach((issue, index) => container.appendChild(renderTopIssueCard(issue, index)));
+}
+
 function renderResultPlan(audit, output = {}) {
   if (!resultPlanList || !resultPlanSummary) return;
   latestFixIssues = collectFixIssues(audit);
@@ -3121,16 +3135,9 @@ function renderResultPlan(audit, output = {}) {
   card.appendChild(value);
   resultPlanSummary.appendChild(card);
 
-  resultPlanList.innerHTML = "";
   if (fixQueueControls) fixQueueControls.hidden = true;
-  if (!latestFixIssues.length) {
-    const empty = document.createElement("p");
-    empty.className = "fix-empty-state";
-    empty.textContent = "No operator actions needed from the current audit.";
-    resultPlanList.appendChild(empty);
-  } else {
-    topIssues.forEach((issue, index) => resultPlanList.appendChild(renderTopIssueCard(issue, index)));
-  }
+  renderTopIssues(resultPlanList, topIssues);
+  renderTopIssues(auditPrimaryActionsList, topIssues);
   updatePlanApprovalGate();
   updateFixSelectionUi();
 }
