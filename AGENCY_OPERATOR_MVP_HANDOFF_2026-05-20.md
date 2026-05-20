@@ -16,7 +16,7 @@ Nowy kierunek:
 
 To nie ma byc kolejny dashboard dla klienta. Glowna interakcja klienta i operatora ma sie dziac w Slacku, mailu albo innym komunikatorze.
 
-Dashboard/panel ma byc zapleczem: setup, zrodla danych, szczegoly audytu, approval, evidence, harmonogramy i log wykonania. Klient nie powinien musiec tam wchodzic codziennie. Po pierwszym audycie i pierwszych fixach glownym doswiadczeniem ma byc: "Lumy pisze do mnie tylko wtedy, gdy cos jest warte uwagi". Audyt pozostaje takeover/health-checkiem uruchamianym na starcie i okresowo, ale nie powinien byc stalym centrum produktu.
+Dashboard/panel ma byc pasywnym zapleczem: polaczenia, kontekst firmy, ustawienia, billing i historia zmian. Nie ma byc operacyjnym taskboardem ani miejscem codziennej pracy klienta. Po pierwszym audycie i pierwszych fixach glownym doswiadczeniem ma byc: "Lumy pisze do mnie tylko wtedy, gdy cos jest warte uwagi". Audyt pozostaje takeover/health-checkiem uruchamianym na starcie i okresowo, ale nie powinien byc stalym centrum produktu.
 
 Nowy krytyczny wymog:
 
@@ -301,17 +301,14 @@ Dashboard ma istniec, ale nie jest glownym produktem dla klienta.
 
 Dashboard powinien pokazywac:
 
-- co Lumy znalazlo,
-- co chce zrobic,
-- co czeka na approval,
-- co jest w trakcie,
-- co zostalo wdrozone,
-- jaki byl wynik testu/weryfikacji,
-- log zmian,
-- zrodla danych,
-- aktualne reguly i permission mode.
+- polaczone zrodla danych,
+- status Slack/email,
+- kontekst firmy,
+- historie zatwierdzen i zmian na koncie,
+- ustawienia dostepu i permission mode,
+- billing/plan.
 
-To jest zaplecze dla operatora i miejsce audytu zaufania, nie miejsce, w ktorym klient ma codziennie pracowac. Domyslny kanal dla klienta to Slack/email.
+To jest zaplecze administracyjne i miejsce audytu zaufania, nie miejsce, w ktorym klient ma codziennie pracowac. Domyslny kanal dla klienta to Slack/email.
 
 ## 11. Slack/email jako glowny interfejs
 
@@ -386,9 +383,9 @@ Do zachowania:
 
 Do zmiany:
 
-- primary UI z "audit result/task board" na "operator inbox / approvals / execution log",
+- primary UI z "audit result/task board" na Slack/email + pasywny account panel,
 - plan approval z "tworzy local tasks" na "tworzy executable action proposals",
-- task board z listy taskow na kolejke decyzji i log wykonania,
+- task board ukryty przed klientem; panel pokazuje tylko historie/rekordy,
 - watch loop z read-only reportu na recurring operator loop,
 - pilot z `AdLume` na `Compani`,
 - non-goal "no provider writes" na "provider writes tylko przez Action Registry + approval gate".
@@ -397,18 +394,15 @@ Do zmiany:
 
 ### Week 1 - product shell + action model + provider spike
 
-1. Zrobic nowy ekran/operator view:
-   - Findings,
-   - Recommended actions,
-   - Needs approval,
-   - In progress,
-   - Done,
-   - Execution log.
+1. Zrobic Slack/email-first product shell:
+   - krotki komunikat Lumiego: problem, biznesowy impact, jedna rekomendowana akcja, approval safety,
+   - pasywny account panel: connections, context, settings, billing, history,
+   - bez klientowego taskboardu, status columns i codziennej pracy w panelu.
 2. Dolozyc Action Registry.
 3. Zmapowac dostepne MCP/API actions dla Google Ads, Meta Ads, GTM, GA4.
 4. Kazda akcje oznaczyc risk tierem i approval policy.
 5. Zaimportowac albo odwzorowac katalog taskow z `Task list with weight.xlsx`.
-6. Zmienic copy z "task board" na "operator mode".
+6. Zmienic copy z "task board" na "Lumy update / account history / approved action".
 7. Dodac client-facing message layer: techniczna akcja musi miec prosty opis biznesowy.
 
 ### Week 2 - first executable actions

@@ -4926,29 +4926,50 @@ body[data-screen="implementation"] .focused-log {
   line-height: 1.35;
 }
 
-.dashboard-work-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  margin: 0 0 14px;
+.result-sidebar a.result-nav-item {
+  text-decoration: none;
 }
 
-.dashboard-work-card {
+.account-dashboard {
+  gap: 14px;
+}
+
+.account-dashboard-hero {
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.workspace-overview-grid,
+.workspace-admin-grid {
   display: grid;
-  gap: 6px;
+  gap: 12px;
+}
+
+.workspace-overview-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.workspace-admin-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.workspace-admin-card,
+.workspace-admin-section {
   min-width: 0;
-  min-height: 118px;
-  padding: 13px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.11);
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.035);
 }
 
-.dashboard-work-card[data-count="0"] {
-  opacity: 0.72;
+.workspace-admin-card {
+  display: grid;
+  gap: 7px;
+  min-height: 120px;
+  padding: 14px;
 }
 
-.dashboard-work-card span {
+.workspace-admin-card span,
+.workspace-section-head span,
+.workspace-history-list > div > span {
   color: rgba(255, 255, 255, 0.58);
   font-size: 11px;
   font-weight: 850;
@@ -4956,34 +4977,93 @@ body[data-screen="implementation"] .focused-log {
   text-transform: uppercase;
 }
 
-.dashboard-work-card strong {
+.workspace-admin-card strong {
   color: var(--white);
-  font-size: 30px;
-  line-height: 1;
+  font-size: 20px;
+  line-height: 1.1;
 }
 
-.dashboard-work-card p {
+.workspace-admin-card p,
+.workspace-section-head p,
+.workspace-list p,
+.workspace-history-list p,
+.workspace-context-summary p {
   margin: 0;
   color: var(--muted);
   font-size: 13px;
-  line-height: 1.35;
+  line-height: 1.4;
+}
+
+.workspace-admin-section {
+  padding: 16px;
+}
+
+.workspace-section-head {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 14px;
+}
+
+.workspace-section-head h2 {
+  margin: 0;
+  color: var(--white);
+  font-size: 20px;
+  line-height: 1.15;
+}
+
+.workspace-list,
+.workspace-context-summary,
+.workspace-history-list {
+  display: grid;
+  gap: 8px;
+}
+
+.workspace-list > div,
+.workspace-context-summary > div,
+.workspace-history-list > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: start;
+  min-width: 0;
+  padding: 10px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.workspace-list > div:first-child,
+.workspace-context-summary > div:first-child,
+.workspace-history-list > div:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.workspace-list strong,
+.workspace-context-summary strong,
+.workspace-history-list strong {
+  min-width: 0;
+  color: var(--white);
+  font-size: 14px;
   overflow-wrap: anywhere;
 }
 
-.dashboard-work-card[data-dashboard-summary="doing"] {
-  border-color: rgba(184, 221, 255, 0.24);
+.workspace-list span,
+.workspace-context-summary span {
+  color: var(--chartreuse);
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
 }
 
-.dashboard-work-card[data-dashboard-summary="needs_approval"] {
-  border-color: rgba(255, 214, 102, 0.24);
+.workspace-list p,
+.workspace-context-summary p,
+.workspace-history-list p {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
 }
 
-.dashboard-work-card[data-dashboard-summary="watching"] {
-  border-color: rgba(255, 255, 255, 0.14);
-}
-
-.dashboard-work-card[data-dashboard-summary="done"] {
-  border-color: rgba(134, 255, 29, 0.24);
+.workspace-history-list > div > span {
+  color: var(--chartreuse);
+  justify-self: end;
 }
 
 .approval-outcomes {
@@ -8031,7 +8111,6 @@ body[data-screen="implementation"] .focused-log {
 
   .roadmap-summary-grid,
   .roadmap-lanes,
-  .dashboard-work-grid,
   .execution-board,
   .approval-outcomes,
   .workflow-strip {
@@ -8471,6 +8550,24 @@ body[data-screen="implementation"] .focused-log {
 @media (max-width: 760px) {
   .audit-source-tabs {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .workspace-overview-grid,
+  .workspace-admin-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .workspace-list > div,
+  .workspace-context-summary > div,
+  .workspace-history-list > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .workspace-list span,
+  .workspace-context-summary span,
+  .workspace-history-list > div > span {
+    justify-self: start;
+    white-space: normal;
   }
 }
 

@@ -25,7 +25,7 @@ Turn the current MVP into a proactive operator for existing ad accounts:
 
 - First pilot candidate: Compani, but implementation cannot hardcode Compani.
 - First approval layer: Marek approves all external changes.
-- Main client surface: Slack/email. The panel is for setup, approvals, source details, schedules, and logs.
+- Main client surface: Slack/email. The panel is passive admin: connections, context, settings, billing, and history.
 - Client communication: Slack/email messages must be in English, short, non-technical, and explain business impact.
 - Recurring task source: `data/task-taxonomy.json`, exported from `/Users/marekdabrowski/Downloads/Task list with weight.xlsx`.
 - Target repo for GitHub handoff: current `marek-experiments`.
@@ -46,16 +46,16 @@ Owner: frontend/backend.
 Scope:
 
 - make Slack/email the primary client interaction surface,
-- keep the panel as setup/details/log, not a daily dashboard,
+- keep the panel as passive admin, not a daily dashboard or work queue,
 - show only the highest-priority finding in default Slack updates,
-- keep source evidence and detailed task state available in the panel for Marek/Dawid/Lukasz.
+- keep source evidence and implementation records available for Marek/Dawid/Lukasz without showing an operational board to the client.
 
 Acceptance criteria:
 
 - user can understand the next action from a Slack message without reading the full audit catalog,
 - no default screen shows hundreds of tasks,
 - every Slack update follows: one issue, business impact, next step, approval safety,
-- panel language does not imply external work was done unless there is a real adapter/log.
+- panel language does not imply work is happening there. Work communication happens in Slack/email.
 
 ## Ticket V2-2 - Action Registry
 
@@ -305,13 +305,13 @@ Scope:
 
 - Slack is the primary progress channel for the client,
 - plan approval may attempt one short status message,
-- if Slack is not connected, the panel remains usable as setup/details/log fallback.
+- if Slack is not connected, the panel remains usable as setup/history fallback.
 
 Acceptance criteria:
 
 - no Slack send to non-test workspace without approval,
 - failed Slack send becomes `needs_attention` / blocked communication task,
-- panel copy remains useful without Slack.
+- panel copy remains useful without becoming the operational workflow.
 
 ## Ticket 8 - QA and handoff
 

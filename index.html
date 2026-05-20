@@ -348,105 +348,153 @@
         </div>
       </section>
 
-      <section class="screen" id="implementation-screen" aria-label="Details">
+      <section class="screen" id="implementation-screen" aria-label="Account dashboard">
         <div class="implementation-workbench-layout with-sidebar">
-          <aside class="result-sidebar implementation-sidebar" aria-label="Lumy workspace navigation">
-            <button class="result-nav-item" type="button" data-implementation-view="audit">
-              <span>Operator</span>
-              <em>Findings</em>
-            </button>
-            <button class="result-nav-item" type="button" data-implementation-view="plan">
-              <span>Actions</span>
-              <em>Approvals</em>
-            </button>
-            <button class="result-nav-item active" type="button" data-implementation-view="implementation" aria-current="page">
-              <span>Details</span>
-              <em>Log</em>
-            </button>
-            <button class="result-nav-item" type="button" data-implementation-view="integrations">
-              <span>Sources</span>
-              <em>Adapters</em>
-            </button>
+          <aside class="result-sidebar implementation-sidebar" aria-label="Account navigation">
+            <a class="result-nav-item active" href="#workspace-overview" aria-current="page">
+              <span>Overview</span>
+              <em>Setup</em>
+            </a>
+            <a class="result-nav-item" href="#workspace-connections">
+              <span>Connections</span>
+              <em>Sources</em>
+            </a>
+            <a class="result-nav-item" href="#workspace-context">
+              <span>Context</span>
+              <em>Company</em>
+            </a>
+            <a class="result-nav-item" href="#workspace-history">
+              <span>History</span>
+              <em>Changes</em>
+            </a>
+            <a class="result-nav-item" href="#workspace-settings">
+              <span>Settings</span>
+              <em>Access</em>
+            </a>
+            <a class="result-nav-item" href="#workspace-billing">
+              <span>Billing</span>
+              <em>Plan</em>
+            </a>
           </aside>
 
-          <div class="roadmap-layout repair-roadmap">
-            <header class="roadmap-hero">
+          <div class="roadmap-layout repair-roadmap account-dashboard">
+            <header class="roadmap-hero account-dashboard-hero">
               <div>
-                <span class="section-label" id="execution-label">Details</span>
-                <h1 id="execution-hero-title">Lumy is working on your marketing.</h1>
-                <p id="execution-copy">A simple log behind the Slack updates.</p>
+                <span class="section-label" id="execution-label">Account dashboard</span>
+                <h1 id="execution-hero-title">Your marketing setup.</h1>
+                <p id="execution-copy">Slack and email are where Lumy works. This panel only keeps setup, context, billing, and history.</p>
               </div>
-              <button class="secondary-action" id="edit-plan-button" type="button">Back to actions</button>
+              <button class="secondary-action" id="edit-plan-button" type="button">View audit</button>
             </header>
 
-            <section class="roadmap-plan-card" aria-label="Lumy work log">
-              <div class="roadmap-plan-head">
-                <div>
-                  <span>Work log</span>
-                  <h2 id="execution-title">Lumy status</h2>
-                  <p id="roadmap-board-copy">Work log for approved fixes.</p>
-                </div>
-                <button class="secondary-action compact" id="run-watch-button" type="button">Check now</button>
-              </div>
-              <div class="lumy-work-note" aria-label="Lumy operating rules">
-                <span>Rule</span>
-                <p>Lumy works in the background. Account changes wait for approval.</p>
-              </div>
-              <div class="dashboard-work-grid" id="dashboard-work-grid" aria-label="Lumy work summary">
-                <article class="dashboard-work-card" data-dashboard-summary="doing">
-                  <span>Doing</span>
-                  <strong>0</strong>
-                  <p>Waiting for approved work.</p>
-                </article>
-                <article class="dashboard-work-card" data-dashboard-summary="needs_approval">
-                  <span>Needs approval</span>
-                  <strong>0</strong>
-                  <p>No blocker.</p>
-                </article>
-                <article class="dashboard-work-card" data-dashboard-summary="watching">
-                  <span>Watching</span>
-                  <strong>0</strong>
-                  <p>No recurring checks.</p>
-                </article>
-                <article class="dashboard-work-card" data-dashboard-summary="done">
-                  <span>Done</span>
-                  <strong>0</strong>
-                  <p>Nothing finished yet.</p>
-                </article>
-              </div>
-              <section class="operator-wow-card execution" id="execution-action-registry" aria-label="Lumy status">
-                <span>Lumy status</span>
-                <h4>Waiting for approved work.</h4>
-                <p>Approve actions first.</p>
-              </section>
-              <div class="approval-outcomes" id="approval-outcome-list" aria-label="Approval outcome" hidden></div>
-              <div class="plan-comms-card" id="execution-comms-card" hidden>
-                <div>
-                  <span>Chat updates</span>
-                  <strong>Connect Slack for the real updates.</strong>
-                  <p>The log is only for setup and details.</p>
-                </div>
-                <div class="plan-comms-actions">
-                  <button class="secondary-action compact" id="execution-slack-button" type="button">Connect Slack</button>
-                </div>
-              </div>
-              <div class="watch-report-panel" id="watch-report-panel" hidden></div>
-              <div class="roadmap-accordion-list" id="task-status-list">
-                <details class="roadmap-accordion" open>
-                  <summary>
-                    <span class="plan-step-badge">01</span>
-                    <div>
-                      <strong>Run an audit first</strong>
-                      <em>Today · Critical</em>
-                    </div>
-                    <span class="plan-step-effort">--</span>
-                  </summary>
-                  <div class="roadmap-accordion-body">
-                    <p>Run an audit and approve actions first.</p>
-                  </div>
-                </details>
-              </div>
+            <section class="workspace-overview-grid" id="workspace-overview" aria-label="Workspace overview">
+              <article class="workspace-admin-card">
+                <span>Primary channel</span>
+                <strong id="workspace-channel-status">Slack/email</strong>
+                <p id="workspace-channel-copy">Lumy sends useful updates outside this panel.</p>
+              </article>
+              <article class="workspace-admin-card">
+                <span>Connections</span>
+                <strong id="workspace-connection-count">0 connected</strong>
+                <p>Website is always available. Ad accounts deepen the checks.</p>
+              </article>
+              <article class="workspace-admin-card">
+                <span>Approval mode</span>
+                <strong>Marek approval</strong>
+                <p>No account or tracking change goes live without approval.</p>
+              </article>
+              <article class="workspace-admin-card">
+                <span>Billing</span>
+                <strong>MVP pilot</strong>
+                <p>No metered billing is active in this mock.</p>
+              </article>
             </section>
+
+            <section class="workspace-admin-grid" aria-label="Account administration">
+              <article class="workspace-admin-section" id="workspace-connections">
+                <div class="workspace-section-head">
+                  <span>Connections</span>
+                  <h2 id="execution-title">Connected sources</h2>
+                  <p id="roadmap-board-copy">Sources Lumy can read. Setup only.</p>
+                </div>
+                <div class="workspace-list" id="workspace-connection-list">
+                  <div><strong>Website</strong><span>Ready</span></div>
+                </div>
+              </article>
+
+              <article class="workspace-admin-section" id="workspace-context">
+                <div class="workspace-section-head">
+                  <span>Context</span>
+                  <h2>Company facts</h2>
+                  <p>High-level context Lumy should use before writing Slack/email updates.</p>
+                </div>
+                <div class="workspace-context-summary" id="workspace-context-summary">
+                  <p>Run an audit to generate company context.</p>
+                </div>
+              </article>
+
+              <article class="workspace-admin-section" id="workspace-history">
+                <div class="workspace-section-head">
+                  <span>History</span>
+                  <h2>Account change log</h2>
+                  <p>Approvals, Slack/email updates, and account changes.</p>
+                </div>
+                <div class="workspace-history-list" id="task-status-list">
+                  <div><span>Waiting</span><strong>No history yet.</strong><p>Run an audit first.</p></div>
+                </div>
+              </article>
+
+              <article class="workspace-admin-section" id="workspace-settings">
+                <div class="workspace-section-head">
+                  <span>Settings</span>
+                  <h2>Safety and access</h2>
+                  <p>Static MVP settings. Full permission controls come later.</p>
+                </div>
+                <div class="workspace-list" id="workspace-settings-list">
+                  <div><strong>Account writes</strong><span>Approval required</span></div>
+                  <div><strong>Default updates</strong><span>Slack/email</span></div>
+                  <div><strong>Panel role</strong><span>Setup and records</span></div>
+                </div>
+              </article>
+
+              <article class="workspace-admin-section" id="workspace-billing">
+                <div class="workspace-section-head">
+                  <span>Billing</span>
+                  <h2>Plan</h2>
+                  <p>Billing is intentionally passive in this MVP mock.</p>
+                </div>
+                <div class="workspace-list" id="workspace-billing-list">
+                  <div><strong>Current plan</strong><span>MVP pilot</span></div>
+                  <div><strong>Usage</strong><span>Not metered</span></div>
+                  <div><strong>Next invoice</strong><span>Not active</span></div>
+                </div>
+              </article>
+
+              <article class="workspace-admin-section" id="workspace-records">
+                <div class="workspace-section-head">
+                  <span>Records</span>
+                  <h2>Saved files</h2>
+                  <p>Internal references for Dawid and Lukasz during implementation.</p>
+                </div>
+                <div class="workspace-list" id="memory-list">
+                  <div><strong>Audit</strong><span>Not created yet</span></div>
+                </div>
+              </article>
+            </section>
+
+            <div class="approval-outcomes" id="approval-outcome-list" aria-label="Approval outcome" hidden></div>
+            <div class="plan-comms-card" id="execution-comms-card" hidden>
+              <div>
+                <span>Chat updates</span>
+                <strong>Connect Slack for the real updates.</strong>
+                <p>The panel is only for setup and records.</p>
+              </div>
+              <div class="plan-comms-actions">
+                <button class="secondary-action compact" id="execution-slack-button" type="button">Connect Slack</button>
+              </div>
+            </div>
+            <div class="watch-report-panel" id="watch-report-panel" hidden></div>
+            <section class="operator-wow-card execution" id="execution-action-registry" aria-label="Workspace status" hidden></section>
 
             <div class="visually-hidden" id="console-state">waiting</div>
             <div class="visually-hidden" id="activity-feed"></div>

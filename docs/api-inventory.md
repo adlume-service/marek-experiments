@@ -1,6 +1,6 @@
 # AdLume Vision MVP API Inventory
 
-> Last updated: 2026-05-19
+> Last updated: 2026-05-20
 
 ## GCP
 
@@ -32,13 +32,13 @@
 | Surface | Status |
 |---|---|
 | Live Cloud Run | Verified on revision `adlume-vision-mvp-00038-6hx` |
-| Accepted UI pass | Scorecard audit, per-source scores, expandable checks, `Fix issues` CTA, concrete fix picker, functional taskboard, real audit PDF export, floating `Ask Lumy`, integration readiness, one-click approval, tester reset, Slack deep-link restore, connector UX polish, sidebar workspace, company context, task queue, weekly Lumy check, Slack lifecycle messaging, and pilot review API deployed to Cloud Run and live-smoked through 2026-05-19. The internal pilot review UI is hidden from the main workflow. |
+| Accepted UI pass | Scorecard audit, per-source scores, expandable checks, `Fix issues` CTA, concrete fix picker, real audit PDF export, floating `Ask Lumy`, integration readiness, one-click approval, tester reset, Slack deep-link restore, connector UX polish, sidebar workspace, company context, task queue, weekly Lumy check, Slack lifecycle messaging, and pilot review API deployed to Cloud Run and live-smoked through 2026-05-19. Local 2026-05-20 direction makes the post-approval panel passive: connections, context, settings, billing, and history only. |
 | Slack test workspace | OAuth and Events are configured; latest `/api/health` smoke shows Slack currently disconnected, so production smoke did not send Slack messages |
 | First real ad/tracking provider | Google Ads uses Pipedream Connect for tester-scoped OAuth/read-only evidence. Meta Ads uses Flyweel for the MVP tester path. Slack is moving back to native Lumy OAuth so the installed Slack app identity is Lumy, not Pipedream. |
 | Pipedream Connect | Deployed and configured in production, using per-tester `lumy_tester_id` / `external_user_id` for Google Ads. Slack is no longer the target Pipedream path after the native Lumy Slack patch is deployed. |
 | Private-tester readiness | `/api/integrations/status` is deployed and read-only; local native Slack patch reports hybrid readiness: `slack_auth_provider=slack_oauth`, `ads_auth_provider=pipedream`. |
 | Editable company context | `/api/context` is deployed for per-audit company facts: offer, persona, USP, conversion, pricing, market, channels, budget, campaign focus, tracking, proof, constraints, and anomaly flags; latest production smoke returned 12 questions, 10 answered/inferred, and 2 missing |
-| Operator task queue | `/api/tasks/update`, `/api/tasks/run`, and `/api/watch/run` are deployed for per-task status, Lumy task lifecycle, and read-only weekly checks; latest UI smoke uses `Check now`, while Slack still accepts `watch` as a backwards-compatible alias |
+| Operator task queue | `/api/tasks/update`, `/api/tasks/run`, and `/api/watch/run` are deployed for per-task status, Lumy task lifecycle, and read-only weekly checks. Local client UI no longer exposes an operational taskboard or `Check now`; Slack/email are the primary work surfaces, while the panel keeps setup and history. |
 | Audit contract | `audit_contract_v1` is deployed with source coverage, evidence-backed scorecard checks, source/section/check IDs, confidence, missing proof, mapped repair tasks, and a 1-100 readiness scorecard UI |
 
 ## Endpoints

@@ -58,7 +58,6 @@ const auditTabPanel = document.querySelector("#audit-tab-panel");
 const companyContextPanel = document.querySelector("#company-context-panel");
 const pilotReviewPanel = document.querySelector("#pilot-review-panel");
 const resultNavItems = document.querySelectorAll("[data-result-view]");
-const implementationNavItems = document.querySelectorAll("[data-implementation-view]");
 const resultPanels = document.querySelectorAll("[data-result-panel]");
 const resultIntegrationsPanel = document.querySelector("#result-integrations-panel");
 const resultPlanTitle = document.querySelector("#result-plan-title");
@@ -107,11 +106,14 @@ const roadmapBoardCopy = document.querySelector("#roadmap-board-copy");
 const approvalOutcomeList = document.querySelector("#approval-outcome-list");
 const executionCommsCard = document.querySelector("#execution-comms-card");
 const executionSlackButton = document.querySelector("#execution-slack-button");
-const runWatchButton = document.querySelector("#run-watch-button");
 const watchReportPanel = document.querySelector("#watch-report-panel");
 const executionActionRegistry = document.querySelector("#execution-action-registry");
-const dashboardWorkGrid = document.querySelector("#dashboard-work-grid");
 const memoryList = document.querySelector("#memory-list");
+const workspaceChannelStatus = document.querySelector("#workspace-channel-status");
+const workspaceChannelCopy = document.querySelector("#workspace-channel-copy");
+const workspaceConnectionCount = document.querySelector("#workspace-connection-count");
+const workspaceConnectionList = document.querySelector("#workspace-connection-list");
+const workspaceContextSummary = document.querySelector("#workspace-context-summary");
 const toast = document.querySelector("#toast");
 const taskModal = document.querySelector("#task-modal");
 const taskModalTitle = document.querySelector("#task-modal-title");
@@ -588,7 +590,7 @@ function updatePlanApprovalGate() {
       if (roadmapNextCopy) {
         roadmapNextCopy.textContent = slackWaitingFromExecution()
           ? "Connect Slack to move updates out of the panel."
-          : "Lumy is working on the approved fixes. Slack gets the updates.";
+          : "Panel is ready. Slack/email carry the updates.";
       }
     }
     renderPlanCommunicationPrompt();
@@ -2299,31 +2301,6 @@ async function runLumyTaskStep(taskId, step) {
   return payload.task;
 }
 
-async function runWatchReport() {
-  const auditId = latestExecution?.audit_id || latestAudit?.audit_id;
-  if (!auditId) throw new Error("Run an audit first.");
-  if (runWatchButton) {
-    runWatchButton.disabled = true;
-    runWatchButton.textContent = "Checking...";
-  }
-  try {
-    const response = await fetch("/api/watch/run", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ audit_id: auditId, notify: false }),
-    });
-    const payload = await response.json();
-    if (!response.ok) throw new Error(payload.error || "Watch check failed.");
-    renderWatchReport(payload);
-    showToast(payload.status === "clear" ? "Watch clear." : "Watch needs review.");
-  } finally {
-    if (runWatchButton) {
-      runWatchButton.disabled = false;
-      runWatchButton.textContent = "Check now";
-    }
-  }
-}
-
 async function askLumy(message) {
   if (!latestAudit) {
     return "Run an audit first. I need a current website scan before I can answer from context.";
@@ -2660,77 +2637,6 @@ function executionTaskWorkDetail(task = {}) {
     return `Prepares the next step, then asks for human review before marking it done.${writePolicy}`;
   }
   return `Turns the selected issue into the smallest safe operator action Lumy can prepare now.${writePolicy}`;
-}
-
-function isWatchingTask(task = {}) {
-  return task.type === "recurring_watch" || task.execution?.adapter?.kind === "recurring_watch";
-}
-
-function dashboardWorkBuckets(tasks = []) {
-  const buckets = {
-    doing: [],
-    needs_approval: [],
-    watching: [],
-    done: [],
-  };
-  tasks
-    .filter((task) => task.type !== "send_slack_update")
-    .forEach((task) => {
-      const status = executionTaskStatus(task);
-      if (status === "done") {
-        buckets.done.push(task);
-        return;
-      }
-      if (isWatchingTask(task)) {
-        buckets.watching.push(task);
-        return;
-      }
-      if (status === "needs_action") {
-        buckets.needs_approval.push(task);
-        return;
-      }
-      buckets.doing.push(task);
-    });
-  return buckets;
-}
-
-function dashboardTaskLabel(task = {}, fallback = "") {
-  return repairTaskTitle(task, 0) || task.title || fallback;
-}
-
-function updateDashboardWorkCard(key, count, copy) {
-  const card = dashboardWorkGrid?.querySelector(`[data-dashboard-summary="${key}"]`);
-  if (!card) return;
-  const strong = card.querySelector("strong");
-  const paragraph = card.querySelector("p");
-  if (strong) strong.textContent = String(count);
-  if (paragraph) paragraph.textContent = copy;
-  card.dataset.count = String(count);
-}
-
-function renderDashboardWorkSummary(payload = {}) {
-  if (!dashboardWorkGrid) return;
-  const buckets = dashboardWorkBuckets(payload.tasks || []);
-  updateDashboardWorkCard(
-    "doing",
-    buckets.doing.length,
-    buckets.doing.length ? dashboardTaskLabel(buckets.doing[0], "Work in progress.") : "No active fix.",
-  );
-  updateDashboardWorkCard(
-    "needs_approval",
-    buckets.needs_approval.length,
-    buckets.needs_approval.length ? dashboardTaskLabel(buckets.needs_approval[0], "Waiting for approval.") : "No blocker.",
-  );
-  updateDashboardWorkCard(
-    "watching",
-    buckets.watching.length,
-    buckets.watching.length ? dashboardTaskLabel(buckets.watching[0], "Recurring checks active.") : "No recurring checks.",
-  );
-  updateDashboardWorkCard(
-    "done",
-    buckets.done.length,
-    buckets.done.length ? dashboardTaskLabel(buckets.done[0], "Completed work.") : "Nothing finished yet.",
-  );
 }
 
 function appendTaskModalBlock(title, content) {
@@ -3487,6 +3393,111 @@ function renderWatchReport(report) {
   watchReportPanel.appendChild(list);
 }
 
+function workspaceListRow(title, status, detail = "") {
+  const row = document.createElement("div");
+  const name = document.createElement("strong");
+  const value = document.createElement("span");
+  name.textContent = title;
+  value.textContent = status;
+  row.appendChild(name);
+  row.appendChild(value);
+  if (detail) {
+    const copy = document.createElement("p");
+    copy.textContent = detail;
+    row.appendChild(copy);
+  }
+  return row;
+}
+
+function workspaceConnectionRows(payload = {}) {
+  const audit = latestAudit || payload.audit || {};
+  const tracking = audit.website?.signals?.trackingHints || {};
+  const googleProvider = adsProviderForTool("Google Ads");
+  const metaProvider = adsProviderForTool("Meta Ads");
+  const googleReady = googleProvider ? providerReadableForUser("Google Ads", googleProvider) : false;
+  const metaReady = metaProvider ? providerReadableForUser("Meta Ads", metaProvider) : false;
+  const slackConnected = slackReadyForApproval();
+  return [
+    ["Website", audit.url ? "Ready" : "Not checked", audit.url ? hostLabel(audit.url) : ""],
+    ["Slack", slackConnected ? "Connected" : "Not connected", slackConnected ? "Primary updates" : "Main channel not connected"],
+    ["Google Ads", googleReady ? "Ready" : googleProvider?.connected ? "Connected" : "Not connected", googleReady ? "Readable data" : ""],
+    ["Meta Ads", metaReady ? "Ready" : metaProvider?.connected ? "Connected" : "Not connected", metaReady ? "Readable data" : ""],
+    ["GTM", tracking.gtm ? "Visible" : "Not connected", tracking.gtm ? "Seen on website" : ""],
+    ["GA4", tracking.ga4 ? "Visible" : "Not connected", tracking.ga4 ? "Seen on website" : ""],
+  ];
+}
+
+function renderWorkspaceConnections(payload = {}) {
+  const rows = workspaceConnectionRows(payload);
+  const connectedCount = rows.filter(([, status]) => ["Ready", "Connected", "Visible"].includes(status)).length;
+  if (workspaceConnectionCount) {
+    workspaceConnectionCount.textContent = `${connectedCount} connected`;
+  }
+  if (workspaceChannelStatus) {
+    workspaceChannelStatus.textContent = slackReadyForApproval() ? "Slack connected" : "Slack not connected";
+  }
+  if (workspaceChannelCopy) {
+    workspaceChannelCopy.textContent = slackReadyForApproval()
+      ? "Lumy can send short updates there."
+      : "Email/Slack should carry the daily updates.";
+  }
+  if (!workspaceConnectionList) return;
+  workspaceConnectionList.innerHTML = "";
+  rows.forEach(([title, status, detail]) => {
+    workspaceConnectionList.appendChild(workspaceListRow(title, status, detail));
+  });
+}
+
+function renderWorkspaceContext(payload = {}) {
+  if (!workspaceContextSummary) return;
+  const audit = latestAudit || payload.audit || {};
+  const blocker = audit.audit?.primary_blocker || "No audit context yet.";
+  const score = audit.audit?.audit_scorecard?.overall_score;
+  workspaceContextSummary.innerHTML = "";
+  workspaceContextSummary.appendChild(workspaceListRow("Company", audit.url ? hostLabel(audit.url) : "Not set", audit.url || ""));
+  workspaceContextSummary.appendChild(workspaceListRow("Primary context", audit.audit?.primary_blocker ? "Set" : "Missing", shortText(blocker, 110)));
+  workspaceContextSummary.appendChild(workspaceListRow("Audit score", typeof score === "number" ? `${score}/100` : "Not scored"));
+}
+
+function renderWorkspaceHistory(payload = {}) {
+  if (!taskStatusList) return;
+  const tasks = payload.tasks || [];
+  const slackTask = tasks.find((task) => task.type === "send_slack_update");
+  const workCount = tasks.filter((task) => task.type !== "send_slack_update").length;
+  const entries = [
+    ["Audit", payload.audit_id ? "Created" : "Waiting", payload.audit_id || "Run an audit first."],
+    ["Approval", payload.approved_at ? "Recorded" : "Not approved", payload.approved_at || ""],
+    ["Slack/email", slackTask?.execution?.status === "done" ? "Update sent" : slackTask ? "Update queued" : "No update yet", slackTask?.execution?.result || ""],
+    ["Account changes", "None", `${workCount} internal record${workCount === 1 ? "" : "s"} prepared. No external write is shown here.`],
+  ];
+  taskStatusList.innerHTML = "";
+  entries.forEach(([title, status, detail]) => {
+    const item = document.createElement("div");
+    const label = document.createElement("span");
+    const heading = document.createElement("strong");
+    const copy = document.createElement("p");
+    label.textContent = status;
+    heading.textContent = title;
+    copy.textContent = detail || "No details.";
+    item.appendChild(label);
+    item.appendChild(heading);
+    item.appendChild(copy);
+    taskStatusList.appendChild(item);
+  });
+}
+
+function renderWorkspaceRecords(payload = {}) {
+  if (!memoryList) return;
+  memoryList.innerHTML = "";
+  [
+    ["Audit", payload.audit_id ? "Saved" : "Not created", payload.audit_id ? `demo/state/audits/${payload.audit_id}.json` : ""],
+    ["Approvals", payload.audit_id ? "Saved" : "Not created", payload.audit_id ? `demo/state/approvals/${payload.audit_id}.json` : ""],
+    ["History log", "Available", "demo/state/decisions.jsonl"],
+  ].forEach(([title, status, detail]) => {
+    memoryList.appendChild(workspaceListRow(title, status, detail));
+  });
+}
+
 function renderExecution(payload) {
   if (!taskStatusList) return;
   const tasks = payload.tasks || [];
@@ -3497,42 +3508,25 @@ function renderExecution(payload) {
   const slackTask = tasks.find((task) => task.type === "send_slack_update");
   const slackDone = slackTask?.execution?.status === "done";
   const slackNeedsAttention = slackTask?.execution?.status === "needs_attention";
-  const actionableTasks = tasks.filter((task) => task.type !== "send_slack_update");
-  taskStatusList.innerHTML = "";
   renderExecutionOutcomes(tasks, slackDone, slackNeedsAttention);
-  renderDashboardWorkSummary(payload);
-  taskStatusList.appendChild(renderExecutionBoard(actionableTasks));
-  scheduleLumyBoardRunner(actionableTasks);
-  renderExecutionOperatorModel(payload);
+  renderWorkspaceConnections(payload);
+  renderWorkspaceContext(payload);
+  renderWorkspaceHistory(payload);
+  renderWorkspaceRecords(payload);
 
   if (roadmapBoardCopy) {
-    roadmapBoardCopy.textContent = slackDone
-      ? "Slack update sent."
-      : "Work log for approved fixes.";
+    roadmapBoardCopy.textContent = "Sources Lumy can read. Setup only.";
   }
 
-  if (executionLabel) executionLabel.textContent = "Details";
-  if (executionHeroTitle) executionHeroTitle.textContent = "Lumy is working on your marketing.";
-  if (executionTitle) executionTitle.textContent = "Lumy status";
+  if (executionLabel) executionLabel.textContent = "Account dashboard";
+  if (executionHeroTitle) executionHeroTitle.textContent = "Your marketing setup.";
+  if (executionTitle) executionTitle.textContent = "Connected sources";
   if (executionCopy) {
-    executionCopy.textContent = "A simple log behind the Slack updates.";
+    executionCopy.textContent = "Setup, context, billing, and history. Daily work happens in Slack/email.";
   }
   if (consoleState) consoleState.textContent = slackDone ? "slack sent" : "approved";
   addActivity(slackDone ? "Operator log created and Slack update sent." : "Operator log created.", "done");
 
-  if (memoryList) {
-    memoryList.innerHTML = "";
-    [
-      [`Audit saved`, `demo/state/audits/${payload.audit_id}.json`],
-      [`Action log updated`, `demo/state/tasks/ and demo/state/tasks.jsonl`],
-      [`Decision recorded`, `demo/state/decisions.jsonl`],
-    ].forEach(([title, copy], index) => {
-      const item = document.createElement("div");
-      item.className = `roadmap-item ${index === 0 ? "done" : ""}`;
-      item.innerHTML = `<span>0${index + 1}</span><div><strong>${title}</strong><p>${copy}</p></div>`;
-      memoryList.appendChild(item);
-    });
-  }
   updatePlanApprovalGate();
 }
 
@@ -3628,17 +3622,6 @@ auditSourceTabs.forEach((button) => {
 resultNavItems.forEach((button) => {
   button.addEventListener("click", () => setResultView(button.dataset.resultView));
 });
-implementationNavItems.forEach((button) => {
-  button.addEventListener("click", () => {
-    const view = button.dataset.implementationView;
-    if (view === "implementation") {
-      showScreen("implementation");
-      return;
-    }
-    showScreen("result");
-    setResultView(view === "integrations" ? "integrations" : view || "plan");
-  });
-});
 auditToPlanButton?.addEventListener("click", () => setResultView("plan"));
 downloadPdfButton?.addEventListener("click", () => downloadAuditPdf().catch((error) => showToast(error.message)));
 fixSelectAllButton?.addEventListener("click", () => {
@@ -3686,10 +3669,9 @@ function handleSlackCommsClick(triggerButton = null) {
 
 planSlackButton?.addEventListener("click", () => handleSlackCommsClick(planSlackButton));
 executionSlackButton?.addEventListener("click", () => handleSlackCommsClick(executionSlackButton));
-runWatchButton?.addEventListener("click", () => runWatchReport().catch((error) => showToast(error.message)));
 editPlanButton?.addEventListener("click", () => {
   showScreen("result");
-  setResultView("plan");
+  setResultView("audit");
 });
 taskModalClose?.addEventListener("click", () => closeTaskModal());
 taskModalBackdrop?.addEventListener("click", () => closeTaskModal());

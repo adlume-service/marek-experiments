@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-05-20 - Local: passive account dashboard
+
+- Replaced the post-approval operational dashboard with a passive account panel inspired by "don't make me think" UX principles: obvious labels, no work board, no operational decisions.
+- The panel now shows overview, connections, company context, history, settings, billing, and internal records.
+- Removed visible `Doing / Needs approval / Watching / Done`, `Check now`, and task-board UI from the client-facing panel.
+- Kept Slack/email as the primary surface for Lumy's proactive work and updates.
+- Local only: no Cloud Run deploy, no Slack send, no provider mutation, and no ad/tracking account write.
+
 ## 2026-05-20 - Local: audit loading hang guard
 
 - Added hard timeouts around website enrichment, screenshot capture, provider evidence, LLM audit generation, and the frontend audit request.
