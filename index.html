@@ -24,7 +24,7 @@
 
     <main>
       <section class="screen active" id="start-screen" aria-label="Start">
-        <div class="office-shell" aria-label="AdLume account dashboard">
+        <div class="office-shell" aria-label="AdLume account dashboard" hidden>
           <aside class="office-sidebar" aria-label="Workspace navigation">
             <div class="office-logo">
               <img src="assets/adlume-sygnet.svg" alt="">
@@ -103,12 +103,12 @@
                   <strong>Meta Ads</strong>
                   <em>Connect</em>
                 </button>
-                <button class="office-integration-card starter-tool-card" id="start-slack-tool" type="button" data-start-tool="Slack">
+                <button class="office-integration-card starter-tool-card" type="button" data-start-tool="Slack">
                   <span class="integration-logo logo-slack" aria-hidden="true">
                     <svg viewBox="0 0 24 24" focusable="false"><path class="slack-a" d="M9.2 3a2 2 0 0 1 0 4h-2a2 2 0 1 1 0-4h2Z"></path><path class="slack-b" d="M21 9.2a2 2 0 0 1-4 0v-2a2 2 0 1 1 4 0v2Z"></path><path class="slack-c" d="M14.8 21a2 2 0 0 1 0-4h2a2 2 0 1 1 0 4h-2Z"></path><path class="slack-d" d="M3 14.8a2 2 0 0 1 4 0v2a2 2 0 1 1-4 0v-2Z"></path><path class="slack-b" d="M11 5a2 2 0 0 1 4 0v6h-4V5Z"></path><path class="slack-c" d="M19 11a2 2 0 0 1 0 4h-6v-4h6Z"></path><path class="slack-d" d="M13 19a2 2 0 0 1-4 0v-6h4v6Z"></path><path class="slack-a" d="M5 13a2 2 0 0 1 0-4h6v4H5Z"></path></svg>
                   </span>
                   <strong>Slack</strong>
-                  <em id="start-slack-status">Connect</em>
+                  <em>Connect</em>
                 </button>
                 <article class="office-integration-card connected">
                   <span class="office-app-mark">W</span>
@@ -199,7 +199,7 @@
           </section>
         </div>
 
-        <div class="operator-home single-home legacy-runtime" hidden>
+        <div class="operator-home single-home">
           <section class="single-command" aria-label="Run operator check">
             <h1>Your AI ads operator. <span>Finds, explains, and moves work forward.</span></h1>
             <form id="intake-form" class="command-form">
@@ -252,12 +252,12 @@
                     <em>Updates</em>
                   </div>
                   <div class="starter-tool-grid communication-tools">
-                    <button class="starter-tool-card" type="button" data-start-tool="Slack" data-default-status="">
+                    <button class="starter-tool-card" id="start-slack-tool" type="button" data-start-tool="Slack" data-default-status="">
                       <span class="integration-logo logo-slack" aria-hidden="true">
                         <svg viewBox="0 0 24 24" focusable="false"><path class="slack-a" d="M9.2 3a2 2 0 0 1 0 4h-2a2 2 0 1 1 0-4h2Z"></path><path class="slack-b" d="M21 9.2a2 2 0 0 1-4 0v-2a2 2 0 1 1 4 0v2Z"></path><path class="slack-c" d="M14.8 21a2 2 0 0 1 0-4h2a2 2 0 1 1 0 4h-2Z"></path><path class="slack-d" d="M3 14.8a2 2 0 0 1 4 0v2a2 2 0 1 1-4 0v-2Z"></path><path class="slack-b" d="M11 5a2 2 0 0 1 4 0v6h-4V5Z"></path><path class="slack-c" d="M19 11a2 2 0 0 1 0 4h-6v-4h6Z"></path><path class="slack-d" d="M13 19a2 2 0 0 1-4 0v-6h4v6Z"></path><path class="slack-a" d="M5 13a2 2 0 0 1 0-4h6v4H5Z"></path></svg>
                       </span>
                       <strong>Slack</strong>
-                      <em></em>
+                      <em id="start-slack-status"></em>
                     </button>
                   </div>
                 </div>

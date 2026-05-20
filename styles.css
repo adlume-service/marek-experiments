@@ -146,24 +146,23 @@ input {
   display: block;
 }
 
-body[data-screen="start"],
 body[data-screen="result"] {
   color: #2d2f33;
   background: #fafafa;
 }
 
-body[data-screen="start"]::before,
 body[data-screen="result"]::before,
-body[data-screen="start"] .brand-scene,
 body[data-screen="result"] .brand-scene,
-body[data-screen="start"] .brand-bar,
 body[data-screen="result"] .brand-bar {
   display: none;
 }
 
-body[data-screen="start"] .app-shell,
 body[data-screen="result"] .app-shell {
   padding: 0;
+}
+
+[hidden] {
+  display: none !important;
 }
 
 .legacy-runtime[hidden] {

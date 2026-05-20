@@ -32,7 +32,7 @@
 | Surface | Status |
 |---|---|
 | Live Cloud Run | Verified on revision `adlume-vision-mvp-00038-6hx` |
-| Accepted UI pass | Production still has the older scorecard/taskboard UI on revision `adlume-vision-mvp-00038-6hx`. Local 2026-05-20 direction changes the visible web app to an office-only admin panel: integrations, setup, history, billing, account, and settings. Audit findings, recommendations, approvals, and daily work move to Slack/email, not the web panel. |
+| Accepted UI pass | Production still has the older scorecard/taskboard UI on revision `adlume-vision-mvp-00038-6hx`. Local 2026-05-20 direction keeps the first URL + source connection setup view, then limits the visible web panel to office/admin surfaces: integrations, history, billing, account, and settings. Audit findings, recommendations, approvals, and daily work move to Slack/email, not the web panel. |
 | Slack test workspace | OAuth and Events are configured; latest `/api/health` smoke shows Slack currently disconnected, so production smoke did not send Slack messages |
 | First real ad/tracking provider | Google Ads uses Pipedream Connect for tester-scoped OAuth/read-only evidence. Meta Ads uses Flyweel for the MVP tester path. Slack is moving back to native Lumy OAuth so the installed Slack app identity is Lumy, not Pipedream. |
 | Pipedream Connect | Deployed and configured in production, using per-tester `lumy_tester_id` / `external_user_id` for Google Ads. Slack is no longer the target Pipedream path after the native Lumy Slack patch is deployed. |
