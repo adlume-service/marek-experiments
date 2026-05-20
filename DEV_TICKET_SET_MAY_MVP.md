@@ -25,8 +25,8 @@ Turn the current MVP into a proactive operator for existing ad accounts:
 
 - First pilot candidate: Compani, but implementation cannot hardcode Compani.
 - First approval layer: Marek approves all external changes.
-- Main UI: operator inbox / approvals / schedules / execution log, not a dense dashboard.
-- Client communication: Slack/email messages must avoid performance jargon and explain business impact.
+- Main client surface: Slack/email. The panel is for setup, approvals, source details, schedules, and logs.
+- Client communication: Slack/email messages must be in English, short, non-technical, and explain business impact.
 - Recurring task source: `data/task-taxonomy.json`, exported from `/Users/marekdabrowski/Downloads/Task list with weight.xlsx`.
 - Target repo for GitHub handoff: current `marek-experiments`.
 
@@ -39,22 +39,23 @@ Turn the current MVP into a proactive operator for existing ad accounts:
 - pretending automation exists where the adapter only supports manual work,
 - sending real client messages without explicit approval.
 
-## Ticket V2-1 - Operator view
+## Ticket V2-1 - Slack-first operator surface
 
 Owner: frontend/backend.
 
 Scope:
 
-- replace the primary taskboard framing with operator inbox,
-- show `Findings`, `Recommended actions`, `Needs approval`, `Scheduled`, `In progress`, `Done`, and `Execution log`,
-- keep source evidence and dashboard detail available without forcing daily client usage.
+- make Slack/email the primary client interaction surface,
+- keep the panel as setup/details/log, not a daily dashboard,
+- show only the highest-priority finding in default Slack updates,
+- keep source evidence and detailed task state available in the panel for Marek/Dawid/Lukasz.
 
 Acceptance criteria:
 
-- user can understand the next 1-3 highest-priority actions without reading the full audit catalog,
+- user can understand the next action from a Slack message without reading the full audit catalog,
 - no default screen shows hundreds of tasks,
-- every recommendation has source, reason, recommended action, approval state, and execution state,
-- dashboard language does not imply external work was done unless there is a real adapter/log.
+- every Slack update follows: one issue, business impact, next step, approval safety,
+- panel language does not imply external work was done unless there is a real adapter/log.
 
 ## Ticket V2-2 - Action Registry
 
@@ -296,21 +297,21 @@ Acceptance criteria:
 - `external_write_required` is blocked and requires a separate approval,
 - recurring watch never changes ad accounts.
 
-## Ticket 7 - Optional Slack updates
+## Ticket 7 - Slack updates
 
 Owner: backend/frontend.
 
 Scope:
 
-- Slack is a progress channel, not required to approve fixes,
-- plan approval may attempt one status message,
-- if Slack is not connected, UI still shows the task board.
+- Slack is the primary progress channel for the client,
+- plan approval may attempt one short status message,
+- if Slack is not connected, the panel remains usable as setup/details/log fallback.
 
 Acceptance criteria:
 
 - no Slack send to non-test workspace without approval,
 - failed Slack send becomes `needs_attention` / blocked communication task,
-- board copy remains useful without Slack.
+- panel copy remains useful without Slack.
 
 ## Ticket 8 - QA and handoff
 
@@ -360,8 +361,8 @@ Priority order:
    - If a task has no real artifact or adapter output, do not present it as completed work.
 6. **P1 - Slack message language and clarity.**
    - Slack output currently mixes Polish and English and is not clear enough.
-   - Use one language per tester/session. For Marek's test path, use Polish unless the product surface is intentionally English-only.
-   - Slack messages need one clear structure: what happened, what Lumy prepared, what is blocked, and what the user can do next.
+   - Product surface is intentionally English-only for this MVP.
+   - Slack messages need one clear structure: one issue, why it matters for the business, next step, approval safety.
 7. **P2 - Slack workspace limitation.**
    - In the current private app flow, workspace switching may not be available from Slack OAuth.
    - Document the expected testing path: install into Marek's workspace, or prepare app distribution / separate workspace install before external tester review.

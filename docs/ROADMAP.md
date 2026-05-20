@@ -19,8 +19,9 @@ The active product direction is:
 - Primary customer motion: `AdLume Agency` for end customers, especially SMBs without strong in-house performance capacity.
 - First pilot target: Compani if ready, but the MVP must work for any ready client with accounts and access.
 - First operating mode: Marek approves every external change.
-- Main interface: Slack/email for client and operator communication; dashboard is cockpit, queue, evidence, schedule, and execution log.
-- Dashboard after approval is the daily work view: doing, needs approval, watching, and done. Audit is first-run/periodic health check, not the permanent home screen.
+- Main interface: Slack/email for client and operator communication. Lumy should send short, proactive updates there and avoid making the client learn a dashboard.
+- Dashboard/panel is secondary: setup, sources, details, approvals, evidence, schedules, and execution log. It is not the daily client surface.
+- Audit is first-run/periodic health check, not the permanent home screen. After the first fixes, the recurring experience is "Lumy pings me when something matters".
 - Core loop: takeover audit + recurring operator checks + approval-to-execution.
 - Recurring task taxonomy source: `data/task-taxonomy.json`, exported from `/Users/marekdabrowski/Downloads/Task list with weight.xlsx`.
 - Required client bridge: every technical action needs a plain-language business explanation for a nontechnical end customer.
@@ -50,7 +51,7 @@ By the end of the 2-3 week MVP push, have a working operator/autopilot that can 
 - GitHub repo points Dawid and Lukasz to one current handoff.
 - Old read-only-only docs are clearly marked as historical.
 - The app can be run locally without secrets in the repo.
-- Operator view exists: findings, recommendations, approvals, schedules, execution log.
+- Operator panel exists as a support surface: findings, recommendations, approvals, schedules, execution log, and source details.
 - At least several task classes have full flow: finding -> recommendation -> client message -> Marek approval -> execute/assisted/manual -> verification/log.
 - Provider spike documents which Google/Meta/GTM/GA4 actions are `auto_execute`, `assisted_execute`, or `manual_execute`.
 

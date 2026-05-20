@@ -14,9 +14,9 @@ Nowy kierunek:
 
 > "Lumy przejmuje role operatora: monitoruje konto, wykrywa problemy, rekomenduje konkretne zmiany i po akceptacji Marka wdraza je przez dostepne narzedzia/MCP."
 
-To nie ma byc kolejny dashboard dla klienta. Dashboard jest kokpitem i logiem pracy. Glowna interakcja klienta i operatora ma sie dziac w Slacku, mailu albo innym komunikatorze.
+To nie ma byc kolejny dashboard dla klienta. Glowna interakcja klienta i operatora ma sie dziac w Slacku, mailu albo innym komunikatorze.
 
-Po pierwszym audycie i pierwszych fixach dashboard ma byc codziennym widokiem pracy Lumy'ego: co robi, co czeka na approval, co jest monitorowane i co zostalo zakonczone. Audyt pozostaje takeover/health-checkiem uruchamianym na starcie i okresowo, ale nie powinien byc stalym centrum produktu.
+Dashboard/panel ma byc zapleczem: setup, zrodla danych, szczegoly audytu, approval, evidence, harmonogramy i log wykonania. Klient nie powinien musiec tam wchodzic codziennie. Po pierwszym audycie i pierwszych fixach glownym doswiadczeniem ma byc: "Lumy pisze do mnie tylko wtedy, gdy cos jest warte uwagi". Audyt pozostaje takeover/health-checkiem uruchamianym na starcie i okresowo, ale nie powinien byc stalym centrum produktu.
 
 Nowy krytyczny wymog:
 
@@ -295,7 +295,7 @@ Przyklady zasad:
 - Jesli conversion tracking jest uszkodzony, najpierw napraw pomiar albo oznacz dalsza optymalizacje jako ryzykowna.
 - Jesli kampania wydaje budzet bez konwersji przez ustalony prog, zaproponuj pause/review, ale pokaz dane i prog.
 
-## 10. Dashboard
+## 10. Panel / dashboard
 
 Dashboard ma istniec, ale nie jest glownym produktem dla klienta.
 
@@ -311,7 +311,7 @@ Dashboard powinien pokazywac:
 - zrodla danych,
 - aktualne reguly i permission mode.
 
-To jest cockpit dla operatora i miejsce audytu zaufania, nie miejsce, w ktorym klient ma codziennie pracowac.
+To jest zaplecze dla operatora i miejsce audytu zaufania, nie miejsce, w ktorym klient ma codziennie pracowac. Domyslny kanal dla klienta to Slack/email.
 
 ## 11. Slack/email jako glowny interfejs
 
@@ -323,6 +323,14 @@ Lumy powinno pisac proaktywnie:
 - "Wdrozone."
 - "Test przeszedl / nie przeszedl."
 - "Potrzebuje tej jednej informacji."
+
+Kazdy komunikat do klienta powinien byc krotki:
+
+- jedna glowna obserwacja,
+- proste "dlaczego to ma znaczenie dla biznesu",
+- jeden nastepny krok,
+- brak listy technicznych checkow, jesli klient o nia nie poprosi,
+- link do panelu tylko jako szczegoly/log, nie jako glowne miejsce pracy.
 
 Minimalny Slack flow:
 

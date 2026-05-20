@@ -706,7 +706,7 @@ test("detects local anomaly flags from provider and tracking evidence", () => {
   assert.equal(flags.some((flag) => flag.title.includes("CTA exists")), true);
 });
 
-test("approval Slack report includes anomaly and missing proof", () => {
+test("approval Slack report stays short and business-first", () => {
   const message = approvalSlackMessage({
     audit_id: "adlume-co-1778568424972",
     url: "https://adlume.co/",
@@ -742,21 +742,21 @@ test("approval Slack report includes anomaly and missing proof", () => {
     },
   ]);
 
-  assert.equal(message.includes("Approved fix for https://adlume.co/"), true);
-  assert.equal(message.includes("Fix: 01 Validate Meta Ads conversion event mapping"), true);
-  assert.equal(message.includes("Lumy will: Confirm the primary conversion event."), true);
-  assert.equal(message.includes("Evidence: Meta Ads"), true);
-  assert.equal(message.includes("Watch: Meta Ads spend has unvalidated conversions"), true);
-  assert.equal(message.includes("Missing proof: Validated Meta Ads conversion event mapping."), true);
-  assert.equal(message.includes("No ad account changes without separate approval."), true);
-  assert.equal(message.includes("Reply `status`, `done task 01`, or `block task 01`."), true);
+  assert.equal(message.includes("Approved. I am working on the first fix now."), true);
+  assert.equal(message.includes("Focus: Validate Meta Ads conversion event mapping"), true);
+  assert.equal(message.includes("Why it matters: We cannot reliably see which ads create real leads or sales"), true);
+  assert.equal(message.includes("Next: I will prepare the measurement fix first"), true);
+  assert.equal(message.includes("I will not change ads or tracking without approval."), true);
+  assert.equal(message.includes("Evidence:"), false);
+  assert.equal(message.includes("Queued:"), false);
   assert.equal(message.includes("https://demo.example/?audit_id=adlume-co-1778568424972#implementation"), true);
 });
 
 test("operator Slack messages cover connected, ready, approved, and needs-action states", () => {
   const connected = operatorSlackMessage("slack_connected");
   assert.equal(connected.includes("Lumy is connected to Slack."), true);
-  assert.equal(connected.includes("No ad account changes without approval."), true);
+  assert.equal(connected.includes("short updates only when there is something worth acting on"), true);
+  assert.equal(connected.includes("I will not change ads or tracking without approval."), true);
 
   const planReady = operatorSlackMessage("plan_ready", {
     audit: {
@@ -769,9 +769,11 @@ test("operator Slack messages cover connected, ready, approved, and needs-action
     },
     req: { headers: { host: "demo.example", "x-forwarded-proto": "https" } },
   });
-  assert.equal(planReady.includes("I audited https://adlume.co/"), true);
-  assert.equal(planReady.includes("Top issue: Conversion mapping needs proof."), true);
-  assert.equal(planReady.includes("Reply `approve latest`"), true);
+  assert.equal(planReady.includes("I checked https://adlume.co/."), true);
+  assert.equal(planReady.includes("Main issue: Validate conversion mapping"), true);
+  assert.equal(planReady.includes("Why it matters: We cannot reliably see which ads create real leads or sales"), true);
+  assert.equal(planReady.includes("Approve: reply `approve latest`."), true);
+  assert.equal(planReady.includes("Details: https://demo.example/?audit_id=adlume-co-1778568424972#result"), true);
 
   const needsAction = operatorSlackMessage("needs_action", {
     report: {
@@ -781,12 +783,12 @@ test("operator Slack messages cover connected, ready, approved, and needs-action
       checks: [{ title: "Task queue needs a decision", next: "Approve, block, or mark the next task done." }],
     },
   });
-  assert.equal(needsAction.includes("I found something to approve"), true);
-  assert.equal(needsAction.includes("Status: needs_attention (2 checks)"), true);
-  assert.equal(needsAction.includes("No ad account changes were made."), true);
+  assert.equal(needsAction.includes("Quick update: I found one thing worth attention."), true);
+  assert.equal(needsAction.includes("Issue: Task queue needs a decision"), true);
+  assert.equal(needsAction.includes("No changes were made without approval."), true);
 });
 
-test("task queue Slack message exposes per-task status commands", () => {
+test("task queue Slack message gives a compact status", () => {
   const message = taskQueueSlackMessage({
     audit_id: "adlume-co-1778568424972",
     tasks: [
@@ -794,7 +796,10 @@ test("task queue Slack message exposes per-task status commands", () => {
       { id: "T2", title: "Send Slack update", operator_status: "done" },
     ],
   });
-  assert.equal(message.includes("01 [pending approval] Confirm tracking"), true);
+  assert.equal(message.includes("Current status:"), true);
+  assert.equal(message.includes("Working on: 01 Confirm tracking"), true);
+  assert.equal(message.includes("Needs approval: 1"), true);
+  assert.equal(message.includes("Done: 1"), true);
   assert.equal(message.includes("approve task 01"), true);
 });
 
@@ -978,7 +983,7 @@ test("watch report combines anomalies, context gaps, and task state", () => {
   assert.equal(report.status, "review");
   assert.equal(report.checks.some((check) => check.source === "tasks"), true);
   assert.equal(report.checks.some((check) => check.source === "context"), true);
-  assert.equal(watchSlackMessage(report).includes("No ad account changes were made."), true);
+  assert.equal(watchSlackMessage(report).includes("No changes were made without approval."), true);
 });
 
 test("summarizes a GA4 manual snapshot into read-only claims", () => {

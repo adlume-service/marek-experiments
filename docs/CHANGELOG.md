@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-05-20 - Local: Slack-first Lumy communication
+
+- Reframed Lumy's Slack messages around one main issue, business impact, one next step, and approval safety.
+- Removed taskboard-style Slack output from plan-ready, approval, watch, and status messages.
+- Renamed the post-approval panel copy from Dashboard to Details/Work log so it reads as support surface, not the main client experience.
+- Updated roadmap and handoff docs: Slack/email is the primary interface; the panel is for setup, approvals, evidence, schedules, and logs.
+- Local only: no Cloud Run deploy, no Slack send, no provider mutation, and no ad/tracking account write.
+
 ## 2026-05-20 - Local: dashboard as daily Lumy work view
 
 - Changed the post-approval Dashboard into a daily work surface with `Doing`, `Needs approval`, `Watching`, and `Done` summaries.

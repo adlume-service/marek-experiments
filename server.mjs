@@ -3088,7 +3088,7 @@ function recurringWatchTask(audit = {}) {
       : "After the one-time fixes, Lumy should keep checking whether tracking, account proof, or open tasks need attention.",
     outcome: recurringChecks.length
       ? `${recurringChecks.length} recurring hygiene checks are ready to run or escalate without changing ad accounts.`
-      : "A weekly check is ready to run from the dashboard or Slack without changing ad accounts.",
+      : "A weekly check is ready to report through Slack and keep details in the log without changing ad accounts.",
     actions: recurringActions.length ? recurringActions : [
       "Check the account weekly after the first repair pass.",
       "Send Slack status when Slack is connected.",
@@ -4126,7 +4126,7 @@ export function taskExecutionPayload(task = {}, audit = {}, location = "", conte
   if (adapter.kind === "recurring_watch") {
     return {
       status: "approved",
-      result: "Weekly check registered locally. Lumy can report status from the dashboard or Slack; no account changes were made.",
+      result: "Weekly check registered locally. Lumy can report through Slack and keep details in the log; no account changes were made.",
       adapter,
       artifact: {
         kind: taskArtifactKind(task),
@@ -4271,32 +4271,83 @@ function taskOperatorStatusAfterBoardRun(task = {}, boardStatus = "") {
   return task.operator_status || "pending_approval";
 }
 
+function shortSlackText(value = "", maxLength = 140) {
+  const clean = String(value || "").replace(/\s+/g, " ").trim();
+  if (clean.length <= maxLength) return clean;
+  return `${clean.slice(0, maxLength - 1).trim()}...`;
+}
+
+function firstActionableTask(tasks = []) {
+  return (tasks || []).find((task) => task.type !== "send_slack_update") || {};
+}
+
+function plainIssueTitle(audit = {}, tasks = []) {
+  const task = firstActionableTask(tasks);
+  return shortSlackText(
+    task.title
+      || audit.audit?.primary_blocker
+      || audit.primary_blocker
+      || "One important marketing issue needs attention.",
+  );
+}
+
+function businessImpactForIssue(issue = "") {
+  const text = String(issue || "").toLowerCase();
+  if (/(tracking|conversion|ga4|gtm|pixel|tag|measurement|mapping)/.test(text)) {
+    return "We cannot reliably see which ads create real leads or sales, so budget can go to the wrong traffic.";
+  }
+  if (/(search term|keyword|query|negative)/.test(text)) {
+    return "Your ads may show for people who are unlikely to become customers.";
+  }
+  if (/(spend|budget|roas|cpa|cost|campaign)/.test(text)) {
+    return "Money may keep going into campaigns that are not proving business results.";
+  }
+  if (/(landing|page|form|cta|website)/.test(text)) {
+    return "People who click may not clearly reach the next step.";
+  }
+  if (/(creative|asset|ad copy|angle)/.test(text)) {
+    return "The ads may not explain the offer clearly enough to turn attention into demand.";
+  }
+  return "This makes the next marketing decision less reliable until it is checked.";
+}
+
+function nextStepForIssue(issue = "", task = {}) {
+  const action = Array.isArray(task.actions) && task.actions.length ? task.actions[0] : "";
+  const text = `${issue} ${action}`.toLowerCase();
+  if (/(tracking|conversion|ga4|gtm|pixel|tag|measurement|mapping)/.test(text)) {
+    return "I will prepare the measurement fix first and ask before changing tracking.";
+  }
+  if (/(search term|keyword|query|negative)/.test(text)) {
+    return "I will prepare the search terms to exclude and ask before changing the account.";
+  }
+  if (/(spend|budget|roas|cpa|cost|campaign)/.test(text)) {
+    return "I will prepare the budget or campaign change and ask before anything goes live.";
+  }
+  if (/(landing|page|form|cta|website)/.test(text)) {
+    return "I will prepare the website fix or brief and ask before implementation.";
+  }
+  if (/(creative|asset|ad copy|angle)/.test(text)) {
+    return "I will prepare the next creative direction and ask before launch.";
+  }
+  return action ? `I will prepare this next: ${shortSlackText(action, 120)}` : "I will prepare the next step and ask before anything changes.";
+}
+
+function detailsSlackLink(audit = {}, req) {
+  if (!audit.audit_id || !req) return "";
+  return `Details: ${implementationUrl(audit.audit_id, req)}`;
+}
+
 export function approvalSlackMessage(audit, req, tasks = []) {
-  const evidence = audit.provider_evidence || {};
-  const availableSources = evidence.available_sources?.length
-    ? evidence.available_sources.join(", ")
-    : "website scan only";
-  const context = buildDecisionContext(audit);
-  const anomaly = context.anomaly_flags.find((flag) => flag.severity === "high") || context.anomaly_flags[0];
-  const missingProof = context.missing_proof[0] || "";
   const sourceTasks = tasks.length ? tasks : (audit.audit?.tasks || []);
-  const taskRows = sourceTasks
-    .filter((task) => task.type !== "send_slack_update")
-    .slice(0, 3)
-    .map((task, index) => `${taskReference(task, index)} ${task.title || task.id || "Task"}`);
-  const firstTask = sourceTasks.find((task) => task.type !== "send_slack_update") || {};
-  const firstAction = Array.isArray(firstTask.actions) && firstTask.actions.length ? firstTask.actions[0] : "";
+  const firstTask = firstActionableTask(sourceTasks);
+  const issue = plainIssueTitle(audit, sourceTasks);
   return [
-    `Approved fix for ${audit.url || "this audit"}`,
-    firstTask.title ? `Fix: ${taskReference(firstTask, 0)} ${firstTask.title}` : `Main issue: ${audit.audit?.primary_blocker || "Needs review"}`,
-    firstAction ? `Lumy will: ${firstAction}` : "",
-    `Evidence: ${availableSources}`,
-    anomaly ? `Watch: ${anomaly.title}` : "",
-    missingProof ? `Missing proof: ${missingProof}` : "",
-    taskRows.length > 1 ? `Queued:\n${taskRows.join("\n")}` : "",
-    "No ad account changes without separate approval.",
-    "Reply `status`, `done task 01`, or `block task 01`.",
-    `Dashboard: ${implementationUrl(audit.audit_id, req)}`,
+    "Approved. I am working on the first fix now.",
+    `Focus: ${issue}`,
+    `Why it matters: ${businessImpactForIssue(issue)}`,
+    `Next: ${nextStepForIssue(issue, firstTask)}`,
+    "I will not change ads or tracking without approval.",
+    detailsSlackLink(audit, req),
   ].filter(Boolean).join("\n");
 }
 
@@ -4305,19 +4356,22 @@ export function operatorSlackMessage(event, context = {}) {
   if (event === "slack_connected") {
     return [
       "Lumy is connected to Slack.",
-      "I will send audit findings, approved fixes, and blockers here.",
-      "No ad account changes without approval.",
+      "I will send short updates only when there is something worth acting on.",
+      "I will not change ads or tracking without approval.",
     ].join("\n");
   }
   if (event === "plan_ready") {
     const audit = context.audit || {};
-    const tasks = (audit.audit?.tasks || []).slice(0, 3).map((task, index) => `${taskReference(task, index)} ${task.title || task.id || "Task"}`);
+    const tasks = audit.audit?.tasks || [];
+    const firstTask = firstActionableTask(tasks);
+    const issue = plainIssueTitle(audit, tasks);
     return [
-      `I audited ${audit.url || "this account"}`,
-      `Top issue: ${audit.audit?.primary_blocker || "Needs review"}`,
-      tasks.length ? `I can fix:\n${tasks.join("\n")}` : "",
-      "Reply `approve latest` or open the dashboard.",
-      audit.audit_id && req ? `Dashboard: ${implementationUrl(audit.audit_id, req).replace("#implementation", "#result")}` : "",
+      `I checked ${audit.url || "this account"}.`,
+      `Main issue: ${issue}`,
+      `Why it matters: ${businessImpactForIssue(issue)}`,
+      `Next: ${nextStepForIssue(issue, firstTask)}`,
+      "Approve: reply `approve latest`.",
+      audit.audit_id && req ? `Details: ${implementationUrl(audit.audit_id, req).replace("#implementation", "#result")}` : "",
     ].filter(Boolean).join("\n");
   }
   if (event === "plan_approved") {
@@ -4326,12 +4380,13 @@ export function operatorSlackMessage(event, context = {}) {
   if (event === "needs_action") {
     const report = context.report || {};
     const first = report.checks?.[0];
+    const issue = shortSlackText(first?.title || "One thing needs attention.");
     return [
-      `I found something to approve in ${report.audit_id || "the latest audit"}.`,
-      `Status: ${report.status || "unknown"} (${report.summary?.checks || 0} checks)`,
-      first ? `Issue: ${first.title}` : "No critical issue found.",
-      first?.next ? `I can handle the next step after approval: ${first.next}` : "",
-      "No ad account changes were made.",
+      "Quick update: I found one thing worth attention.",
+      `Issue: ${issue}`,
+      `Why it matters: ${businessImpactForIssue(issue)}`,
+      first?.next ? `Next: ${shortSlackText(first.next, 140)}` : "Next: I will keep watching and only ask when action is needed.",
+      "No changes were made without approval.",
     ].filter(Boolean).join("\n");
   }
   return "";
@@ -4918,16 +4973,16 @@ function taskSummary(tasks = []) {
 
 export function taskQueueSlackMessage(approval = {}) {
   const tasks = (approval.tasks || []).filter((task) => task.type !== "send_slack_update");
-  if (!tasks.length) return `No task queue exists for audit ${approval.audit_id || "latest"}. Approve a plan first.`;
-  const rows = tasks.map((task, index) => {
-    const status = taskStatusLabel(taskQueueStatus(task));
-    return `${taskReference(task, index)} [${status}] ${task.title || task.id || "Task"}`;
-  });
+  if (!tasks.length) return "No active work yet. Approve the first recommended fix and I will start from there.";
+  const summary = taskSummary(tasks);
+  const current = tasks.find((task) => ["approved", "in_progress"].includes(taskQueueStatus(task))) || tasks[0];
+  const currentIndex = tasks.indexOf(current);
   return [
-    `Lumy task queue for ${approval.audit_id}`,
-    ...rows,
-    "Commands: `approve task 01`, `block task 02`, `done task 01`, `watch`.",
-    "Ad account writes require a separate confirmation.",
+    "Current status:",
+    `Working on: ${taskReference(current, currentIndex)} ${shortSlackText(current.title || current.id || "next fix", 110)}`,
+    `Needs approval: ${summary.pending_approval || 0}`,
+    `Done: ${summary.done || 0}`,
+    "Reply `watch` for the latest check or `approve task 01` for a specific fix.",
   ].join("\n");
 }
 
@@ -4981,7 +5036,7 @@ async function handleSlackTextEvent(event, baseUrl, teamId = "") {
         action: taskCommand.action,
         source: "slack",
       });
-      await postSlackMessageToChannel(`Task ${result.task.id || taskCommand.task_ref} is now ${taskStatusLabel(taskQueueStatus(result.task))}.`, channel, eventTeamId);
+      await postSlackMessageToChannel(`Done. ${result.task.title || "This fix"} is now ${taskStatusLabel(taskQueueStatus(result.task))}.`, channel, eventTeamId);
     } catch (error) {
       await postSlackMessageToChannel(`Task action failed: ${error.message}`, channel, eventTeamId);
     }
@@ -5007,11 +5062,11 @@ async function handleSlackTextEvent(event, baseUrl, teamId = "") {
 
   const url = extractUrlFromSlackText(text);
   if (!url) {
-    await postSlackMessageToChannel("Send `audit https://example.com` to scan or `approve latest` to approve the current plan.", channel, eventTeamId);
+    await postSlackMessageToChannel("Send `audit https://example.com` and I will come back with one clear next step.", channel, eventTeamId);
     return;
   }
 
-  await postSlackMessageToChannel(`Working on ${url}. I will scrape the page, capture a screenshot, and prepare a plan.`, channel, eventTeamId);
+  await postSlackMessageToChannel(`Got it. I am checking ${url} and will come back with one clear next step.`, channel, eventTeamId);
   try {
     const audit = await createAudit(url);
     await postSlackMessageToChannel(operatorSlackMessage("plan_ready", { audit, baseUrl }), channel, eventTeamId);
@@ -5646,12 +5701,20 @@ export function buildWatchReport(audit = {}, context = {}, approval = null, slac
 
 export function watchSlackMessage(report = {}) {
   const first = report.checks?.[0];
+  if (!first) {
+    return [
+      "Quick update: nothing urgent found.",
+      "I will keep watching and only ping when there is something worth acting on.",
+      "No changes were made without approval.",
+    ].join("\n");
+  }
+  const issue = shortSlackText(first.title || "One thing needs attention.");
   return [
-    `Lumy checked ${report.audit_id || "the latest audit"}.`,
-    `Status: ${report.status || "unknown"} (${report.summary?.checks || 0} checks)`,
-    first ? `I found: ${first.title}` : "No critical issue found.",
-    first?.next ? `I can handle the next step after approval: ${first.next}` : "",
-    "No ad account changes were made.",
+    "Quick update: I found one thing worth attention.",
+    `Issue: ${issue}`,
+    `Why it matters: ${businessImpactForIssue(issue)}`,
+    first.next ? `Next: ${shortSlackText(first.next, 140)}` : "Next: I will keep watching and ask before action.",
+    "No changes were made without approval.",
   ].filter(Boolean).join("\n");
 }
 
@@ -6118,12 +6181,12 @@ async function startSlackBot() {
   const handleText = async ({ text, say }) => {
     const url = extractUrlFromSlackText(text);
     if (!url) {
-      await say("Send me `audit https://example.com` and I will scan the website.");
+      await say("Send `audit https://example.com` and I will come back with one clear next step.");
       return;
     }
-    await say(`Working on ${url}. I will scrape the page, capture a screenshot, and prepare a plan.`);
+    await say(`Got it. I am checking ${url} and will come back with one clear next step.`);
     const audit = await createAudit(url);
-    await say(`Audit ready for ${audit.url}\nPrimary blocker: ${audit.audit.primary_blocker}\nDashboard: ${publicBaseUrl()}/#result`);
+    await say(operatorSlackMessage("plan_ready", { audit, baseUrl: publicBaseUrl() }));
   };
 
   app.event("app_mention", async ({ event, say }) => handleText({ text: event.text || "", say }));

@@ -509,7 +509,7 @@ function markApprovalCtaApproved() {
   roadmapNextButton.disabled = false;
   roadmapNextButton.textContent = "View status";
   roadmapNextButton.dataset.approvalState = "approved";
-  if (roadmapNextCopy) roadmapNextCopy.textContent = "Actions approved. Open the dashboard to see what Lumy is doing.";
+  if (roadmapNextCopy) roadmapNextCopy.textContent = "Actions approved. Lumy will update Slack; details stay in the log.";
   updatePlanApprovalGate();
 }
 
@@ -550,10 +550,10 @@ function renderCommunicationCard(card, slackButton, teamsButton, hasPlanSurface)
   }
   if (copy) {
     copy.textContent = waitingWithoutSlack
-      ? "The dashboard is ready. Connect Slack if you want updates there."
+      ? "Connect Slack so Lumy can send the update where the client already works."
       : slackWaiting
-        ? "Send the current board status to Slack when it is useful."
-        : "Slack is optional; the workflow also works inside the dashboard.";
+        ? "Send a short Slack update for the current work."
+        : "Slack is the main channel. The panel is only for setup and details.";
   }
   if (slackButton) {
     slackButton.disabled = false;
@@ -579,14 +579,14 @@ function updatePlanApprovalGate() {
     if (slackWaitingFromExecution() && slackReadyForApproval()) {
       roadmapNextButton.textContent = "Send update";
       roadmapNextButton.dataset.approvalState = "notify_slack";
-      if (roadmapNextCopy) roadmapNextCopy.textContent = "The dashboard is ready. Send the Slack update only if needed.";
+      if (roadmapNextCopy) roadmapNextCopy.textContent = "Send the short Slack update when it is useful.";
     } else {
-      roadmapNextButton.textContent = "View dashboard";
+      roadmapNextButton.textContent = "View details";
       roadmapNextButton.dataset.approvalState = "approved";
       if (roadmapNextCopy) {
         roadmapNextCopy.textContent = slackWaitingFromExecution()
-          ? "The dashboard is ready. Slack is optional."
-          : "The dashboard is ready. Lumy is working on the approved fixes.";
+          ? "Connect Slack to move updates out of the panel."
+          : "Lumy is working on the approved fixes. Slack gets the updates.";
       }
     }
     renderPlanCommunicationPrompt();
@@ -3494,14 +3494,14 @@ function renderExecution(payload) {
   if (roadmapBoardCopy) {
     roadmapBoardCopy.textContent = slackDone
       ? "Slack update sent."
-      : "Daily view of Lumy's work.";
+      : "Work log for approved fixes.";
   }
 
-  if (executionLabel) executionLabel.textContent = "Dashboard";
+  if (executionLabel) executionLabel.textContent = "Details";
   if (executionHeroTitle) executionHeroTitle.textContent = "Lumy is working on your marketing.";
   if (executionTitle) executionTitle.textContent = "Lumy status";
   if (executionCopy) {
-    executionCopy.textContent = "What is done, planned, and waiting.";
+    executionCopy.textContent = "A simple log behind the Slack updates.";
   }
   if (consoleState) consoleState.textContent = slackDone ? "slack sent" : "approved";
   addActivity(slackDone ? "Operator log created and Slack update sent." : "Operator log created.", "done");
