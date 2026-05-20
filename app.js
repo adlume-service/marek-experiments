@@ -765,10 +765,19 @@ function escapeHtml(value = "") {
 
 function renderExecutionOperatorModel(payload = {}) {
   if (executionActionRegistry) {
+    const firstTask = (payload.tasks || []).find((task) => task.type !== "send_slack_update");
+    const title = firstTask?.title || (payload.audit_id ? "Fix in progress" : "Waiting for approval");
+    const summary = firstTask?.execution?.artifact?.summary
+      || firstTask?.execution?.result
+      || (payload.audit_id ? "Lumy is preparing the approved work." : "Approve a fix to start.");
+    const slackPreview = payload.slack_message
+      ? `<pre class="slack-preview">${escapeHtml(shortText(payload.slack_message, 420))}</pre>`
+      : "";
     executionActionRegistry.innerHTML = `
       <span>Status</span>
-      <h4>${escapeHtml(payload.audit_id ? "Fix in progress" : "Waiting for approval")}</h4>
-      <p>${escapeHtml(payload.audit_id ? "Lumy is preparing the approved work." : "Approve a fix to start.")}</p>
+      <h4>${escapeHtml(title)}</h4>
+      <p>${escapeHtml(summary)}</p>
+      ${slackPreview}
     `;
   }
   if (consoleState) consoleState.textContent = `operator model ready for ${payload.audit_id || "mock audit"}`;
@@ -2190,7 +2199,7 @@ async function approvePlan(triggerButton = null) {
   const previousLabel = triggerButton?.textContent || "";
   if (triggerButton) {
     triggerButton.disabled = true;
-    triggerButton.textContent = "Creating actions...";
+    triggerButton.textContent = "Starting fix...";
   }
   const response = await fetch("/api/plan/approve", {
     method: "POST",

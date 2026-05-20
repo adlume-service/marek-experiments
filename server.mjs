@@ -1,12 +1,10 @@
-import { App } from "@slack/bolt";
-import { chromium } from "playwright";
 import { createServer } from "node:http";
 import { readFile, writeFile, mkdir, appendFile, stat, rm } from "node:fs/promises";
 import { createReadStream, existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
 import crypto from "node:crypto";
-import { Firestore, FieldValue } from "@google-cloud/firestore";
 import { collectProviderEvidence } from "./providers/read-only-snapshots.mjs";
 import { adsProviderStatus } from "./providers/ads-provider.mjs";
 import { buildAdsProviderClients, createFlyweelBridgeClient, flyweelBridgeStatus } from "./providers/flyweel-bridge-client.mjs";
@@ -18,6 +16,7 @@ import { PILOT_FEEDBACK_QUESTIONS, gradePilotAudit } from "./pilot-quality.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = __dirname;
+const require = createRequire(import.meta.url);
 const IS_CLI_ENTRYPOINT = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
 function loadLocalEnv() {
@@ -148,13 +147,26 @@ const COMPANY_CONTEXT_QUESTIONS = [
 ];
 
 let firestoreClient;
+let firestoreSdkCache;
 
 function useFirestore() {
   return STORAGE_BACKEND === "firestore";
 }
 
+function firestoreSdk() {
+  if (!firestoreSdkCache) {
+    firestoreSdkCache = require("@google-cloud/firestore");
+  }
+  return firestoreSdkCache;
+}
+
+function serverTimestamp() {
+  return firestoreSdk().FieldValue.serverTimestamp();
+}
+
 function firestore() {
   if (!firestoreClient) {
+    const { Firestore } = firestoreSdk();
     firestoreClient = new Firestore({
       projectId: process.env.GOOGLE_CLOUD_PROJECT || process.env.GCP_PROJECT || undefined,
     });
@@ -539,7 +551,7 @@ async function saveAuditRecord(audit) {
     await firestoreDoc("audits", audit.audit_id).set(audit);
     await firestoreDoc("meta", "latest_audit").set({
       audit_id: audit.audit_id,
-      updated_at: FieldValue.serverTimestamp(),
+      updated_at: serverTimestamp(),
     });
     return;
   }
@@ -580,7 +592,7 @@ async function appendLogRecord(kind, record) {
   if (useFirestore()) {
     await firestoreCollection(kind).add({
       ...record,
-      stored_at: FieldValue.serverTimestamp(),
+      stored_at: serverTimestamp(),
     });
     return;
   }
@@ -597,11 +609,11 @@ async function saveApprovalRecord(record) {
   if (useFirestore()) {
     await firestoreDoc("approvals", record.audit_id).set({
       ...record,
-      stored_at: FieldValue.serverTimestamp(),
+      stored_at: serverTimestamp(),
     });
     await firestoreDoc("meta", "latest_approval").set({
       audit_id: record.audit_id,
-      updated_at: FieldValue.serverTimestamp(),
+      updated_at: serverTimestamp(),
     });
     return;
   }
@@ -642,11 +654,11 @@ async function savePilotReviewRecord(record) {
   if (useFirestore()) {
     await firestoreDoc("pilot_reviews", record.audit_id).set({
       ...record,
-      stored_at: FieldValue.serverTimestamp(),
+      stored_at: serverTimestamp(),
     });
     await firestoreDoc("meta", "latest_pilot_review").set({
       audit_id: record.audit_id,
-      updated_at: FieldValue.serverTimestamp(),
+      updated_at: serverTimestamp(),
     });
     return;
   }
@@ -1247,7 +1259,7 @@ async function saveContextRecord(record) {
   if (useFirestore()) {
     await firestoreDoc("contexts", record.audit_id).set({
       ...record,
-      stored_at: FieldValue.serverTimestamp(),
+      stored_at: serverTimestamp(),
     });
     return;
   }
@@ -1296,7 +1308,7 @@ async function saveTaskArtifact(auditId, taskId, content) {
       task_id: taskId,
       content,
       created_at: nowIso(),
-      stored_at: FieldValue.serverTimestamp(),
+      stored_at: serverTimestamp(),
     });
     return `Firestore artifact: task_artifacts/${auditId}-${taskId}`;
   }
@@ -1354,7 +1366,7 @@ async function saveSlackInstallation(payload, testerId = "") {
     if (useFirestore()) {
       await firestoreDoc("slack_installations", cleanTesterId).set({
         ...installation,
-        stored_at: FieldValue.serverTimestamp(),
+        stored_at: serverTimestamp(),
       }, { merge: true });
       if (teamId) {
         await firestoreDoc("slack_workspaces", teamId).set({
@@ -1362,7 +1374,7 @@ async function saveSlackInstallation(payload, testerId = "") {
           tester_id: cleanTesterId,
           team: payload.team || null,
           updated_at: nowIso(),
-          stored_at: FieldValue.serverTimestamp(),
+          stored_at: serverTimestamp(),
         }, { merge: true });
       }
       return;
@@ -1380,7 +1392,7 @@ async function saveSlackInstallation(payload, testerId = "") {
   if (useFirestore()) {
     await firestoreDoc("slack", "install").set({
       ...installation,
-      stored_at: FieldValue.serverTimestamp(),
+      stored_at: serverTimestamp(),
     }, { merge: true });
     return;
   }
@@ -1432,7 +1444,7 @@ async function saveSlackNotificationState(testerId, patch = {}) {
   if (useFirestore()) {
     await firestoreDoc("slack_notifications", cleanTesterId).set({
       ...patch,
-      stored_at: FieldValue.serverTimestamp(),
+      stored_at: serverTimestamp(),
     }, { merge: true });
     return;
   }
@@ -1730,7 +1742,7 @@ async function saveSlackOAuthState(state, tester, returnTo = "/") {
   if (useFirestore()) {
     await firestoreDoc("slack_oauth_states", state).set({
       ...payload,
-      stored_at: FieldValue.serverTimestamp(),
+      stored_at: serverTimestamp(),
     });
     return;
   }
@@ -1782,7 +1794,7 @@ async function saveMetaOAuthState(state, tester, returnTo = "/") {
   if (useFirestore()) {
     await firestoreDoc("meta_oauth_states", state).set({
       ...payload,
-      stored_at: FieldValue.serverTimestamp(),
+      stored_at: serverTimestamp(),
     });
     return;
   }
@@ -1825,7 +1837,7 @@ async function saveMetaConnection(testerId, record) {
   if (useFirestore()) {
     await firestoreDoc("meta_connections", cleanTesterId).set({
       ...payload,
-      stored_at: FieldValue.serverTimestamp(),
+      stored_at: serverTimestamp(),
     }, { merge: true });
     return;
   }
@@ -2159,6 +2171,7 @@ async function captureScreenshot(url, auditId) {
 
   let browser;
   try {
+    const { chromium } = await import("playwright");
     browser = await chromium.launch({ headless: true });
     const page = await browser.newPage({ viewport: { width: 1440, height: 1100 } });
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 20000 });
@@ -2174,11 +2187,11 @@ async function captureScreenshot(url, auditId) {
 }
 
 function auditPdfScoreBand(score) {
-  if (score >= 85) return "Level 5 - Autonomy-ready";
-  if (score >= 65) return "Level 4 - Operator-ready";
-  if (score >= 45) return "Level 3 - Needs validation";
-  if (score >= 25) return "Level 2 - Setup first";
-  return "Level 1 - Not ready";
+  if (score >= 85) return "Autonomy-ready";
+  if (score >= 65) return "Operator-ready";
+  if (score >= 45) return "Needs validation";
+  if (score >= 25) return "Setup first";
+  return "Not ready";
 }
 
 function htmlText(value, fallback = "") {
@@ -2489,6 +2502,7 @@ export function buildAuditPdfHtml(audit = {}) {
 async function renderAuditPdf(audit = {}) {
   let browser;
   try {
+    const { chromium } = await import("playwright");
     browser = await chromium.launch({ headless: true });
     const page = await browser.newPage({ viewport: { width: 1240, height: 1754 } });
     await page.setContent(buildAuditPdfHtml(audit), { waitUntil: "load" });
@@ -4257,7 +4271,7 @@ function taskOperatorStatusAfterBoardRun(task = {}, boardStatus = "") {
   return task.operator_status || "pending_approval";
 }
 
-export function approvalSlackMessage(audit, req) {
+export function approvalSlackMessage(audit, req, tasks = []) {
   const evidence = audit.provider_evidence || {};
   const availableSources = evidence.available_sources?.length
     ? evidence.available_sources.join(", ")
@@ -4265,20 +4279,23 @@ export function approvalSlackMessage(audit, req) {
   const context = buildDecisionContext(audit);
   const anomaly = context.anomaly_flags.find((flag) => flag.severity === "high") || context.anomaly_flags[0];
   const missingProof = context.missing_proof[0] || "";
-  const taskRows = (audit.audit?.tasks || [])
+  const sourceTasks = tasks.length ? tasks : (audit.audit?.tasks || []);
+  const taskRows = sourceTasks
     .filter((task) => task.type !== "send_slack_update")
     .slice(0, 3)
     .map((task, index) => `${taskReference(task, index)} ${task.title || task.id || "Task"}`);
+  const firstTask = sourceTasks.find((task) => task.type !== "send_slack_update") || {};
+  const firstAction = Array.isArray(firstTask.actions) && firstTask.actions.length ? firstTask.actions[0] : "";
   return [
-    `Plan zaakceptowany dla ${audit.url}. Działam w trybie read-only.`,
-    `Główny blocker: ${audit.audit?.primary_blocker || "do review"}`,
-    `Dowody: ${availableSources}`,
-    anomaly ? `Uwaga: ${anomaly.title}` : "",
-    missingProof ? `Brakuje dowodu: ${missingProof}` : "",
-    taskRows.length ? `Taski:\n${taskRows.join("\n")}` : "Taski są w dashboardzie.",
-    "Cykliczny check jest ustawiony po akceptacji planu.",
-    "Możesz odpisać: `approve task 01`, `done task 01`, `block task 01`, `check` albo `status`.",
-    "Żadnych zmian w kontach reklamowych bez osobnego OK.",
+    `Approved fix for ${audit.url || "this audit"}`,
+    firstTask.title ? `Fix: ${taskReference(firstTask, 0)} ${firstTask.title}` : `Main issue: ${audit.audit?.primary_blocker || "Needs review"}`,
+    firstAction ? `Lumy will: ${firstAction}` : "",
+    `Evidence: ${availableSources}`,
+    anomaly ? `Watch: ${anomaly.title}` : "",
+    missingProof ? `Missing proof: ${missingProof}` : "",
+    taskRows.length > 1 ? `Queued:\n${taskRows.join("\n")}` : "",
+    "No ad account changes without separate approval.",
+    "Reply `status`, `done task 01`, or `block task 01`.",
     `Dashboard: ${implementationUrl(audit.audit_id, req)}`,
   ].filter(Boolean).join("\n");
 }
@@ -4287,35 +4304,34 @@ export function operatorSlackMessage(event, context = {}) {
   const req = context.req || (context.baseUrl ? requestFromBaseUrl(context.baseUrl) : undefined);
   if (event === "slack_connected") {
     return [
-      "Hej, tu Lumy. Jestem podpięty do Slacka.",
-      "Będę pilnował audytu jak performance marketer po trzeciej kawie: dam znać, gdy plan będzie gotowy, gdy go zaakceptujesz albo gdy coś będzie wymagało Twojej decyzji.",
-      "Spokojnie: bez Twojego OK nie zmienię nic w Google Ads ani Meta Ads.",
+      "Lumy is connected to Slack.",
+      "I will send audit findings, approved fixes, and blockers here.",
+      "No ad account changes without approval.",
     ].join("\n");
   }
   if (event === "plan_ready") {
     const audit = context.audit || {};
     const tasks = (audit.audit?.tasks || []).slice(0, 3).map((task, index) => `${taskReference(task, index)} ${task.title || task.id || "Task"}`);
     return [
-      `Mam plan audytu dla ${audit.url || "tej strony"}.`,
-      `Najważniejszy temat: ${audit.audit?.primary_blocker || "potrzebuję krótkiego review"}`,
-      tasks.length ? `Na start proponuję:\n${tasks.join("\n")}` : "",
-      "Po akceptacji wrzucę też cykliczny check, żebym mógł pilnować tematu dalej.",
-      "Odpisz `approve latest`, żeby zaakceptować plan, albo otwórz dashboard.",
+      `I audited ${audit.url || "this account"}`,
+      `Top issue: ${audit.audit?.primary_blocker || "Needs review"}`,
+      tasks.length ? `I can fix:\n${tasks.join("\n")}` : "",
+      "Reply `approve latest` or open the dashboard.",
       audit.audit_id && req ? `Dashboard: ${implementationUrl(audit.audit_id, req).replace("#implementation", "#result")}` : "",
     ].filter(Boolean).join("\n");
   }
   if (event === "plan_approved") {
-    return approvalSlackMessage(context.audit || {}, req);
+    return approvalSlackMessage(context.audit || {}, req, context.tasks || []);
   }
   if (event === "needs_action") {
     const report = context.report || {};
     const first = report.checks?.[0];
     return [
-      `Mam rzecz do decyzji przy ${report.audit_id || "ostatnim audycie"}.`,
-      `Status: ${report.status || "unknown"} (${report.summary?.checks || 0} checków)`,
-      first ? `Najważniejsze: ${first.title}` : "Nie widzę krytycznego problemu.",
-      first?.next ? `Potrzebuję od Ciebie: ${first.next}` : "",
-      "Nic nie zmieniłem w Google Ads ani Meta Ads.",
+      `I need a decision for ${report.audit_id || "the latest audit"}.`,
+      `Status: ${report.status || "unknown"} (${report.summary?.checks || 0} checks)`,
+      first ? `Top issue: ${first.title}` : "No critical issue found.",
+      first?.next ? `Needed: ${first.next}` : "",
+      "No ad account changes were made.",
     ].filter(Boolean).join("\n");
   }
   return "";
@@ -5219,7 +5235,9 @@ async function approvePlan(auditId, req, options = {}) {
     executed.push(slackTask);
   }
 
-  const slackResult = await postSlackMessage(operatorSlackMessage("plan_approved", { audit, req }), req);
+  const approvedWork = executed.filter((task) => task.type !== "send_slack_update");
+  const slackMessage = operatorSlackMessage("plan_approved", { audit, req, tasks: approvedWork });
+  const slackResult = await postSlackMessage(slackMessage, req);
   const slackExecution = slackResult.ok
     ? { status: "done", result: "Slack message sent." }
     : { status: "needs_attention", result: slackResult.reason || slackResult.error || "Slack message not sent." };
@@ -5246,6 +5264,7 @@ async function approvePlan(auditId, req, options = {}) {
     approved_at: decision.created_at,
     tasks: executed,
     task_summary: taskSummary(executed),
+    slack_message: slackMessage,
     selected_fix_ids: compactList(options.selected_fix_ids || [], 500),
     context_saved: true,
   };
@@ -5258,7 +5277,9 @@ async function notifyApprovedPlan(auditId, req) {
   if (normalized.error) throw httpError(400, normalized.error);
   const audit = await loadAuditRecord(normalized.audit_id);
   const approval = await loadApprovalRecord(normalized.audit_id);
-  const slackResult = await postSlackMessage(operatorSlackMessage("plan_approved", { audit, req }), req);
+  const approvedWork = (approval.tasks || []).filter((task) => task.type !== "send_slack_update");
+  const slackMessage = operatorSlackMessage("plan_approved", { audit, req, tasks: approvedWork });
+  const slackResult = await postSlackMessage(slackMessage, req);
   const slackExecution = slackResult.ok
     ? { status: "done", result: "Slack message sent." }
     : { status: "needs_attention", result: slackResult.reason || slackResult.error || "Slack message not sent." };
@@ -5297,6 +5318,7 @@ async function notifyApprovedPlan(auditId, req) {
     ok: true,
     tasks,
     task_summary: taskSummary(tasks),
+    slack_message: slackMessage,
     updated_at: nowIso(),
   };
   await saveApprovalRecord(updated);
@@ -5625,11 +5647,11 @@ export function buildWatchReport(audit = {}, context = {}, approval = null, slac
 export function watchSlackMessage(report = {}) {
   const first = report.checks?.[0];
   return [
-    `Lumy check dla ${report.audit_id || "ostatniego audytu"}`,
-    `Status: ${report.status || "unknown"} (${report.summary?.checks || 0} checków)`,
-    first ? `Najważniejsze: ${first.title}` : "Nie widzę krytycznego problemu.",
-    first?.next ? `Następny krok: ${first.next}` : "",
-    "Bez zmian w kontach reklamowych.",
+    `Lumy check for ${report.audit_id || "the latest audit"}.`,
+    `Status: ${report.status || "unknown"} (${report.summary?.checks || 0} checks)`,
+    first ? `Top issue: ${first.title}` : "No critical issue found.",
+    first?.next ? `Needed: ${first.next}` : "",
+    "No ad account changes were made.",
   ].filter(Boolean).join("\n");
 }
 
@@ -6080,6 +6102,7 @@ function startHttpServer() {
 }
 
 async function startSlackBot() {
+  const { App } = await import("@slack/bolt");
   const installation = await readSlackInstallation();
   const botToken = installation?.access_token || process.env.SLACK_BOT_TOKEN;
   if (!botToken || !process.env.SLACK_APP_TOKEN) {

@@ -6291,6 +6291,19 @@ body[data-screen="implementation"] .focused-log {
   line-height: 1.45;
 }
 
+.operator-wow-card .slack-preview {
+  max-width: 780px;
+  margin: 2px 0 0;
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  color: rgba(255, 255, 255, 0.72);
+  background: rgba(0, 0, 0, 0.18);
+  font: 12px/1.45 var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .operator-wow-card ul {
   display: grid;
   gap: 7px;
