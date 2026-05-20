@@ -25,17 +25,17 @@
     <main>
       <section class="screen active" id="start-screen" aria-label="Start">
         <div class="operator-home single-home">
-          <section class="single-command" aria-label="Run website audit">
-            <h1>From first click to campaign in minutes. <span>Try for free.</span></h1>
+          <section class="single-command" aria-label="Run operator check">
+            <h1>Your AI ads operator. <span>Finds, explains, and moves work forward.</span></h1>
             <form id="intake-form" class="command-form">
               <label class="sr-only" for="website-url">Website URL</label>
               <div class="command-glass">
                 <div class="command-row">
                   <input id="website-url" type="url" value="https://adlume.co" autocomplete="url" required>
                   <div class="command-actions">
-                    <button class="primary-action" id="run-site-audit" type="submit">Run site audit</button>
-                    <span class="full-audit-button-wrap" data-tooltip="Connect Google Ads or Meta Ads to unlock spend and campaign data. Slack handles operator updates.">
-                      <button class="secondary-action connected-audit-action" id="run-full-audit" type="button" disabled>Run full audit</button>
+                    <button class="primary-action" id="run-site-audit" type="submit">Start operator run</button>
+                    <span class="full-audit-button-wrap" data-tooltip="Connect Google Ads or Meta Ads to unlock live campaign data. Mock operator mode works today.">
+                      <button class="secondary-action connected-audit-action" id="run-full-audit" type="button" disabled>Run with ad data</button>
                     </span>
                   </div>
                 </div>
@@ -51,8 +51,8 @@
                 </div>
                 <div class="starter-tool-section">
                   <div class="starter-tool-section-head">
-                    <span>Full audit</span>
-                    <em>Data sources</em>
+                    <span>Operator sources</span>
+                    <em>Data</em>
                   </div>
                   <div class="starter-tool-grid full-audit-tools">
                     <button class="starter-tool-card" type="button" data-start-tool="Google Ads" data-default-status="">
@@ -95,17 +95,17 @@
       <section class="screen" id="connect-screen" aria-label="Connect integrations">
         <div class="tool-layout minimal-tool-layout">
           <div class="tool-header compact-header">
-            <p class="kicker">Integrations</p>
+            <p class="kicker">Operator setup</p>
             <h1>Connect what Lumy can use now.</h1>
-            <p class="lead">Website scan works now. Slack is live OAuth. Google Ads and Meta Ads are the read-only account sources.</p>
+            <p class="lead">Live provider writes will plug in later. Today this flow shows the full operator workflow with mockable action adapters.</p>
           </div>
 
           <section class="connect-board simple-connect" aria-label="Integrations">
             <div class="setup-summary simple-summary">
               <div>
                 <span class="section-label soft">Source readiness</span>
-                <h2>Connect read-only sources.</h2>
-                <p id="unlock-summary">Website scan is ready. Optional tools can be marked as connected.</p>
+                <h2>Connect sources for the operator.</h2>
+                <p id="unlock-summary">Website scan is ready. Google, Meta, GA4, GTM, and Slack are adapter slots.</p>
               </div>
               <div class="setup-meter">
                 <div class="progress-ring" aria-label="Source connection progress">
@@ -135,18 +135,18 @@
             <div class="demo-data-panel">
               <div class="section-head">
                 <div>
-                  <span class="section-label">Live run</span>
-                  <h3>Lumy will fetch the URL and generate this audit now</h3>
+                  <span class="section-label">Mockable live run</span>
+                  <h3>Lumy will build the operator queue now</h3>
                 </div>
                 <span class="api-status" id="api-status">checking</span>
               </div>
-              <p id="provider-status">MCP provider: not configured yet. This build uses live website scrape + screenshot + LLM/fallback audit.</p>
+              <p id="provider-status">Provider writes are not required for this preview. Lumy will create action proposals, client messages, schedules, and execution slots.</p>
             </div>
 
             <div class="result-actions simple-actions">
               <button class="secondary-action" id="back-to-start" type="button">Back</button>
-              <button class="secondary-action" id="skip-connect" type="button">Run website only</button>
-              <button class="primary-action" id="start-audit-button" type="button">Run Lumy</button>
+              <button class="secondary-action" id="skip-connect" type="button">Use mock sources</button>
+              <button class="primary-action" id="start-audit-button" type="button">Build operator queue</button>
             </div>
           </section>
         </div>
@@ -157,19 +157,19 @@
           <div class="lumy-orb">
             <img src="assets/adlume-sygnet.svg" alt="">
           </div>
-          <p class="kicker">Lumy is working</p>
-          <h2 id="loading-title">Fetching the website.</h2>
+          <p class="kicker">Lumy is operating</p>
+          <h2 id="loading-title">Reading the business and account signals.</h2>
           <div class="loading-track">
             <div class="loading-progress" id="loading-progress"></div>
           </div>
           <div class="analysis-steps">
-            <span data-analysis-step="url">Fetch</span>
-            <span data-analysis-step="tracking">Extract</span>
-            <span data-analysis-step="google">Screenshot</span>
-            <span data-analysis-step="meta">AI audit</span>
-            <span data-analysis-step="roadmap">Fixes</span>
+            <span data-analysis-step="url">Read</span>
+            <span data-analysis-step="tracking">Diagnose</span>
+            <span data-analysis-step="google">Actions</span>
+            <span data-analysis-step="meta">Client copy</span>
+            <span data-analysis-step="roadmap">Schedule</span>
           </div>
-          <p class="loading-note" id="loading-note">Lumy is pulling public page data and preparing operator tasks.</p>
+          <p class="loading-note" id="loading-note">Lumy is preparing action proposals, approval briefs, and a client-friendly update.</p>
           <div class="handoff-note">
             <span></span>
             <strong>Using: <em id="loading-channel-label">Website scan</em></strong>
@@ -177,16 +177,16 @@
         </div>
       </section>
 
-      <section class="screen" id="result-screen" aria-label="Audit result">
+      <section class="screen" id="result-screen" aria-label="Operator result">
         <div class="audit-workbench-layout with-sidebar">
           <aside class="result-sidebar" aria-label="Audit workspace navigation">
             <button class="result-nav-item active" type="button" data-result-view="audit" aria-current="page">
-              <span>Audit</span>
-              <em>Current state</em>
+              <span>Operator</span>
+              <em>Findings</em>
             </button>
             <button class="result-nav-item" type="button" data-result-view="plan">
-              <span>Fixes</span>
-              <em>Safe queue</em>
+              <span>Actions</span>
+              <em>Approvals</em>
             </button>
             <button class="result-nav-item" type="button" data-result-view="integrations">
               <span>Integrations</span>
@@ -203,7 +203,7 @@
               <div>
                 <span>Audit ready</span>
                 <h2 id="audit-headline">Run an audit first</h2>
-                <p id="audit-summary-text">Review the current state by source. Queue only the fixes you want.</p>
+                <p id="audit-summary-text">Review the current state by source. Queue only the actions you want Lumy to prepare.</p>
               </div>
             </header>
 
@@ -228,12 +228,12 @@
               <section class="audit-next-action-card" aria-label="Next audit action">
                 <div>
                   <span>Next</span>
-                  <h3>Choose what Lumy should fix</h3>
-                  <p id="audit-next-action-copy">Turn failed checks into a short, approval-gated task queue.</p>
+                  <h3>Review what Lumy wants to do</h3>
+                  <p id="audit-next-action-copy">Turn findings into action proposals, client messages, and scheduled checks.</p>
                 </div>
                 <div class="audit-next-actions">
                   <button class="secondary-action compact" id="download-pdf-button" type="button">Download PDF</button>
-                  <button class="primary-action compact" id="audit-to-plan-button" type="button">Fix issues</button>
+                  <button class="primary-action compact" id="audit-to-plan-button" type="button">Review actions</button>
                 </div>
               </section>
 
@@ -257,37 +257,51 @@
             </div>
 
             <div class="result-view" data-result-panel="plan" hidden>
-              <section class="result-plan-card" aria-label="Fix queue">
+              <section class="result-plan-card" aria-label="Operator action queue">
                 <div class="result-plan-head">
                   <div>
-                    <span>Fix queue</span>
+                    <span>Operator inbox</span>
                     <h3 id="result-plan-title">Waiting for audit</h3>
-                    <p id="result-plan-copy">Run an audit to choose the first safe fixes.</p>
+                    <p id="result-plan-copy">Run an operator check to see recommendations, client messages, and execution slots.</p>
                   </div>
                 </div>
                 <div class="result-plan-summary" id="result-plan-summary">
-                  <p>No fixes yet.</p>
+                  <p>No actions yet.</p>
                 </div>
-                <div class="workflow-strip" aria-label="Fix approval workflow">
+                <div class="operator-v2-grid" aria-label="Mock operator workflow">
+                  <section class="operator-v2-panel" id="operator-action-preview">
+                    <span>Recommended actions</span>
+                    <p>Run an audit to generate approval-ready actions.</p>
+                  </section>
+                  <section class="operator-v2-panel" id="client-message-preview">
+                    <span>Client message</span>
+                    <p>Lumy will translate technical work into a business update.</p>
+                  </section>
+                  <section class="operator-v2-panel" id="schedule-preview">
+                    <span>Recurring checks</span>
+                    <p>Scheduled checks will appear here before provider wiring.</p>
+                  </section>
+                </div>
+                <div class="workflow-strip" aria-label="Operator approval workflow">
                   <div class="workflow-step active">
                     <span>01</span>
-                    <strong>Select</strong>
-                    <p>Choose the checks Lumy should work on.</p>
+                    <strong>Diagnose</strong>
+                    <p>Lumy finds the business blocker.</p>
                   </div>
                   <div class="workflow-step">
                     <span>02</span>
-                    <strong>Approve</strong>
-                    <p>Create safe tasks and local artifacts.</p>
+                    <strong>Explain</strong>
+                    <p>Operator brief plus client-friendly message.</p>
                   </div>
                   <div class="workflow-step">
                     <span>03</span>
-                    <strong>Prepare</strong>
-                    <p>Lumy drafts checklists, notes, and follow-up work.</p>
+                    <strong>Approve</strong>
+                    <p>Marek approves, edits, or rejects.</p>
                   </div>
                   <div class="workflow-step">
                     <span>04</span>
-                    <strong>Review</strong>
-                    <p>You decide what gets marked done or blocked.</p>
+                    <strong>Execute</strong>
+                    <p>Adapter runs, assists, or gives manual fallback.</p>
                   </div>
                 </div>
                 <div class="fix-queue-controls" id="fix-queue-controls" hidden>
@@ -300,12 +314,12 @@
                       <span class="plan-step-badge">01</span>
                       <div>
                         <strong>Run an audit first</strong>
-                        <em>Build fixes from the scorecard.</em>
+                        <em>Build operator actions from the scorecard.</em>
                       </div>
                       <span class="plan-step-effort">--</span>
                     </summary>
                     <div class="roadmap-accordion-body">
-                      <p>Build fixes from the scorecard.</p>
+                      <p>Build operator actions from the scorecard.</p>
                     </div>
                   </details>
                 </div>
@@ -322,10 +336,10 @@
                 <div class="plan-approval-gate">
                   <div>
                     <span>Approval gate</span>
-                    <strong>Approve selected fixes.</strong>
-                    <p id="roadmap-next-copy">Creates a task board and local artifacts. No ad account writes.</p>
+                    <strong>Approve selected operator actions.</strong>
+                    <p id="roadmap-next-copy">Creates action proposals, schedule slots, client messages, and a mock execution log.</p>
                   </div>
-                  <button class="secondary-action" id="roadmap-next-button" type="button">Approve fixes</button>
+                  <button class="secondary-action" id="roadmap-next-button" type="button">Approve actions</button>
                 </div>
               </section>
             </div>
@@ -393,49 +407,63 @@
         </div>
       </section>
 
-      <section class="screen" id="implementation-screen" aria-label="Lumy work board">
+      <section class="screen" id="implementation-screen" aria-label="Lumy operator cockpit">
         <div class="implementation-workbench-layout with-sidebar">
           <aside class="result-sidebar implementation-sidebar" aria-label="Lumy workspace navigation">
             <button class="result-nav-item" type="button" data-implementation-view="audit">
-              <span>Audit</span>
-              <em>Current state</em>
+              <span>Operator</span>
+              <em>Findings</em>
             </button>
             <button class="result-nav-item" type="button" data-implementation-view="plan">
-              <span>Fixes</span>
-              <em>Selected work</em>
+              <span>Actions</span>
+              <em>Approvals</em>
             </button>
             <button class="result-nav-item active" type="button" data-implementation-view="implementation" aria-current="page">
-              <span>Lumy</span>
-              <em>Work board</em>
+              <span>Autopilot</span>
+              <em>Cockpit</em>
             </button>
             <button class="result-nav-item" type="button" data-implementation-view="integrations">
               <span>Sources</span>
-              <em>Read-only</em>
+              <em>Adapters</em>
             </button>
           </aside>
 
           <div class="roadmap-layout repair-roadmap">
             <header class="roadmap-hero">
               <div>
-                <span class="section-label" id="execution-label">Lumy active</span>
-                <h1 id="execution-hero-title">Lumy is working.</h1>
-                <p id="execution-copy">Approved fixes became local drafts and checklists. External account changes stay blocked.</p>
+                <span class="section-label" id="execution-label">Operator active</span>
+                <h1 id="execution-hero-title">Lumy is running the account workflow.</h1>
+                <p id="execution-copy">Approved actions move through mock adapters now. Real MCP providers can plug into the same slots.</p>
               </div>
-              <button class="secondary-action" id="edit-plan-button" type="button">Back to fixes</button>
+              <button class="secondary-action" id="edit-plan-button" type="button">Back to actions</button>
             </header>
 
-            <section class="roadmap-plan-card" aria-label="Lumy work board">
+            <section class="roadmap-plan-card" aria-label="Lumy operator cockpit">
               <div class="roadmap-plan-head">
                 <div>
-                  <span>Operator board</span>
-                  <h2 id="execution-title">Task board</h2>
-                  <p id="roadmap-board-copy">Lumy prepares local artifacts only. You decide what is reviewed, held, or done.</p>
+                  <span>Operator cockpit</span>
+                  <h2 id="execution-title">Approval and execution log</h2>
+                  <p id="roadmap-board-copy">Lumy separates operator work, client communication, schedules, and provider adapters.</p>
                 </div>
                 <button class="secondary-action compact" id="run-watch-button" type="button">Check now</button>
               </div>
               <div class="lumy-work-note" aria-label="Lumy operating rules">
                 <span>How Lumy works</span>
-                <p>Tasks move as Lumy works. API or human blockers land in Needs action.</p>
+                <p>Every external change waits for Marek approval. Mock adapters show where MCP/API execution will plug in.</p>
+              </div>
+              <div class="operator-execution-grid" aria-label="Operator execution model">
+                <section class="operator-v2-panel" id="execution-action-registry">
+                  <span>Action registry</span>
+                  <p>Approve actions to see adapter modes.</p>
+                </section>
+                <section class="operator-v2-panel" id="execution-client-updates">
+                  <span>Client updates</span>
+                  <p>Client-facing drafts will appear here.</p>
+                </section>
+                <section class="operator-v2-panel" id="execution-schedule-list">
+                  <span>Schedules</span>
+                  <p>Recurring checks will appear here.</p>
+                </section>
               </div>
               <div class="approval-outcomes" id="approval-outcome-list" aria-label="Approval outcome" hidden></div>
               <div class="plan-comms-card" id="execution-comms-card" hidden>
@@ -460,7 +488,7 @@
                     <span class="plan-step-effort">--</span>
                   </summary>
                   <div class="roadmap-accordion-body">
-                    <p>Run an audit and select fixes first.</p>
+                    <p>Run an audit and approve actions first.</p>
                   </div>
                 </details>
               </div>
@@ -477,15 +505,15 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <div class="task-modal" id="task-modal" role="dialog" aria-modal="true" aria-labelledby="task-modal-title" hidden>
     <button class="task-modal-backdrop" type="button" data-task-modal-close aria-label="Close task details"></button>
-    <section class="task-modal-panel" aria-label="Task details">
+    <section class="task-modal-panel" aria-label="Action details">
       <div class="task-modal-head">
         <div>
-          <span id="task-modal-status">Task</span>
-          <h2 id="task-modal-title">Task details</h2>
+          <span id="task-modal-status">Action</span>
+          <h2 id="task-modal-title">Action details</h2>
         </div>
         <button class="task-modal-close" id="task-modal-close" type="button">Close</button>
       </div>
-      <p id="task-modal-summary">Open a task to see what Lumy is doing.</p>
+      <p id="task-modal-summary">Open an action to see what Lumy is doing.</p>
       <div class="task-modal-body" id="task-modal-body"></div>
       <div class="task-modal-actions">
         <button class="task-action-button" id="task-modal-done" type="button">Mark done</button>

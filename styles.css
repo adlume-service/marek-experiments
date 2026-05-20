@@ -6195,6 +6195,87 @@ body[data-screen="implementation"] .focused-log {
   line-height: 1.35;
 }
 
+.operator-v2-grid,
+.operator-execution-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.operator-v2-panel {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-width: 0;
+  min-height: 160px;
+  padding: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.105);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.034);
+}
+
+.operator-v2-panel > span {
+  color: var(--chartreuse);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.operator-v2-panel > strong,
+.operator-action-row strong,
+.schedule-row strong {
+  display: block;
+  min-width: 0;
+  color: var(--white);
+  font-size: 14px;
+  line-height: 1.18;
+  overflow-wrap: anywhere;
+}
+
+.operator-v2-panel p,
+.operator-action-row p,
+.schedule-row p {
+  min-width: 0;
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.38;
+  overflow-wrap: anywhere;
+}
+
+.operator-action-row,
+.schedule-row {
+  min-width: 0;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.075);
+}
+
+.operator-v2-panel > .operator-action-row:first-of-type,
+.operator-v2-panel > .schedule-row:first-of-type {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.operator-action-row em {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: 24px;
+  margin-top: 7px;
+  padding: 4px 8px;
+  border: 1px solid rgba(134, 255, 29, 0.18);
+  border-radius: 999px;
+  color: var(--chartreuse);
+  background: rgba(134, 255, 29, 0.07);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 850;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
 .execution-flow {
   margin: 0 0 14px;
 }
@@ -7793,6 +7874,8 @@ body[data-screen="implementation"] .focused-log {
   .roadmap-lanes,
   .execution-board,
   .approval-outcomes,
+  .operator-v2-grid,
+  .operator-execution-grid,
   .workflow-strip {
     grid-template-columns: 1fr;
   }

@@ -63,6 +63,9 @@ const resultPlanTitle = document.querySelector("#result-plan-title");
 const resultPlanCopy = document.querySelector("#result-plan-copy");
 const resultPlanSummary = document.querySelector("#result-plan-summary");
 const resultPlanList = document.querySelector("#result-plan-list");
+const operatorActionPreview = document.querySelector("#operator-action-preview");
+const clientMessagePreview = document.querySelector("#client-message-preview");
+const schedulePreview = document.querySelector("#schedule-preview");
 const fixQueueControls = document.querySelector("#fix-queue-controls");
 const fixSelectAllButton = document.querySelector("#fix-select-all-button");
 const fixClearSelectionButton = document.querySelector("#fix-clear-selection-button");
@@ -109,6 +112,9 @@ const executionCommsCard = document.querySelector("#execution-comms-card");
 const executionSlackButton = document.querySelector("#execution-slack-button");
 const runWatchButton = document.querySelector("#run-watch-button");
 const watchReportPanel = document.querySelector("#watch-report-panel");
+const executionActionRegistry = document.querySelector("#execution-action-registry");
+const executionClientUpdates = document.querySelector("#execution-client-updates");
+const executionScheduleList = document.querySelector("#execution-schedule-list");
 const memoryList = document.querySelector("#memory-list");
 const toast = document.querySelector("#toast");
 const taskModal = document.querySelector("#task-modal");
@@ -137,6 +143,7 @@ let latestPilotReview = null;
 let activeAuditTab = "website";
 let activeResultView = "audit";
 let latestFixIssues = [];
+let taskTaxonomy = null;
 let selectedFixIssueIds = new Set();
 let lumyBoardTimers = new Map();
 let activeTaskModalId = "";
@@ -161,6 +168,7 @@ const providerLabels = {
   slack: "Slack",
 };
 const CONNECTION_STATE_KEY = "lumy_connection_state_v1";
+const TASK_TAXONOMY_URL = "/data/task-taxonomy.json";
 
 function readConnectionState() {
   try {
@@ -176,6 +184,31 @@ function writeConnectionState(state) {
 
 function clearConnectionState() {
   window.localStorage.removeItem(CONNECTION_STATE_KEY);
+}
+
+async function loadTaskTaxonomy() {
+  if (taskTaxonomy) return taskTaxonomy;
+  try {
+    const response = await fetch(TASK_TAXONOMY_URL);
+    if (!response.ok) throw new Error(`taxonomy ${response.status}`);
+    taskTaxonomy = await response.json();
+  } catch {
+    taskTaxonomy = { records: [], summary: [] };
+  }
+  if (latestAudit) {
+    renderOperatorWorkflowPreview(latestAudit);
+    if (latestExecution) renderExecutionOperatorModel(latestExecution);
+  }
+  return taskTaxonomy;
+}
+
+function taxonomyRecords(filter = {}) {
+  const records = taskTaxonomy?.records || [];
+  return records.filter((record) => Object.entries(filter).every(([key, value]) => record[key] === value));
+}
+
+function taxonomyCount(filter = {}) {
+  return taxonomyRecords(filter).length;
 }
 
 function connectionKeyForTool(tool) {
@@ -214,7 +247,7 @@ const loadingSteps = [
   ["Extracting page signals.", "Reading title, headings, CTA text, forms, links, and visible scripts."],
   ["Capturing a screenshot.", "Taking a browser screenshot when Playwright is available."],
   ["Running the audit.", "Using OpenAI/Anthropic if configured, otherwise a deterministic fallback."],
-  ["Preparing fixes.", "Turning the audit into the smallest safe fix queue."],
+  ["Preparing actions.", "Turning the audit into approval-ready operator actions."],
 ];
 
 function showScreen(name) {
@@ -492,14 +525,14 @@ function updateStarterToolsSummary() {
     return;
   }
   starterToolsSummary.textContent = selectedStarterTools.size
-    ? "Add Google Ads or Meta Ads for spend data. Slack handles updates."
-    : "Connect Google Ads or Meta Ads to unlock full audit.";
+    ? "Add Google Ads or Meta Ads for live campaign data. Mock operator mode is available now."
+    : "Connect Google Ads or Meta Ads to unlock live operator data.";
 }
 
 function resetApprovalCta() {
   if (!roadmapNextButton) return;
   roadmapNextButton.disabled = false;
-  roadmapNextButton.textContent = "Approve fixes";
+  roadmapNextButton.textContent = "Approve actions";
   roadmapNextButton.dataset.approvalState = "ready";
   updatePlanApprovalGate();
 }
@@ -509,7 +542,7 @@ function markApprovalCtaApproved() {
   roadmapNextButton.disabled = false;
   roadmapNextButton.textContent = "View status";
   roadmapNextButton.dataset.approvalState = "approved";
-  if (roadmapNextCopy) roadmapNextCopy.textContent = "Fixes approved. Open the task board to review Lumy's work.";
+  if (roadmapNextCopy) roadmapNextCopy.textContent = "Actions approved. Open the operator cockpit to review Lumy's work.";
   updatePlanApprovalGate();
 }
 
@@ -550,7 +583,7 @@ function renderCommunicationCard(card, slackButton, teamsButton, hasPlanSurface)
   }
   if (copy) {
     copy.textContent = waitingWithoutSlack
-      ? "The task board is ready. Connect Slack only if you want workspace updates."
+      ? "The operator cockpit is ready. Connect Slack if you want client/operator updates."
       : slackWaiting
         ? "Send the current board status to Slack when it is useful."
         : "Slack is optional; the workflow also works inside the dashboard.";
@@ -579,14 +612,14 @@ function updatePlanApprovalGate() {
     if (slackWaitingFromExecution() && slackReadyForApproval()) {
       roadmapNextButton.textContent = "Send update";
       roadmapNextButton.dataset.approvalState = "notify_slack";
-      if (roadmapNextCopy) roadmapNextCopy.textContent = "The task board is ready. Send the Slack update only if needed.";
+      if (roadmapNextCopy) roadmapNextCopy.textContent = "The operator cockpit is ready. Send the Slack update only if needed.";
     } else {
-      roadmapNextButton.textContent = "View task status";
+      roadmapNextButton.textContent = "View cockpit";
       roadmapNextButton.dataset.approvalState = "approved";
       if (roadmapNextCopy) {
         roadmapNextCopy.textContent = slackWaitingFromExecution()
-          ? "The task board is ready. Slack is optional."
-          : "The task board is ready. Google and Meta stay untouched.";
+          ? "The operator cockpit is ready. Slack is optional."
+          : "The operator cockpit is ready. External writes wait for approval.";
       }
     }
     renderPlanCommunicationPrompt();
@@ -594,17 +627,17 @@ function updatePlanApprovalGate() {
   }
   if (!latestAudit) {
     roadmapNextButton.disabled = true;
-    roadmapNextButton.textContent = "Approve fixes";
+    roadmapNextButton.textContent = "Approve actions";
     roadmapNextButton.dataset.approvalState = "ready";
-    if (roadmapNextCopy) roadmapNextCopy.textContent = "Run an audit to choose the first fixes.";
+    if (roadmapNextCopy) roadmapNextCopy.textContent = "Run an operator check to choose the first actions.";
     renderPlanCommunicationPrompt();
     return;
   }
   roadmapNextButton.disabled = false;
-  roadmapNextButton.textContent = "Approve fixes";
+  roadmapNextButton.textContent = "Approve actions";
   roadmapNextButton.dataset.approvalState = "ready";
   if (roadmapNextCopy) {
-    roadmapNextCopy.textContent = "Creates local tasks and artifacts. Ad account writes stay blocked.";
+    roadmapNextCopy.textContent = "Creates action proposals, schedule slots, client messages, and a mock execution log.";
   }
   renderPlanCommunicationPrompt();
   updateFixSelectionUi();
@@ -649,19 +682,19 @@ function updateUnlockSummary() {
   }
   const readySources = readableFullAuditLabels();
   if (readySources.length) {
-    unlockSummary.textContent = `${readySources.join(", ")} ready for read-only spend data. Other actions stay approval-gated.`;
+    unlockSummary.textContent = `${readySources.join(", ")} ready for campaign data. Writes still need Marek approval.`;
     return;
   }
   const connectedSources = Object.keys(fullAuditToolKeys).filter((tool) => adsProviderForTool(tool)?.connected);
   if (connectedSources.length) {
-    unlockSummary.textContent = `${connectedSources.join(", ")} connected. Data read setup is still pending.`;
+    unlockSummary.textContent = `${connectedSources.join(", ")} connected. Adapter data setup is still pending.`;
     return;
   }
   if (!connectedCount) {
-    unlockSummary.textContent = "Website scan works now. Connect Google Ads or Meta Ads to unlock spend data.";
+    unlockSummary.textContent = "Website scan works now. Connect Google Ads or Meta Ads to unlock live campaign data.";
     return;
   }
-  unlockSummary.textContent = `${selectedTools.map((card) => card.dataset.auditTool).join(", ")} connected. Other sources stay read-only until explicitly approved.`;
+  unlockSummary.textContent = `${selectedTools.map((card) => card.dataset.auditTool).join(", ")} connected. Other provider actions stay approval-gated.`;
 }
 
 function renderSlackStatus(status) {
@@ -739,7 +772,7 @@ function resetActivityLog(audit) {
   activityFeed.innerHTML = "";
   if (!audit) return;
   addActivity("Website audit completed.", "done");
-  addActivity("Safe fix queue prepared.", "done");
+  addActivity("Operator action queue prepared.", "done");
 }
 
 function renderList(node, items) {
@@ -750,6 +783,144 @@ function renderList(node, items) {
     li.textContent = item;
     node.appendChild(li);
   });
+}
+
+function actionModeLabel(mode = "") {
+  return {
+    auto_execute: "Auto after approval",
+    assisted_execute: "Assisted",
+    manual_execute: "Manual fallback",
+    mock_execute: "Mock adapter",
+  }[mode] || "Mock adapter";
+}
+
+function escapeHtml(value = "") {
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function buildOperatorActions(audit = {}) {
+  const host = hostLabel(audit.url);
+  const output = audit.audit || {};
+  const blocker = output.primary_blocker || output.what_does_not_work?.[0] || "Tracking and account proof need validation.";
+  const googleRecurring = taxonomyCount({ platform: "google_ads", kind: "recurring" }) || 92;
+  const metaRecurring = taxonomyCount({ platform: "meta_ads", kind: "recurring" }) || 58;
+  return [
+    {
+      id: "tracking-repair",
+      provider: "GTM / GA4",
+      title: "Repair conversion measurement",
+      mode: "assisted_execute",
+      priority: "Critical",
+      operatorBrief: `Primary blocker: ${shortText(blocker, 120)}. Prepare GTM/GA4 fix plan, tag/trigger diff, and verification checklist before scaling decisions.`,
+      clientMessage: `I am checking whether we can reliably see which ads create real sales or leads for ${host}. If measurement is broken, the ad platforms may spend money on the wrong traffic, so I will fix that before recommending budget changes.`,
+      schedule: "Daily tracking health until stable, then weekly.",
+    },
+    {
+      id: "search-terms",
+      provider: "Google Ads",
+      title: "Review irrelevant search terms",
+      mode: "mock_execute",
+      priority: "High",
+      operatorBrief: "Group search terms that do not match the offer, prepare negative keyword diff, and wait for approval before any account change.",
+      clientMessage: "I will remove searches that clearly do not match your business, so the budget is not spent on people who are unlikely to become customers.",
+      schedule: `${googleRecurring} Google recurring checks available from taxonomy.`,
+    },
+    {
+      id: "spend-without-result",
+      provider: "Google / Meta",
+      title: "Flag spend without business result",
+      mode: "manual_execute",
+      priority: "High",
+      operatorBrief: "Find campaigns or ads with spend and weak conversion proof. Create pause/review proposal, not a blind optimization.",
+      clientMessage: "I will look for places where the account is spending money without clear business output and bring you a simple recommendation before anything changes.",
+      schedule: "Every 72 hours for live campaigns.",
+    },
+    {
+      id: "creative-fatigue",
+      provider: "Meta Ads / OpenAI",
+      title: "Prepare new creative angles",
+      mode: "assisted_execute",
+      priority: "Medium",
+      operatorBrief: "Detect fatigue signals, produce new hooks/copy/briefs, and keep publishing approval-gated.",
+      clientMessage: "If ads start getting tired, I will prepare fresh message ideas so performance does not depend on one worn-out creative.",
+      schedule: `${metaRecurring} Meta recurring checks available from taxonomy.`,
+    },
+  ];
+}
+
+function renderOperatorWorkflowPreview(audit = latestAudit) {
+  const actions = audit ? buildOperatorActions(audit) : [];
+  if (operatorActionPreview) {
+    operatorActionPreview.innerHTML = "<span>Recommended actions</span>";
+    actions.slice(0, 3).forEach((action) => {
+      const row = document.createElement("div");
+      row.className = "operator-action-row";
+      row.innerHTML = `
+        <strong>${escapeHtml(action.title)}</strong>
+        <p>${escapeHtml(action.operatorBrief)}</p>
+        <em>${escapeHtml(action.provider)} / ${escapeHtml(actionModeLabel(action.mode))} / ${escapeHtml(action.priority)}</em>
+      `;
+      operatorActionPreview.appendChild(row);
+    });
+  }
+  if (clientMessagePreview) {
+    const first = actions[0];
+    clientMessagePreview.innerHTML = `
+      <span>Client message draft</span>
+      <strong>${escapeHtml(first ? first.title : "Business update")}</strong>
+      <p>${escapeHtml(first ? first.clientMessage : "Lumy will translate technical account work into a simple business update.")}</p>
+      <button class="secondary-action compact" type="button" data-copy-client-message>Use as draft</button>
+    `;
+    clientMessagePreview.querySelector("[data-copy-client-message]")?.addEventListener("click", () => {
+      showToast("Client message draft is ready for review.");
+    });
+  }
+  if (schedulePreview) {
+    schedulePreview.innerHTML = "<span>Recurring checks</span>";
+    actions.slice(0, 3).forEach((action) => {
+      const item = document.createElement("div");
+      item.className = "schedule-row";
+      item.innerHTML = `<strong>${escapeHtml(action.title)}</strong><p>${escapeHtml(action.schedule)}</p>`;
+      schedulePreview.appendChild(item);
+    });
+  }
+}
+
+function renderExecutionOperatorModel(payload = {}) {
+  const actions = buildOperatorActions(latestAudit || {});
+  if (executionActionRegistry) {
+    executionActionRegistry.innerHTML = "<span>Action registry</span>";
+    actions.forEach((action) => {
+      const row = document.createElement("div");
+      row.className = "operator-action-row";
+      row.innerHTML = `<strong>${escapeHtml(action.provider)}</strong><p>${escapeHtml(action.title)}</p><em>${escapeHtml(actionModeLabel(action.mode))}</em>`;
+      executionActionRegistry.appendChild(row);
+    });
+  }
+  if (executionClientUpdates) {
+    executionClientUpdates.innerHTML = "<span>Client updates</span>";
+    actions.slice(0, 2).forEach((action) => {
+      const row = document.createElement("div");
+      row.className = "operator-action-row";
+      row.innerHTML = `<strong>${escapeHtml(action.title)}</strong><p>${escapeHtml(action.clientMessage)}</p>`;
+      executionClientUpdates.appendChild(row);
+    });
+  }
+  if (executionScheduleList) {
+    executionScheduleList.innerHTML = "<span>Schedules</span>";
+    actions.slice(0, 3).forEach((action, index) => {
+      const row = document.createElement("div");
+      row.className = "schedule-row";
+      row.innerHTML = `<strong>${index === 0 ? "Daily" : "Weekly"}</strong><p>${escapeHtml(action.schedule)}</p>`;
+      executionScheduleList.appendChild(row);
+    });
+  }
+  if (consoleState) consoleState.textContent = `operator model ready for ${payload.audit_id || "mock audit"}`;
 }
 
 function shortText(value, max = 150) {
@@ -1131,10 +1302,10 @@ function buildClientDecisionContext(audit) {
 
   const hints = signals.trackingHints || {};
   const assumptions = [
-    "All provider data is treated as read-only evidence.",
-    "Any external account write remains blocked until a separate approval.",
+    "Provider data is treated as decision evidence first.",
+    "Any external account write waits for explicit approval and an execution adapter.",
     !evidence.available_sources?.length ? "Paid-media decisions are not supported by account evidence in this run." : "",
-    evidence.status === "partial" ? "The audit has partial provider proof, so missing sources may change the repair priority." : "",
+    evidence.status === "partial" ? "The audit has partial provider proof, so missing sources may change the action priority." : "",
     metaMappingBlocked(audit) ? "Meta conversion numbers are context only until the business event mapping is validated." : "",
     !hints.gtm && !hints.ga4 && !hints.metaPixel ? "Public HTML does not prove website conversion tracking." : "",
   ];
@@ -1546,7 +1717,7 @@ function paidAuditSections(audit, provider) {
       checks: [
         auditCheck(topCampaign ? "pass" : "review", "Top campaign", topCampaign || "No breakdown.", "Review highest-spend campaign."),
         auditCheck(provider === "Meta Ads" ? (objective ? "pass" : "review") : "review", provider === "Meta Ads" ? "Objective" : "Bidding context", objective || "Not extracted.", "Confirm optimization target."),
-        auditCheck(readable ? "review" : "fail", "Next action", readable ? "Enough for supervised fixes." : "Needs OAuth.", "Prepare one repair task."),
+        auditCheck(readable ? "review" : "fail", "Next action", readable ? "Enough for supervised actions." : "Needs OAuth.", "Prepare one repair action."),
       ],
     },
   ].map((section) => ({ ...section, status: sectionStatus(section.checks) }));
@@ -1939,11 +2110,11 @@ function renderAudit(audit) {
 
   auditHeadline.textContent = `Audit: ${hostLabel(audit.url)}`;
   auditSummaryText.textContent = issueCount
-    ? `${issueCount} checks need attention. Review by source, then fix the queue.`
-    : "No major blockers found. Review by source, then fix what is actionable.";
+    ? `${issueCount} checks need attention. Lumy has turned the most important ones into operator actions.`
+    : "No major blockers found. Lumy will still prepare monitoring actions and client updates.";
   if (auditStateSummary) auditStateSummary.textContent = "Detailed checks";
   if (roadmapNextCopy) {
-    roadmapNextCopy.textContent = `${taskCount} fix${taskCount === 1 ? "" : "es"} ready. Lumy creates safe task artifacts only.`;
+    roadmapNextCopy.textContent = `${taskCount} action${taskCount === 1 ? "" : "s"} ready. Lumy will create approval briefs, client messages, schedules, and a mock execution log.`;
   }
   renderAuditScorecard(audit, output);
 
@@ -1969,9 +2140,10 @@ function renderAudit(audit) {
   renderResultIntegrations();
   renderResultPlan(audit, output);
   renderRepairPlan(output);
+  renderOperatorWorkflowPreview(audit);
 
   tasks.slice(0, 3).forEach((task, index) => {
-    if (actionTitleNodes[index]) actionTitleNodes[index].textContent = humanTaskTitle(task.title || `Task ${index + 1}`);
+    if (actionTitleNodes[index]) actionTitleNodes[index].textContent = humanTaskTitle(task.title || `Action ${index + 1}`);
     if (actionCopyNodes[index]) actionCopyNodes[index].textContent = humanReason(task.why || "No rationale provided.");
   });
 
@@ -2158,7 +2330,7 @@ async function approvePlan(triggerButton = null) {
     return;
   }
   if (!selectedFixIssueIds.size) {
-    showToast("Select at least one fix.");
+    showToast("Select at least one action.");
     return;
   }
   if (latestExecution) {
@@ -2168,7 +2340,7 @@ async function approvePlan(triggerButton = null) {
   const previousLabel = triggerButton?.textContent || "";
   if (triggerButton) {
     triggerButton.disabled = true;
-    triggerButton.textContent = "Creating tasks...";
+    triggerButton.textContent = "Creating actions...";
   }
   const response = await fetch("/api/plan/approve", {
     method: "POST",
@@ -2184,7 +2356,7 @@ async function approvePlan(triggerButton = null) {
       triggerButton.disabled = false;
       triggerButton.textContent = previousLabel;
     }
-    throw new Error(payload.error || "Fix queue failed.");
+    throw new Error(payload.error || "Action queue failed.");
   }
   latestExecution = payload;
   renderExecution(payload);
@@ -2194,7 +2366,7 @@ async function approvePlan(triggerButton = null) {
 
 async function sendPlanSlackStatus(triggerButton = null) {
   if (!latestExecution?.audit_id) {
-    showToast("Queue fixes first.");
+    showToast("Queue actions first.");
     return;
   }
   if (!slackReadyForApproval()) {
@@ -2230,29 +2402,29 @@ async function sendPlanSlackStatus(triggerButton = null) {
 }
 
 async function updateTaskStatus(taskId, action) {
-  if (!latestExecution?.audit_id) throw new Error("Queue fixes before changing task status.");
+  if (!latestExecution?.audit_id) throw new Error("Queue actions before changing task status.");
   const response = await fetch("/api/tasks/update", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ audit_id: latestExecution.audit_id, task_id: taskId, action }),
   });
   const payload = await response.json();
-  if (!response.ok) throw new Error(payload.error || "Task update failed.");
+  if (!response.ok) throw new Error(payload.error || "Action update failed.");
   latestExecution = payload.execution;
   renderExecution(latestExecution);
-  showToast(`Task ${taskStatusText(payload.task.board_status || payload.task.operator_status)}.`);
+  showToast(`Action ${taskStatusText(payload.task.board_status || payload.task.operator_status)}.`);
   if (taskModal && !taskModal.hidden) closeTaskModal();
 }
 
 async function runLumyTaskStep(taskId, step) {
-  if (!latestExecution?.audit_id) throw new Error("Queue fixes before Lumy can work.");
+  if (!latestExecution?.audit_id) throw new Error("Queue actions before Lumy can work.");
   const response = await fetch("/api/tasks/run", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ audit_id: latestExecution.audit_id, task_id: taskId, step }),
   });
   const payload = await response.json();
-  if (!response.ok) throw new Error(payload.error || "Task run failed.");
+  if (!response.ok) throw new Error(payload.error || "Action run failed.");
   latestExecution = payload.execution;
   renderExecution(latestExecution);
   return payload.task;
@@ -2325,7 +2497,7 @@ function buildRepairPlanSteps(tasks) {
         why: "Lumy should keep looking for broken tracking, stale data, and questions that need your confirmation.",
         outcome: "A weekly check is queued when you fix all safe items.",
         actions: [
-          "Check the account weekly after one-time fixes.",
+          "Check the account weekly after the first operator actions.",
           "Send Slack status when Slack is connected.",
           "Escalate blockers that need your confirmation.",
         ],
@@ -2346,17 +2518,17 @@ function buildRepairPlanSteps(tasks) {
     : "Use connected ad account data";
   const sourceProofActions = missingAdSources.length
     ? [
-      ...missingAdSources.map((source) => `Connect or import read-only ${source} data.`),
+      ...missingAdSources.map((source) => `Connect or import ${source} decision data.`),
       "Compare spend, clicks, and conversions against the website event map.",
     ]
     : [
-      "Use the connected read-only ad data as decision context.",
+      "Use the connected ad data as decision context.",
       "Compare spend, clicks, and conversions against the website event map.",
-      "Keep write actions blocked until a separate approval.",
+      "Keep write actions behind Marek approval and an adapter slot.",
     ];
   const sourceProofDone = missingAdSources.length
     ? "The next audit includes the missing account-backed evidence."
-    : "Account-backed evidence is present and marked read-only.";
+    : "Account-backed evidence is present and ready for approval decisions.";
   return [
     {
       label: "Today",
@@ -2391,7 +2563,7 @@ function buildRepairPlanSteps(tasks) {
       priority: "Setup",
       effort: "Half day",
       title: sourceProofTitle,
-      why: "Website-only audits produce assumptions. Google Ads and Meta Ads data turns fixes into better decisions.",
+      why: "Website-only audits produce assumptions. Google Ads and Meta Ads data turns actions into better decisions.",
       actions: sourceProofActions,
       done: sourceProofDone,
       manualReviewRequired: false,
@@ -2415,7 +2587,7 @@ function buildRepairPlanSteps(tasks) {
       priority: "Decision",
       effort: "30 min",
       title: "Decide: scale, fix, or hold",
-      why: "Two weeks is enough to validate whether the fixes improved measurement and campaign confidence.",
+      why: "Two weeks is enough to validate whether the actions improved measurement and campaign confidence.",
       actions: [
         "Compare pre-fix and post-fix conversion evidence.",
         "Write a scale / fix / hold recommendation.",
@@ -2455,7 +2627,7 @@ function taskActionsForType(task) {
   if (task.type === "draft_campaign_change") {
     return [
       "Turn the blocker into a scale / fix / hold note.",
-      "Use only read-only account evidence and confirmed company context.",
+      "Use only connected account evidence and confirmed company context.",
       "Keep external campaign writes behind a separate approval.",
     ];
   }
@@ -2467,7 +2639,7 @@ function taskActionsForType(task) {
   }
   if (task.type === "recurring_watch") {
     return [
-      "Check the account weekly after one-time fixes.",
+      "Check the account weekly after the first operator actions.",
       "Send Slack status when Slack is connected.",
       "Escalate blockers that need human confirmation.",
     ];
@@ -2578,7 +2750,7 @@ function taskWorkLabel(task = {}) {
   if (adapterKind === "external_write_required") return "Proposal";
   if (adapterKind === "recurring_watch") return "Watch";
   if (task.manual_review_required) return "Review";
-  return "Task";
+  return "Action";
 }
 
 function taskExecutionKindFromType(task = {}) {
@@ -2596,7 +2768,7 @@ function executionTaskCopy(task = {}) {
   if (status === "needs_action") return task.execution?.result || artifact?.summary || "Waiting for your action.";
   if (status === "in_progress") return artifact?.summary || "Lumy is preparing this task.";
   if (task.type === "recurring_watch") return "Read-only weekly check registered.";
-  if (task.type === "connector_required") return "Waiting for read-only source access.";
+  if (task.type === "connector_required") return "Waiting for source access.";
   return artifact?.summary || task.outcome || "Ready for Lumy.";
 }
 
@@ -2607,7 +2779,7 @@ function executionTaskWorkDetail(task = {}) {
     return `Reads the selected audit check, prepares a local draft or checklist, and stops before any external write.${writePolicy}`;
   }
   if (adapter.kind === "connector_required") {
-    return `Marks the source gap and waits for a read-only connection before the task can be completed.${writePolicy}`;
+    return `Marks the source gap and waits for a source connection before the action can be completed.${writePolicy}`;
   }
   if (adapter.kind === "external_write_required") {
     return `Keeps the proposed account change blocked until a separate approval exists.${writePolicy}`;
@@ -2618,7 +2790,7 @@ function executionTaskWorkDetail(task = {}) {
   if (task.manual_review_required) {
     return `Prepares the next step, then asks for human review before marking it done.${writePolicy}`;
   }
-  return `Turns the selected issue into the smallest safe task Lumy can prepare now.${writePolicy}`;
+  return `Turns the selected issue into the smallest safe operator action Lumy can prepare now.${writePolicy}`;
 }
 
 function appendTaskModalBlock(title, content) {
@@ -2657,7 +2829,7 @@ function openTaskModal(task = {}, index = 0) {
   appendTaskModalBlock("What Lumy does", executionTaskWorkDetail(task));
   appendTaskModalBlock("Why", task.why || task.outcome || task.execution?.artifact?.summary || "");
   appendTaskModalBlock("Next checks", task.actions || []);
-  appendTaskModalBlock("Done when", task.done || "You confirm the task is resolved or intentionally held.");
+  appendTaskModalBlock("Done when", task.done || "You confirm the action is resolved or intentionally held.");
   if (taskModalDone) taskModalDone.hidden = status === "done";
   if (taskModalHold) taskModalHold.hidden = status === "done";
   taskModal.hidden = false;
@@ -2828,7 +3000,7 @@ function renderPlanStep(step, index) {
     detailBody.appendChild(manual);
   }
   addPlanBlock(detailBody, "Why this matters", step.why || "This resolves the audit blocker before any account change.");
-  addPlanBlock(detailBody, "Task", (step.actions || []).slice(0, 3));
+  addPlanBlock(detailBody, "Action", (step.actions || []).slice(0, 3));
   addPlanBlock(detailBody, "Definition of done", step.done);
   if (step.task) {
     const controls = document.createElement("div");
@@ -2932,7 +3104,7 @@ function cleanFixText(value = "") {
     .replace(/missing proof/gi, "missing evidence")
     .replace(/primary ad-account proof/gi, "ad account data")
     .replace(/\bproof\b/gi, "evidence")
-    .replace(/supervised plan/gi, "supervised fixes")
+    .replace(/supervised plan/gi, "supervised actions")
     .trim();
 }
 
@@ -2960,13 +3132,13 @@ function updateFixSelectionUi() {
   if (roadmapNextButton) {
     roadmapNextButton.disabled = !latestAudit || selectedCount === 0;
     roadmapNextButton.textContent = selectedCount === 0
-      ? "Select fixes"
-      : selectedCount === latestFixIssues.length ? "Approve all fixes" : "Approve selected fixes";
+      ? "Select actions"
+      : selectedCount === latestFixIssues.length ? "Approve all actions" : "Approve selected actions";
   }
   if (roadmapNextCopy) {
     roadmapNextCopy.textContent = selectedCount
-      ? `${selectedCount} selected. Lumy will create local tasks only; Google and Meta stay untouched.`
-      : "Select at least one issue before approving the queue.";
+      ? `${selectedCount} selected. Lumy will create operator briefs, client messages, schedules, and adapter slots.`
+      : "Select at least one action before approving the queue.";
   }
   resultPlanList?.querySelectorAll("input[data-fix-issue-id]").forEach((input) => {
     input.checked = selectedFixIssueIds.has(input.dataset.fixIssueId);
@@ -3030,10 +3202,10 @@ function renderResultPlan(audit, output = {}) {
     selectedFixIssueIds = new Set(recommendedFixIssueIds(audit, latestFixIssues));
   }
 
-  if (resultPlanTitle) resultPlanTitle.textContent = "Select fixes for Lumy";
-  if (resultPlanCopy) resultPlanCopy.textContent = "Pick the checks that should become tasks. Approval creates drafts, checklists, and a board; it does not change Google or Meta.";
+  if (resultPlanTitle) resultPlanTitle.textContent = "Approve Lumy's operator actions";
+  if (resultPlanCopy) resultPlanCopy.textContent = "Pick what Lumy should prepare. Approval creates operator briefs, client-friendly messages, recurring schedules, and mock execution slots.";
   if (auditNextActionCopy) {
-    auditNextActionCopy.textContent = `${latestFixIssues.length} check${latestFixIssues.length === 1 ? "" : "s"} need attention.`;
+    auditNextActionCopy.textContent = `${latestFixIssues.length} check${latestFixIssues.length === 1 ? "" : "s"} can become approval-ready operator actions.`;
   }
 
   resultPlanSummary.innerHTML = "";
@@ -3041,8 +3213,8 @@ function renderResultPlan(audit, output = {}) {
   const manualCount = latestFixIssues.filter((issue) => issue.manualReviewRequired).length;
   const summaryItems = [
     { label: "Need attention", value: String(latestFixIssues.length) },
-    { label: "Selected", value: String(selectedCount), selected: true },
-    { label: "Manual review", value: String(manualCount) },
+    { label: "Action proposals", value: String(selectedCount), selected: true },
+    { label: "Need Marek", value: String(manualCount) },
   ];
   summaryItems.forEach((item) => {
     const card = document.createElement("div");
@@ -3062,7 +3234,7 @@ function renderResultPlan(audit, output = {}) {
   if (!latestFixIssues.length) {
     const empty = document.createElement("p");
     empty.className = "fix-empty-state";
-    empty.textContent = "No fixes needed from the current audit.";
+    empty.textContent = "No operator actions needed from the current audit.";
     resultPlanList.appendChild(empty);
   } else {
     const groups = new Map();
@@ -3073,6 +3245,7 @@ function renderResultPlan(audit, output = {}) {
     });
     groups.forEach((issues, key) => resultPlanList.appendChild(renderFixIssueGroup(key, issues)));
   }
+  renderOperatorWorkflowPreview(audit);
   updatePlanApprovalGate();
   updateFixSelectionUi();
 }
@@ -3350,27 +3523,28 @@ function renderExecution(payload) {
   renderExecutionOutcomes(tasks, slackDone, slackNeedsAttention);
   taskStatusList.appendChild(renderExecutionBoard(actionableTasks));
   scheduleLumyBoardRunner(actionableTasks);
+  renderExecutionOperatorModel(payload);
 
   if (roadmapBoardCopy) {
     roadmapBoardCopy.textContent = slackDone
-      ? "Slack update sent. The board remains read-only."
-      : "Lumy moves tasks automatically. External writes stay blocked.";
+      ? "Slack update sent. Operator actions remain approval-gated."
+      : "Lumy is running the mock operator flow. Provider writes plug into these adapters after approval.";
   }
 
-  if (executionLabel) executionLabel.textContent = "Lumy active";
-  if (executionHeroTitle) executionHeroTitle.textContent = "Lumy is working.";
-  if (executionTitle) executionTitle.textContent = "Task board";
+  if (executionLabel) executionLabel.textContent = "Operator active";
+  if (executionHeroTitle) executionHeroTitle.textContent = "Lumy is running the account workflow.";
+  if (executionTitle) executionTitle.textContent = "Approval and execution log";
   if (executionCopy) {
-    executionCopy.textContent = "Approved fixes became safe local work. Review controls decide what moves forward.";
+    executionCopy.textContent = "Approved actions became operator work: a brief for Marek, a client message, a recurring schedule, and an adapter slot.";
   }
   if (consoleState) consoleState.textContent = slackDone ? "slack sent" : "approved";
-  addActivity(slackDone ? "Task board created and Slack update sent." : "Task board created and local artifacts prepared.", "done");
+  addActivity(slackDone ? "Operator log created and Slack update sent." : "Operator log created and mock adapters prepared.", "done");
 
   if (memoryList) {
     memoryList.innerHTML = "";
     [
       [`Audit saved`, `demo/state/audits/${payload.audit_id}.json`],
-      [`Task log updated`, `demo/state/tasks/ and demo/state/tasks.jsonl`],
+      [`Action log updated`, `demo/state/tasks/ and demo/state/tasks.jsonl`],
       [`Decision recorded`, `demo/state/decisions.jsonl`],
     ].forEach(([title, copy], index) => {
       const item = document.createElement("div");
@@ -3552,7 +3726,7 @@ document.addEventListener("keydown", (event) => {
 });
 viewChange?.addEventListener("click", () => {
   const firstTask = latestExecution?.tasks?.[0];
-  showToast(firstTask?.execution?.result || "Run an audit and build a roadmap first.");
+  showToast(firstTask?.execution?.result || "Run an audit and build actions first.");
 });
 approveNextAction?.addEventListener("click", () => {
   addActivity("Additional approval recorded locally. External write actions remain blocked.", "done");
@@ -3562,7 +3736,7 @@ approveNextAction?.addEventListener("click", () => {
 pauseAutopilot?.addEventListener("click", () => {
   const paused = pauseAutopilot.classList.toggle("paused");
   pauseAutopilot.textContent = paused ? "Resume operator" : "Pause operator";
-  if (consoleState) consoleState.textContent = paused ? "paused" : "tasks created";
+  if (consoleState) consoleState.textContent = paused ? "paused" : "actions created";
   addActivity(paused ? "Operator paused by user." : "Operator resumed by user.", paused ? "blocked" : "active");
 });
 
@@ -3649,7 +3823,7 @@ document.querySelectorAll(".edit-section").forEach((button) => {
     const editable = section?.querySelector("[contenteditable='true']");
     if (editable) {
       editable.focus();
-      showToast("You can edit the task directly in the plan.");
+      showToast("You can edit the action directly in the plan.");
     }
   });
 });
@@ -3666,5 +3840,6 @@ if (!routes[window.location.hash]) document.body.dataset.screen = "start";
 setNotificationChannel(selectedNotificationChannel);
 updateUnlockSummary();
 updateStarterToolsSummary();
+loadTaskTaxonomy().catch(() => {});
 loadHealth();
 hydrateSharedStateFromUrl();
