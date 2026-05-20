@@ -651,7 +651,7 @@ function updateUnlockSummary() {
   }
   const readySources = readableFullAuditLabels();
   if (readySources.length) {
-    unlockSummary.textContent = `${readySources.join(", ")} ready for campaign data. Writes still need Marek approval.`;
+    unlockSummary.textContent = `${readySources.join(", ")} ready for campaign data. Writes still need approval.`;
     return;
   }
   const connectedSources = Object.keys(fullAuditToolKeys).filter((tool) => adsProviderForTool(tool)?.connected);
@@ -763,79 +763,12 @@ function escapeHtml(value = "") {
     .replaceAll("'", "&#39;");
 }
 
-function buildOperatorActions(audit = {}) {
-  const host = hostLabel(audit.url);
-  const output = audit.audit || {};
-  const blocker = output.primary_blocker || output.what_does_not_work?.[0] || "Tracking and account proof need validation.";
-  return [
-    {
-      id: "tracking-repair",
-      provider: "GTM / GA4",
-      title: "Naprawię pomiar konwersji",
-      mode: "assisted_execute",
-      priority: "Critical",
-      operatorBrief: `Najpierw sprawdzam tracking, bo bez tego nie wiemy, które reklamy naprawdę dowożą wynik. Bloker: ${shortText(blocker, 110)}.`,
-      clientMessage: `Znalazłem problem z pomiarem na ${host}. Najpierw naprawię tracking, żeby nie podejmować decyzji o budżecie na błędnych danych.`,
-      schedule: "Daily tracking health until stable, then weekly.",
-    },
-    {
-      id: "search-terms",
-      provider: "Google Ads",
-      title: "Wytnę nietrafione zapytania",
-      mode: "mock_execute",
-      priority: "High",
-      operatorBrief: "Sprawdzę zapytania, które nie pasują do oferty, i przygotuję listę wykluczeń po akceptacji.",
-      clientMessage: "Wytnę wyszukiwania, które nie pasują do biznesu, żeby budżet nie szedł na przypadkowy ruch.",
-      schedule: "Codziennie dla aktywnych kampanii.",
-    },
-    {
-      id: "spend-without-result",
-      provider: "Google / Meta",
-      title: "Zatrzymam przepalanie budżetu",
-      mode: "manual_execute",
-      priority: "High",
-      operatorBrief: "Znajdę kampanie albo reklamy, które wydają budżet bez jasnego wyniku biznesowego.",
-      clientMessage: "Sprawdzę, gdzie konto wydaje pieniądze bez jasnego efektu i zaproponuję najprostszy ruch: poprawić, wstrzymać albo zostawić.",
-      schedule: "Every 72 hours for live campaigns.",
-    },
-    {
-      id: "creative-fatigue",
-      provider: "Meta Ads / OpenAI",
-      title: "Przygotuję nowe kąty reklam",
-      mode: "assisted_execute",
-      priority: "Medium",
-      operatorBrief: "Jeśli kreacje słabną, przygotuję nowe kąty i teksty, ale publikacja zostaje approval-gated.",
-      clientMessage: "Jeśli reklamy zaczynają się wypalać, przygotuję nowe pomysły, żeby wynik nie zależał od jednej zużytej kreacji.",
-      schedule: "Co tydzień lub po spadku wyników.",
-    },
-  ];
-}
-
-function renderOperatorWorkflowPreview(audit = latestAudit) {
-  const actions = audit ? buildOperatorActions(audit) : [];
-  if (operatorActionPreview) {
-    const first = actions[0];
-    operatorActionPreview.innerHTML = `
-      <span>Lumy on Slack</span>
-      <h4>${escapeHtml(first ? first.title : "Mam pierwszy ruch.")}</h4>
-      <p>${escapeHtml(first ? first.clientMessage : "Znalazłem najważniejszy następny krok i mogę go przygotować po akceptacji.")}</p>
-      <ul>
-        ${actions.slice(1, 3).map((action) => `<li>${escapeHtml(action.clientMessage)}</li>`).join("")}
-      </ul>
-      <em>Jedna decyzja: approve, popraw albo odrzuć.</em>
-    `;
-  }
-}
-
 function renderExecutionOperatorModel(payload = {}) {
-  const actions = buildOperatorActions(latestAudit || {});
   if (executionActionRegistry) {
-    const first = actions[0];
     executionActionRegistry.innerHTML = `
-      <span>Lumy status</span>
-      <h4>${escapeHtml(first ? "Przyjąłem akceptację. Działam." : "Czekam na akceptację.")}</h4>
-      <p>${escapeHtml(first ? "Najpierw ogarniam tracking, potem sprawdzam budżet i zapytania. Dam znać na Slacku, gdy będzie gotowe albo gdy coś wymaga decyzji." : "Po akceptacji pokażę tu tylko krótki status, nie osobny dashboard do obsługi.")}</p>
-      <em>Dashboard = historia. Slack = główna interakcja.</em>
+      <span>Status</span>
+      <h4>${escapeHtml(payload.audit_id ? "Fix in progress" : "Waiting for approval")}</h4>
+      <p>${escapeHtml(payload.audit_id ? "Lumy is preparing the approved work." : "Approve a fix to start.")}</p>
     `;
   }
   if (consoleState) consoleState.textContent = `operator model ready for ${payload.audit_id || "mock audit"}`;
@@ -1729,11 +1662,11 @@ function auditReadinessScore(audit, output = {}) {
 }
 
 function auditScoreBand(score) {
-  if (score >= 85) return { key: "ready", label: "Level 5", copy: "Autonomy-ready" };
-  if (score >= 65) return { key: "ready", label: "Level 4", copy: "Operator-ready" };
-  if (score >= 45) return { key: "review", label: "Level 3", copy: "Needs validation" };
-  if (score >= 25) return { key: "weak", label: "Level 2", copy: "Setup first" };
-  return { key: "weak", label: "Level 1", copy: "Not ready" };
+  if (score >= 85) return { key: "ready", label: "Healthy", copy: "Ready for automation" };
+  if (score >= 65) return { key: "ready", label: "Good", copy: "Small fixes needed" };
+  if (score >= 45) return { key: "review", label: "Needs work", copy: "Fix before scaling" };
+  if (score >= 25) return { key: "weak", label: "Poor", copy: "Setup issues found" };
+  return { key: "weak", label: "Critical", copy: "Do not scale yet" };
 }
 
 function renderAuditScorecard(audit, output) {
@@ -2058,7 +1991,6 @@ function renderAudit(audit) {
   renderResultIntegrations();
   renderResultPlan(audit, output);
   renderRepairPlan(output);
-  renderOperatorWorkflowPreview(audit);
 
   tasks.slice(0, 3).forEach((task, index) => {
     if (actionTitleNodes[index]) actionTitleNodes[index].textContent = humanTaskTitle(task.title || `Action ${index + 1}`);
@@ -2442,7 +2374,7 @@ function buildRepairPlanSteps(tasks) {
     : [
       "Use the connected ad data as decision context.",
       "Compare spend, clicks, and conversions against the website event map.",
-      "Keep write actions behind Marek approval.",
+      "Keep write actions behind approval.",
     ];
   const sourceProofDone = missingAdSources.length
     ? "The next audit includes the missing account-backed evidence."
@@ -3061,7 +2993,8 @@ function updateFixSelectionUi() {
   resultPlanList?.querySelectorAll("input[data-fix-issue-id]").forEach((input) => {
     input.checked = selectedFixIssueIds.has(input.dataset.fixIssueId);
   });
-  resultPlanSummary?.querySelector("[data-fix-selected]")?.replaceChildren(document.createTextNode(`${selectedCount} action${selectedCount === 1 ? "" : "s"}`));
+  const visibleTopIssueCount = Math.min(latestFixIssues.length, 3);
+  resultPlanSummary?.querySelector("[data-fix-selected]")?.replaceChildren(document.createTextNode(`${visibleTopIssueCount} ready`));
 }
 
 function renderFixIssueRow(issue = {}) {
@@ -3112,6 +3045,59 @@ function renderFixIssueGroup(groupKey, issues) {
   return details;
 }
 
+function issueBusinessImpact(issue = {}) {
+  const text = `${issue.source || ""} ${issue.section || ""} ${issue.title || ""}`.toLowerCase();
+  if (text.includes("tracking") || text.includes("conversion") || text.includes("gtm") || text.includes("ga4")) {
+    return "You cannot reliably see which ads create real leads or sales.";
+  }
+  if (text.includes("google") || text.includes("search") || text.includes("keyword")) {
+    return "Budget can keep going to low-intent traffic.";
+  }
+  if (text.includes("meta") || text.includes("creative") || text.includes("campaign")) {
+    return "The account may spend without a clear business signal.";
+  }
+  if (text.includes("website") || text.includes("landing") || text.includes("cta")) {
+    return "People may drop before they convert.";
+  }
+  return "This can waste budget or hide the next best move.";
+}
+
+function issueFixAction(issue = {}) {
+  const next = cleanFixText(issue.next || issue.detail || "");
+  if (next) return next;
+  return "Lumy will prepare the fix, ask for approval, and keep external changes gated.";
+}
+
+function renderTopIssueCard(issue = {}, index = 0) {
+  const card = document.createElement("article");
+  const number = document.createElement("span");
+  const body = document.createElement("div");
+  const title = document.createElement("strong");
+  const impact = document.createElement("p");
+  const action = document.createElement("p");
+  const button = document.createElement("button");
+  card.className = "top-issue-card";
+  card.dataset.status = issue.status || "review";
+  number.textContent = String(index + 1).padStart(2, "0");
+  title.textContent = cleanFixText(issue.title || "Issue to fix");
+  impact.innerHTML = `<b>Impact:</b> ${escapeHtml(issueBusinessImpact(issue))}`;
+  action.innerHTML = `<b>Lumy will:</b> ${escapeHtml(issueFixAction(issue))}`;
+  button.className = "primary-action compact";
+  button.type = "button";
+  button.textContent = "Fix this";
+  button.addEventListener("click", () => {
+    selectedFixIssueIds = new Set([issue.id]);
+    approvePlan(button).catch((error) => showToast(error.message));
+  });
+  body.appendChild(title);
+  body.appendChild(impact);
+  body.appendChild(action);
+  card.appendChild(number);
+  card.appendChild(body);
+  card.appendChild(button);
+  return card;
+}
+
 function renderResultPlan(audit, output = {}) {
   if (!resultPlanList || !resultPlanSummary) return;
   latestFixIssues = collectFixIssues(audit);
@@ -3120,20 +3106,20 @@ function renderResultPlan(audit, output = {}) {
     selectedFixIssueIds = new Set(recommendedFixIssueIds(audit, latestFixIssues));
   }
 
-  if (resultPlanTitle) resultPlanTitle.textContent = "Lumy has the next move.";
-  if (resultPlanCopy) resultPlanCopy.textContent = "One short recommendation, one approval, then Lumi handles the work and reports back in Slack.";
+  if (resultPlanTitle) resultPlanTitle.textContent = "Fix the biggest issues first";
+  if (resultPlanCopy) resultPlanCopy.textContent = "Start with the three problems most likely to waste budget or block good decisions.";
   if (auditNextActionCopy) {
-    auditNextActionCopy.textContent = `${latestFixIssues.length} check${latestFixIssues.length === 1 ? "" : "s"} can become approval-ready operator actions.`;
+    auditNextActionCopy.textContent = `${latestFixIssues.length} check${latestFixIssues.length === 1 ? "" : "s"} need attention. Start with the top issues.`;
   }
 
   resultPlanSummary.innerHTML = "";
-  const selectedCount = latestFixIssues.filter((issue) => selectedFixIssueIds.has(issue.id)).length;
+  const topIssues = latestFixIssues.slice(0, 3);
   const card = document.createElement("div");
   const label = document.createElement("span");
   const value = document.createElement("strong");
   card.className = "result-plan-summary-item";
-  label.textContent = "Ready to run";
-  value.textContent = `${selectedCount || latestFixIssues.length || 1} action${(selectedCount || latestFixIssues.length || 1) === 1 ? "" : "s"}`;
+  label.textContent = "Top issues";
+  value.textContent = `${topIssues.length || latestFixIssues.length || 0} ready`;
   value.dataset.fixSelected = "true";
   card.appendChild(label);
   card.appendChild(value);
@@ -3147,15 +3133,8 @@ function renderResultPlan(audit, output = {}) {
     empty.textContent = "No operator actions needed from the current audit.";
     resultPlanList.appendChild(empty);
   } else {
-    const groups = new Map();
-    latestFixIssues.forEach((issue) => {
-      const key = `${issue.source} / ${issue.section}`;
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key).push(issue);
-    });
-    groups.forEach((issues, key) => resultPlanList.appendChild(renderFixIssueGroup(key, issues)));
+    topIssues.forEach((issue, index) => resultPlanList.appendChild(renderTopIssueCard(issue, index)));
   }
-  renderOperatorWorkflowPreview(audit);
   updatePlanApprovalGate();
   updateFixSelectionUi();
 }
@@ -3437,15 +3416,15 @@ function renderExecution(payload) {
 
   if (roadmapBoardCopy) {
     roadmapBoardCopy.textContent = slackDone
-      ? "Slack update sent. Details are saved here only as history."
-      : "Lumy is running the work and will report back in Slack-style updates.";
+      ? "Slack update sent."
+      : "Lumy is preparing the approved work.";
   }
 
   if (executionLabel) executionLabel.textContent = "Operator active";
   if (executionHeroTitle) executionHeroTitle.textContent = "Lumy is running the account workflow.";
   if (executionTitle) executionTitle.textContent = "Approval and execution log";
   if (executionCopy) {
-    executionCopy.textContent = "The dashboard is no longer the main surface. Lumi acts, asks only when needed, and leaves the audit trail here.";
+    executionCopy.textContent = "Approved fixes and status.";
   }
   if (consoleState) consoleState.textContent = slackDone ? "slack sent" : "approved";
   addActivity(slackDone ? "Operator log created and Slack update sent." : "Operator log created.", "done");

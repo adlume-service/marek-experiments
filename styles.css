@@ -6199,6 +6199,63 @@ body[data-screen="implementation"] .focused-log {
   line-height: 1.35;
 }
 
+.top-issue-list {
+  display: grid;
+  gap: 10px;
+}
+
+.top-issue-card {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.top-issue-card[data-status="fail"] {
+  border-color: rgba(255, 107, 95, 0.2);
+}
+
+.top-issue-card > span {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  color: var(--chartreuse);
+  background: rgba(134, 255, 29, 0.09);
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.top-issue-card strong {
+  display: block;
+  color: var(--white);
+  font-size: 16px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.top-issue-card p {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.top-issue-card p b {
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.top-issue-card .primary-action {
+  min-width: 96px;
+}
+
 .operator-wow-card {
   display: grid;
   gap: 10px;
@@ -8284,6 +8341,15 @@ body[data-screen="implementation"] .focused-log {
 
   .fix-issue-row {
     grid-template-columns: 24px minmax(0, 1fr);
+  }
+
+  .top-issue-card {
+    grid-template-columns: 32px minmax(0, 1fr);
+  }
+
+  .top-issue-card .primary-action {
+    grid-column: 2;
+    justify-self: start;
   }
 
   .fix-issue-status {

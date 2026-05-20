@@ -185,8 +185,8 @@
               <em>Findings</em>
             </button>
             <button class="result-nav-item" type="button" data-result-view="plan">
-              <span>Actions</span>
-              <em>Approvals</em>
+              <span>Fixes</span>
+              <em>Top issues</em>
             </button>
             <button class="result-nav-item" type="button" data-result-view="integrations">
               <span>Integrations</span>
@@ -257,61 +257,30 @@
             </div>
 
             <div class="result-view" data-result-panel="plan" hidden>
-              <section class="result-plan-card" aria-label="Operator action queue">
+              <section class="result-plan-card" aria-label="Top issues">
                 <div class="result-plan-head">
                   <div>
-                    <span>Operator inbox</span>
+                    <span>Top issues</span>
                     <h3 id="result-plan-title">Waiting for audit</h3>
-                    <p id="result-plan-copy">Run an operator check to see the next move.</p>
+                    <p id="result-plan-copy">Run an audit to see what Lumy can fix first.</p>
                   </div>
                 </div>
                 <div class="result-plan-summary compact" id="result-plan-summary">
                   <p>No actions yet.</p>
                 </div>
-                <section class="operator-wow-card" id="operator-action-preview" aria-label="Lumy recommendation">
-                  <span>Lumy on Slack</span>
-                  <h4>Run an audit first.</h4>
-                  <p>Lumy will send one clear recommendation and ask only for the approval needed to move work forward.</p>
-                </section>
                 <div class="fix-queue-controls" id="fix-queue-controls" hidden>
                   <button class="secondary-action compact" id="fix-select-all-button" type="button">Select all</button>
                   <button class="secondary-action compact" id="fix-clear-selection-button" type="button">Clear all</button>
                 </div>
-                <details class="operator-detail-drawer">
-                  <summary>Details for Marek</summary>
-                  <div class="roadmap-accordion-list result-plan-list" id="result-plan-list">
-                    <details class="roadmap-accordion" open>
-                      <summary>
-                        <span class="plan-step-badge">01</span>
-                        <div>
-                          <strong>Run an audit first</strong>
-                          <em>Build operator actions from the scorecard.</em>
-                        </div>
-                        <span class="plan-step-effort">--</span>
-                      </summary>
-                      <div class="roadmap-accordion-body">
-                        <p>Build operator actions from the scorecard.</p>
-                      </div>
-                    </details>
-                  </div>
-                </details>
-                <div class="plan-comms-card minimal" id="plan-comms-card">
-                  <div>
-                    <span>Slack-first</span>
-                    <strong>Lumy should handle this in chat.</strong>
-                    <p>The dashboard is only the fallback view for details and approval history.</p>
-                  </div>
-                  <div class="plan-comms-actions">
-                    <button class="secondary-action compact" id="plan-slack-button" type="button">Connect Slack</button>
-                  </div>
-                </div>
-                <div class="plan-approval-gate">
-                  <div>
-                    <span>Approval gate</span>
-                    <strong>Let Lumy move this forward.</strong>
-                    <p id="roadmap-next-copy">Approve once. Lumy prepares the work, schedules the recurring checks, and reports back in plain language.</p>
-                  </div>
-                  <button class="secondary-action" id="roadmap-next-button" type="button">Approve actions</button>
+                <div class="top-issue-list result-plan-list" id="result-plan-list">
+                  <article class="top-issue-card">
+                    <span>01</span>
+                    <div>
+                      <strong>Run an audit first</strong>
+                      <p>Lumy will show the three fixes worth doing first.</p>
+                    </div>
+                    <button class="primary-action compact" type="button" disabled>Fix this</button>
+                  </article>
                 </div>
               </section>
             </div>
@@ -405,7 +374,7 @@
               <div>
                 <span class="section-label" id="execution-label">Operator active</span>
                 <h1 id="execution-hero-title">Lumy is running the account workflow.</h1>
-                <p id="execution-copy">Lumi is handling the work. This screen is only the audit trail.</p>
+                <p id="execution-copy">Approved fixes and status.</p>
               </div>
               <button class="secondary-action" id="edit-plan-button" type="button">Back to actions</button>
             </header>
@@ -415,13 +384,13 @@
                 <div>
                   <span>Operator cockpit</span>
                   <h2 id="execution-title">Approval and execution log</h2>
-                  <p id="roadmap-board-copy">Lumy reports what happened. The dashboard only keeps the audit trail.</p>
+                  <p id="roadmap-board-copy">Track approved fixes here.</p>
                 </div>
                 <button class="secondary-action compact" id="run-watch-button" type="button">Check now</button>
               </div>
               <div class="lumy-work-note" aria-label="Lumy operating rules">
                 <span>How Lumy works</span>
-                <p>External changes still wait for approval, but the user should experience this as one simple conversation.</p>
+                <p>External account changes still require approval.</p>
               </div>
               <section class="operator-wow-card execution" id="execution-action-registry" aria-label="Lumy status">
                 <span>Lumy status</span>
