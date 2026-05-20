@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-05-20 - Local: audit loading hang guard
+
+- Added hard timeouts around website enrichment, screenshot capture, provider evidence, LLM audit generation, and the frontend audit request.
+- Disabled browser screenshot capture by default in the local MVP runtime; it now uses the existing SVG fallback unless `ENABLE_BROWSER_SCREENSHOT=true`.
+- Verified `https://adlume.co` site audit returns successfully instead of freezing on the loading screen.
+- Local only: no Cloud Run deploy, no Slack send, no provider mutation, and no ad/tracking account write.
+
 ## 2026-05-20 - Local: Slack-first Lumy communication
 
 - Reframed Lumy's Slack messages around one main issue, business impact, one next step, and approval safety.

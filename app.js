@@ -6,6 +6,8 @@ const screens = {
   implementation: document.querySelector("#implementation-screen"),
 };
 
+const AUDIT_REQUEST_TIMEOUT_MS = 45000;
+
 const form = document.querySelector("#intake-form");
 const websiteUrlInput = document.querySelector("#website-url");
 const auditToolCards = document.querySelectorAll(".audit-tool-card");
@@ -2040,21 +2042,33 @@ async function downloadAuditPdf() {
 
 async function runAudit(mode = "site") {
   const url = websiteUrlInput.value.trim();
-  const response = await fetch("/api/audit/run", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      url,
-      mode,
-      selected_sources: selectedStarterToolsPayload(),
-      notify_slack: true,
-    }),
-  });
-  const payload = await response.json();
-  if (!response.ok) throw new Error(payload.error || `Audit failed with ${response.status}`);
-  renderAudit(payload);
-  setResultView("audit");
-  return payload;
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), AUDIT_REQUEST_TIMEOUT_MS);
+  try {
+    const response = await fetch("/api/audit/run", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal: controller.signal,
+      body: JSON.stringify({
+        url,
+        mode,
+        selected_sources: selectedStarterToolsPayload(),
+        notify_slack: true,
+      }),
+    });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.error || `Audit failed with ${response.status}`);
+    renderAudit(payload);
+    setResultView("audit");
+    return payload;
+  } catch (error) {
+    if (error.name === "AbortError") {
+      throw new Error("Audit timed out. Try again or start with a simpler website scan.");
+    }
+    throw error;
+  } finally {
+    window.clearTimeout(timeout);
+  }
 }
 
 async function loadHealth() {

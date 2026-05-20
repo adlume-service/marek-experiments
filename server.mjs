@@ -90,6 +90,13 @@ const TASK_BOARD_STATUS_BY_ACTION = {
 const LLM_PROVIDER = (process.env.LUMY_LLM_PROVIDER || "auto").toLowerCase();
 const OPENAI_MODEL = process.env.OPENAI_MODEL || (LLM_PROVIDER === "openai" && process.env.LUMY_MODEL) || "gpt-4.1-mini";
 const ANTHROPIC_MODEL = process.env.ANTHROPIC_MODEL || (LLM_PROVIDER === "anthropic" && process.env.LUMY_MODEL) || "claude-3-5-haiku-20241022";
+const WEBSITE_FETCH_TIMEOUT_MS = Number(process.env.WEBSITE_FETCH_TIMEOUT_MS || 20000);
+const WEBSITE_SCRIPT_ENRICHMENT_TIMEOUT_MS = Number(process.env.WEBSITE_SCRIPT_ENRICHMENT_TIMEOUT_MS || 5000);
+const WEBSITE_SCRIPT_FETCH_TIMEOUT_MS = Number(process.env.WEBSITE_SCRIPT_FETCH_TIMEOUT_MS || 1500);
+const SCREENSHOT_TIMEOUT_MS = Number(process.env.SCREENSHOT_TIMEOUT_MS || 10000);
+const PROVIDER_EVIDENCE_TIMEOUT_MS = Number(process.env.PROVIDER_EVIDENCE_TIMEOUT_MS || 10000);
+const AUDIT_LLM_TIMEOUT_MS = Number(process.env.AUDIT_LLM_TIMEOUT_MS || 15000);
+const ENABLE_BROWSER_SCREENSHOT = process.env.ENABLE_BROWSER_SCREENSHOT === "true";
 const DEMO_ACCESS_TOKEN = (process.env.DEMO_ACCESS_TOKEN || "").trim();
 const DEMO_ACCESS_HASH = DEMO_ACCESS_TOKEN
   ? crypto.createHash("sha256").update(DEMO_ACCESS_TOKEN).digest("hex")
@@ -117,6 +124,16 @@ const SLACK_BOT_SCOPES = [
   "im:history",
   "im:write",
 ];
+
+function withTimeout(promise, timeoutMs, message) {
+  let timer;
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(message)), timeoutMs);
+    }),
+  ]).finally(() => clearTimeout(timer));
+}
 
 let auditTaskCatalogCache = null;
 
@@ -2033,22 +2050,25 @@ function ctaCandidatesFromText(text) {
 
 async function enrichSignalsFromScripts(baseUrl, html, signals) {
   const origin = new URL(baseUrl).origin;
+  const deadline = Date.now() + WEBSITE_SCRIPT_ENRICHMENT_TIMEOUT_MS;
   const queue = matchAll(html, /<script[^>]+src=["']([^"']+)["']/gi, 10)
     .filter((src) => (src.startsWith("/") || src.startsWith(origin)))
     .filter((src) => !src.includes("/@vite/") && !src.includes("/node_modules/"));
   const seen = new Set();
   const extracted = [];
 
-  while (queue.length && seen.size < 18) {
+  while (queue.length && seen.size < 10 && Date.now() < deadline) {
     const src = queue.shift();
     const absolute = new URL(src, origin).toString();
     if (seen.has(absolute)) continue;
     seen.add(absolute);
+    const remainingMs = deadline - Date.now();
+    if (remainingMs < 500) break;
 
     try {
-      const response = await fetch(absolute, { signal: AbortSignal.timeout(8000) });
+      const response = await fetch(absolute, { signal: AbortSignal.timeout(Math.min(WEBSITE_SCRIPT_FETCH_TIMEOUT_MS, remainingMs)) });
       if (!response.ok) continue;
-      const js = await response.text();
+      const js = await withTimeout(response.text(), Math.min(WEBSITE_SCRIPT_FETCH_TIMEOUT_MS, remainingMs), "Script body read timed out.");
       const sourceMapText = sourceMapTextFromJs(js);
       const humanSourceText = sourceMapText ? humanTextFromSource(sourceMapText) : "";
       const text = [humanSourceText, readableStringsFromJs(js), jsxChildrenStringsFromJs(js)].filter(Boolean).join("\n");
@@ -2168,15 +2188,18 @@ async function captureScreenshot(url, auditId) {
   const absolutePath = path.join(SCREENSHOT_DIR, fileName);
   const publicPath = `/demo/state/screenshots/${fileName}`;
   await mkdir(SCREENSHOT_DIR, { recursive: true });
+  if (!ENABLE_BROWSER_SCREENSHOT) {
+    return writeFallbackScreenshot(url, auditId, "Browser capture disabled for fast MVP runtime.");
+  }
 
   let browser;
   try {
     const { chromium } = await import("playwright");
-    browser = await chromium.launch({ headless: true });
+    browser = await chromium.launch({ headless: true, timeout: Math.min(SCREENSHOT_TIMEOUT_MS, 8000) });
     const page = await browser.newPage({ viewport: { width: 1440, height: 1100 } });
-    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 20000 });
+    await page.goto(url, { waitUntil: "domcontentloaded", timeout: Math.min(SCREENSHOT_TIMEOUT_MS, 8000) });
     await page.screenshot({ path: absolutePath, fullPage: false });
-    const visibleText = await page.locator("body").innerText({ timeout: 3000 }).catch(() => "");
+    const visibleText = await page.locator("body").innerText({ timeout: 1000 }).catch(() => "");
     return { status: "captured", path: publicPath, visibleText: visibleText.slice(0, 5000) };
   } catch (error) {
     const shortError = String(error.message || error).split("\n")[0].slice(0, 220);
@@ -3706,6 +3729,7 @@ async function runOpenAiAudit(input) {
       "Content-Type": "application/json",
       "Authorization": `Bearer ${process.env.OPENAI_API_KEY}`,
     },
+    signal: AbortSignal.timeout(AUDIT_LLM_TIMEOUT_MS),
     body: JSON.stringify({
       model: OPENAI_MODEL,
       input: auditPrompt(input),
@@ -3873,8 +3897,12 @@ async function createAudit(urlInput, options = {}) {
   const tester = options.req && selfServiceConnectEnabled(options.req)
     ? ensureTesterContext(options.req, options.res || null)
     : null;
-  const website = await fetchWebsite(url);
-  const screenshot = await captureScreenshot(website.finalUrl, auditId);
+  const website = await withTimeout(fetchWebsite(url), WEBSITE_FETCH_TIMEOUT_MS, "Website scan timed out.");
+  const screenshot = await withTimeout(
+    captureScreenshot(website.finalUrl, auditId),
+    SCREENSHOT_TIMEOUT_MS,
+    "Screenshot capture timed out.",
+  ).catch((error) => writeFallbackScreenshot(website.finalUrl, auditId, error.message));
   const providerClients = buildAdsProviderClients(process.env);
   const providerEnv = { ...process.env };
   if (tester) {
@@ -3887,11 +3915,16 @@ async function createAudit(urlInput, options = {}) {
       providerEnv.LUMY_META_ADS_CURRENCY = metaConnection.selected_account.currency || providerEnv.LUMY_META_ADS_CURRENCY || "";
     }
   }
-  const providerEvidence = await collectProviderEvidence({
+  const providerEvidence = await withTimeout(collectProviderEvidence({
     ...normalizedOptions,
     provider_clients: providerClients,
     self_service_connect: Boolean(tester),
-  }, providerEnv);
+  }, providerEnv), PROVIDER_EVIDENCE_TIMEOUT_MS, "Provider evidence timed out.").catch(() => ({
+    status: "timeout",
+    available_sources: [],
+    missing_sources: normalizedOptions.selected_sources || [],
+    items: [],
+  }));
   const auditOptions = {
     ...normalizedOptions,
     provider_data_status: providerEvidence.status,
@@ -3902,7 +3935,7 @@ async function createAudit(urlInput, options = {}) {
   let auditOutput;
   let llmError = null;
   try {
-    auditOutput = await runLlmAudit(llmInput);
+    auditOutput = await withTimeout(runLlmAudit(llmInput), AUDIT_LLM_TIMEOUT_MS + 1000, "LLM audit timed out.");
   } catch (error) {
     llmError = error.message;
   }
