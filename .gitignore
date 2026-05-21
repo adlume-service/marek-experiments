@@ -1,18 +1,18 @@
+# Next.js
+.next/
+out/
+
+# Dependencies
 node_modules/
-.DS_Store
-__pycache__/
-*.pyc
+
+# Local env
 .env
 .env.local
+.env.*.local
+
+# Local state
+demo/state/
 .credentials/
-.gcloud-config/
-demo/state/latest_audit.json
-demo/state/latest_approval.json
-demo/state/latest_pilot_review.json
-demo/state/*.jsonl
-demo/state/audits/
-demo/state/approvals/
-demo/state/contexts/
-demo/state/pilot_reviews/
-demo/state/tasks/
-demo/state/screenshots/
+
+# OS
+.DS_Store

@@ -2,19 +2,29 @@
   "name": "adlume-vision-mvp",
   "version": "0.1.0",
   "private": true,
-  "type": "module",
   "scripts": {
-    "dev": "node server.mjs",
-    "dev:flyweel": "node scripts/dev_with_flyweel_env.mjs",
-    "start": "node server.mjs",
-    "slack": "node server.mjs --slack",
-    "smoke:a-z": "node scripts/smoke_a_to_z.mjs",
-    "pilot:audit": "node scripts/pilot_audit_run.mjs",
-    "check": "node --check server.mjs && node --check app.js && node --check pilot-quality.mjs && node --check scripts/flyweel_mcp_bridge.mjs && node --check scripts/smoke_a_to_z.mjs && node --check scripts/pilot_audit_run.mjs && node --check scripts/import_audit_task_catalog.mjs && node --test tests/*.test.mjs"
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "legacy:dev": "node server.mjs",
+    "legacy:flyweel": "node scripts/dev_with_flyweel_env.mjs"
   },
   "dependencies": {
-    "@google-cloud/firestore": "^8.5.0",
-    "@slack/bolt": "^4.6.0",
-    "playwright": "^1.57.0"
+    "next": "^15.3.2",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "clsx": "^2.1.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "typescript": "^5",
+    "tailwindcss": "^4.1.0",
+    "@tailwindcss/postcss": "^4.1.0",
+    "postcss": "^8.5.3",
+    "eslint": "^9",
+    "eslint-config-next": "^15.3.2"
   }
 }
