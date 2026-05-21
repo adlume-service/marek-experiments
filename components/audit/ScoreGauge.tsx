@@ -17,10 +17,13 @@ export default function ScoreGauge({ score, size = 88 }: Props) {
       aria-label={`Score: ${score ?? "not connected"} — ${label}`}
     >
       <div className="score-gauge-inner">
-        <strong style={{ fontSize: size > 72 ? "1.375rem" : "1rem", fontWeight: 700, display: "block", lineHeight: 1 }}>
+        <strong
+          style={{ fontSize: size > 72 ? "1.375rem" : "1rem" }}
+          className="block font-bold leading-none text-primary-two"
+        >
           {score !== null ? score : "--"}
         </strong>
-        <span style={{ fontSize: "0.625rem", color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.04em" }}>
+        <span className="text-[0.625rem] text-muted uppercase tracking-[0.04em]">
           {label}
         </span>
       </div>

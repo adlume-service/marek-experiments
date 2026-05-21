@@ -15,10 +15,10 @@ export default async function AuditPage({ params }: Props) {
   if (!audit) notFound();
 
   return (
-    <div className="app-shell">
+    <div className="relative overflow-hidden min-h-screen px-[clamp(16px,3.5vw,52px)] pt-7 pb-[42px]">
       <BrandScene />
       <Header />
-      <main>
+      <main className="relative z-[1]">
         <AuditWorkbench audit={audit} />
       </main>
     </div>

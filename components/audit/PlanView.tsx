@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { cn } from "@/lib/utils";
 import type { AuditTask } from "@/lib/types";
 
 interface Props {
@@ -9,13 +10,13 @@ interface Props {
 }
 
 const WORKFLOW = [
-  { n: "01", title: "Select", desc: "Choose the checks Lumy should work on." },
+  { n: "01", title: "Select",  desc: "Choose the checks Lumy should work on." },
   { n: "02", title: "Approve", desc: "Create safe tasks and local artifacts." },
   { n: "03", title: "Prepare", desc: "Lumy drafts checklists and follow-up work." },
-  { n: "04", title: "Review", desc: "You decide what gets marked done or blocked." },
+  { n: "04", title: "Review",  desc: "You decide what gets marked done or blocked." },
 ];
 
-export default function PlanView({ tasks, auditId }: Props) {
+export default function PlanView({ tasks, auditId: _auditId }: Props) {
   const [selected, setSelected] = useState<Set<string>>(new Set(tasks.map((t) => t.id)));
   const [approved, setApproved] = useState(false);
   const [approving, setApproving] = useState(false);
@@ -38,25 +39,30 @@ export default function PlanView({ tasks, auditId }: Props) {
   const selectedTasks = tasks.filter((t) => selected.has(t.id));
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+    <div className="flex flex-col gap-4">
       {/* Workflow strip */}
-      <div style={{ display: "flex", gap: 8 }}>
+      <div className="grid gap-[10px]" style={{ gridTemplateColumns: "repeat(4,minmax(0,1fr))" }}>
         {WORKFLOW.map((step, i) => (
           <div
             key={step.n}
-            className={`workflow-step${i === (approved ? 3 : 0) ? " active" : ""}`}
+            className={cn(
+              "min-w-0 p-3 border rounded-xl",
+              i === (approved ? 3 : 0)
+                ? "border-primary-three/[0.28] bg-primary-three/[0.065]"
+                : "border-white/[0.1] bg-white/[0.035]"
+            )}
           >
-            <span style={{ fontSize: "0.6875rem", color: "var(--muted-2)", display: "block", marginBottom: 4 }}>{step.n}</span>
-            <strong style={{ fontSize: "0.8125rem", display: "block", marginBottom: 4 }}>{step.title}</strong>
-            <p style={{ margin: 0, fontSize: "0.75rem", color: "var(--muted)" }}>{step.desc}</p>
+            <span className="block min-w-0 overflow-wrap-anywhere text-primary-three text-[11px] font-[900]">{step.n}</span>
+            <strong className="block min-w-0 overflow-wrap-anywhere mt-[5px] text-primary-two text-[14px] leading-[1.1]">{step.title}</strong>
+            <p className="m-0 mt-[5px] min-w-0 overflow-wrap-anywhere text-muted text-[12px] leading-[1.35]">{step.desc}</p>
           </div>
         ))}
       </div>
 
       {/* Task list */}
-      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <div className="flex flex-col gap-2">
         {tasks.length === 0 ? (
-          <p style={{ color: "var(--muted-2)", fontSize: "0.875rem" }}>No tasks generated — all checks passed.</p>
+          <p className="text-muted-2 text-[0.875rem]">No tasks generated — all checks passed.</p>
         ) : (
           tasks.map((task, i) => {
             const isSelected = selected.has(task.id);
@@ -64,55 +70,35 @@ export default function PlanView({ tasks, auditId }: Props) {
               <details
                 key={task.id}
                 open={i === 0}
-                style={{
-                  background: isSelected ? "var(--green-glass)" : "var(--glass)",
-                  border: `1px solid ${isSelected ? "rgba(134,255,29,0.3)" : "var(--soft-line)"}`,
-                  borderRadius: 12,
-                  overflow: "hidden",
-                  transition: "border-color 0.15s",
-                }}
+                className={cn(
+                  "rounded-xl overflow-hidden transition-colors",
+                  isSelected
+                    ? "bg-[var(--green-glass)] border border-primary-three/[0.3]"
+                    : "bg-[var(--glass)] border border-[var(--soft-line)]"
+                )}
               >
-                <summary
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 12,
-                    padding: "14px 16px",
-                    cursor: "pointer",
-                    listStyle: "none",
-                  }}
-                >
+                <summary className="flex items-center gap-3 px-4 py-[14px] cursor-pointer list-none [&::-webkit-details-marker]:hidden">
                   <input
                     type="checkbox"
                     checked={isSelected}
                     onChange={() => toggle(task.id)}
                     onClick={(e) => e.stopPropagation()}
-                    style={{ accentColor: "var(--chartreuse)", width: 16, height: 16, flexShrink: 0, cursor: "pointer" }}
+                    className="w-4 h-4 flex-shrink-0 cursor-pointer accent-primary-three"
                   />
-                  <span
-                    style={{
-                      fontSize: "0.6875rem",
-                      fontWeight: 600,
-                      padding: "2px 8px",
-                      borderRadius: 6,
-                      background: "rgba(134,255,29,0.12)",
-                      color: "var(--chartreuse)",
-                      flexShrink: 0,
-                    }}
-                  >
+                  <span className="text-[0.6875rem] font-[600] px-2 py-[2px] rounded-[6px] bg-primary-three/[0.12] text-primary-three flex-shrink-0">
                     {task.id}
                   </span>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <strong style={{ fontSize: "0.875rem", display: "block" }}>{task.title}</strong>
+                  <div className="flex-1 min-w-0">
+                    <strong className="block text-[0.875rem]">{task.title}</strong>
                   </div>
-                  <span style={{ fontSize: "0.75rem", color: "var(--muted-2)", flexShrink: 0 }}>{task.effort}</span>
+                  <span className="text-[0.75rem] text-muted-2 flex-shrink-0">{task.effort}</span>
                 </summary>
-                <div style={{ padding: "0 16px 14px 16px", borderTop: "1px solid var(--soft-line)" }}>
-                  <p style={{ margin: "10px 0 4px", fontSize: "0.8125rem", color: "var(--muted)" }}>
-                    <strong style={{ color: "var(--muted)" }}>Why: </strong>{task.why}
+                <div className="px-4 pb-[14px] border-t border-[var(--soft-line)]">
+                  <p className="mt-[10px] mb-1 text-[0.8125rem] text-muted">
+                    <strong className="text-muted">Why: </strong>{task.why}
                   </p>
-                  <p style={{ margin: 0, fontSize: "0.8125rem", color: "var(--muted)" }}>
-                    <strong style={{ color: "var(--muted)" }}>Outcome: </strong>{task.outcome}
+                  <p className="m-0 text-[0.8125rem] text-muted">
+                    <strong className="text-muted">Outcome: </strong>{task.outcome}
                   </p>
                 </div>
               </details>
@@ -123,59 +109,35 @@ export default function PlanView({ tasks, auditId }: Props) {
 
       {/* Approval gate */}
       {!approved ? (
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            padding: "16px",
-            background: "var(--glass-strong)",
-            border: "1px solid var(--line)",
-            borderRadius: 12,
-          }}
-        >
+        <div className="flex justify-between items-center gap-4 p-4 border border-[var(--line)] rounded-xl bg-[var(--glass-strong)] backdrop-blur-[16px]">
           <div>
-            <span style={{ fontSize: "0.6875rem", textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--muted-2)" }}>
-              Approval gate
-            </span>
-            <strong style={{ display: "block", marginTop: 2 }}>
-              {selectedTasks.length === 0 ? "Select fixes to approve" : `Approve ${selectedTasks.length} fix${selectedTasks.length === 1 ? "" : "es"}`}
+            <span className="text-[0.6875rem] uppercase tracking-[0.06em] text-muted-2">Approval gate</span>
+            <strong className="block mt-[2px]">
+              {selectedTasks.length === 0
+                ? "Select fixes to approve"
+                : `Approve ${selectedTasks.length} fix${selectedTasks.length === 1 ? "" : "es"}`}
             </strong>
-            <p style={{ margin: "2px 0 0", fontSize: "0.8125rem", color: "var(--muted)" }}>
+            <p className="mt-[2px] mb-0 text-[0.8125rem] text-muted">
               Creates a task board and local artifacts. No ad account writes.
             </p>
           </div>
           <button
             onClick={handleApprove}
             disabled={selectedTasks.length === 0 || approving}
-            style={{
-              padding: "10px 20px",
-              borderRadius: 8,
-              background: selectedTasks.length > 0 ? "var(--chartreuse)" : "var(--glass)",
-              color: selectedTasks.length > 0 ? "#111" : "var(--muted-2)",
-              fontWeight: 600,
-              fontSize: "0.875rem",
-              border: "none",
-              cursor: selectedTasks.length > 0 ? "pointer" : "not-allowed",
-              transition: "background 0.15s",
-              flexShrink: 0,
-            }}
+            className={cn(
+              "flex-shrink-0 px-5 py-[10px] rounded-lg text-[0.875rem] font-[600] border-0 transition-colors",
+              selectedTasks.length > 0
+                ? "bg-primary-three text-surface cursor-pointer hover:bg-primary-three/90"
+                : "bg-[var(--glass)] text-muted-2 cursor-not-allowed"
+            )}
           >
             {approving ? "Approving…" : "Approve fixes"}
           </button>
         </div>
       ) : (
-        <div
-          style={{
-            padding: "16px",
-            background: "var(--green-glass)",
-            border: "1px solid rgba(134,255,29,0.3)",
-            borderRadius: 12,
-            textAlign: "center",
-          }}
-        >
-          <strong style={{ color: "var(--chartreuse)" }}>Plan approved</strong>
-          <p style={{ margin: "4px 0 0", fontSize: "0.8125rem", color: "var(--muted)" }}>
+        <div className="p-4 border border-primary-three/[0.3] rounded-xl bg-[var(--green-glass)] text-center">
+          <strong className="text-primary-three">Plan approved</strong>
+          <p className="mt-1 mb-0 text-[0.8125rem] text-muted">
             {selectedTasks.length} task{selectedTasks.length === 1 ? "" : "s"} queued. No ad account changes made.
           </p>
         </div>

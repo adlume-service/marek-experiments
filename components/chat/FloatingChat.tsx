@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import { cn } from "@/lib/utils";
 import type { ChatMessage } from "@/lib/types";
 
 const QUICK_PROMPTS = [
-  { label: "First fix?", prompt: "What should I fix first?" },
+  { label: "First fix?",    prompt: "What should I fix first?" },
   { label: "Missing data?", prompt: "What data is missing?" },
   { label: "Budget ready?", prompt: "Can I make budget decisions from this audit?" },
 ];
@@ -37,138 +38,84 @@ export default function FloatingChat() {
       Object.entries(CANNED).find(([k]) => key.includes(k.split(" ").slice(0, 4).join(" ")))?.[1] ??
       "Good question. Connect your ad accounts first to give me enough data to answer that with confidence.";
 
-    const lumyMsg: ChatMessage = { role: "lumy", content: reply, timestamp: new Date().toISOString() };
-    setMessages((prev) => [...prev, userMsg, lumyMsg]);
+    setMessages((prev) => [...prev, userMsg, { role: "lumy", content: reply, timestamp: new Date().toISOString() }]);
     setInput("");
   }
 
   return (
     <div
-      style={{
-        position: "fixed",
-        bottom: 24,
-        right: 24,
-        zIndex: 100,
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "flex-end",
-        gap: 10,
-      }}
+      className="fixed bottom-6 right-6 z-[100] flex flex-col items-end gap-[10px]"
       aria-live="polite"
     >
       {open && (
         <aside
-          style={{
-            width: 340,
-            background: "var(--night-2)",
-            border: "1px solid var(--line)",
-            borderRadius: 16,
-            boxShadow: "var(--shadow)",
-            display: "flex",
-            flexDirection: "column",
-            overflow: "hidden",
-          }}
+          className="w-[340px] border border-[var(--line)] rounded-2xl bg-surface-2 shadow-panel flex flex-col overflow-hidden"
           aria-label="Ask Lumy"
+          id="floating-chat-panel"
         >
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              padding: "14px 16px",
-              borderBottom: "1px solid var(--soft-line)",
-            }}
-          >
+          {/* Header */}
+          <div className="flex justify-between items-center px-4 py-[14px] border-b border-[var(--soft-line)]">
             <div>
-              <span style={{ fontSize: "0.6875rem", color: "var(--muted-2)" }}>Discuss</span>
-              <strong style={{ display: "block", fontSize: "0.9375rem" }}>Ask Lumy</strong>
+              <span className="text-[0.6875rem] text-muted-2">Discuss</span>
+              <strong className="block text-[0.9375rem]">Ask Lumy</strong>
             </div>
             <button
               onClick={() => setOpen(false)}
               aria-label="Close chat"
-              style={{ background: "none", border: "none", color: "var(--muted)", fontSize: "0.875rem", padding: "4px 8px" }}
+              className="bg-transparent border-0 text-muted text-[0.875rem] px-2 py-1 cursor-pointer hover:text-primary-two transition-colors"
             >
               Close
             </button>
           </div>
 
-          <div style={{ display: "flex", gap: 6, padding: "10px 14px", flexWrap: "wrap" }}>
+          {/* Quick prompts */}
+          <div className="flex gap-[6px] px-[14px] py-[10px] flex-wrap">
             {QUICK_PROMPTS.map((qp) => (
               <button
                 key={qp.label}
                 type="button"
                 onClick={() => sendMessage(qp.prompt)}
-                style={{
-                  padding: "4px 10px",
-                  borderRadius: 20,
-                  fontSize: "0.75rem",
-                  background: "var(--glass)",
-                  border: "1px solid var(--soft-line)",
-                  color: "var(--muted)",
-                }}
+                className="px-[10px] py-1 rounded-full text-[0.75rem] bg-[var(--glass)] border border-[var(--soft-line)] text-muted cursor-pointer hover:text-primary-two hover:border-primary-three/30 transition-colors"
               >
                 {qp.label}
               </button>
             ))}
           </div>
 
+          {/* Message feed */}
           <div
             ref={feedRef}
-            style={{ flex: 1, overflowY: "auto", padding: "0 14px 10px", display: "flex", flexDirection: "column", gap: 8, maxHeight: 300 }}
+            className="flex-1 overflow-y-auto px-[14px] pb-[10px] flex flex-col gap-2 max-h-[300px]"
           >
             {messages.map((msg, i) => (
               <div
                 key={i}
-                style={{
-                  padding: "10px 12px",
-                  borderRadius: 10,
-                  fontSize: "0.875rem",
-                  background: msg.role === "lumy" ? "var(--glass)" : "var(--green-glass)",
-                  border: `1px solid ${msg.role === "lumy" ? "var(--soft-line)" : "rgba(134,255,29,0.2)"}`,
-                  alignSelf: msg.role === "user" ? "flex-end" : "flex-start",
-                  maxWidth: "88%",
-                }}
+                className={cn(
+                  "px-3 py-[10px] rounded-[10px] text-[0.875rem] max-w-[88%]",
+                  msg.role === "lumy"
+                    ? "bg-[var(--glass)] border border-[var(--soft-line)] self-start"
+                    : "bg-[var(--green-glass)] border border-primary-three/[0.2] self-end"
+                )}
               >
                 {msg.content}
               </div>
             ))}
           </div>
 
+          {/* Input */}
           <form
             onSubmit={(e) => { e.preventDefault(); sendMessage(input); }}
-            style={{
-              display: "flex",
-              gap: 8,
-              padding: "10px 14px",
-              borderTop: "1px solid var(--soft-line)",
-            }}
+            className="flex gap-2 px-[14px] py-[10px] border-t border-[var(--soft-line)]"
           >
             <input
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Ask about this audit"
-              style={{
-                flex: 1,
-                background: "var(--glass-strong)",
-                border: "1px solid var(--soft-line)",
-                borderRadius: 8,
-                padding: "8px 12px",
-                color: "var(--white)",
-                fontSize: "0.875rem",
-                outline: "none",
-              }}
+              className="flex-1 bg-[var(--glass-strong)] border border-[var(--soft-line)] rounded-lg px-3 py-2 text-primary-two text-[0.875rem] outline-none focus:border-primary-three/40 transition-colors"
             />
             <button
               type="submit"
-              style={{
-                padding: "8px 14px",
-                borderRadius: 8,
-                background: "var(--chartreuse)",
-                color: "#111",
-                fontWeight: 600,
-                fontSize: "0.8125rem",
-                border: "none",
-              }}
+              className="px-[14px] py-2 rounded-lg bg-primary-three text-surface font-[600] text-[0.8125rem] cursor-pointer hover:bg-primary-three/90 transition-colors"
             >
               Send
             </button>
@@ -176,20 +123,12 @@ export default function FloatingChat() {
         </aside>
       )}
 
+      {/* Toggle button */}
       <button
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-controls="floating-chat-panel"
-        style={{
-          padding: "10px 20px",
-          borderRadius: 999,
-          background: "var(--chartreuse)",
-          color: "#111",
-          fontWeight: 600,
-          fontSize: "0.875rem",
-          border: "none",
-          boxShadow: "0 4px 20px rgba(134,255,29,0.35)",
-        }}
+        className="px-5 py-[10px] rounded-full bg-primary-three text-surface font-[600] text-[0.875rem] border-0 shadow-[0_4px_20px_rgba(134,255,29,0.35)] cursor-pointer hover:bg-primary-three/90 hover:-translate-y-px transition-all"
       >
         Ask Lumy
       </button>
