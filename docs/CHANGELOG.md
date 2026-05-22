@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-05-22 - Production deploy: strict Pipeboard runtime proof
+
+- Deployed strict Pipeboard default commit `d3b829e` to Cloud Run revision `adlume-vision-mvp-00062-bdh`, then deployed Pipeboard null-row/isolation hotfix commit `4c967c0` to revision `adlume-vision-mvp-00063-m7f`; revision `00063-m7f` is serving `100%` traffic in `adlume-prod/europe-central2`.
+- Runtime `/api/providers/status` now reports `active_ads_provider.requested=pipeboard`, `order=pipeboard`, and `forced=true` when deployed with `LUMY_ENABLE_PIPEBOARD_ADS=true`, so the pilot no longer silently falls back to Flyweel/AdWeave/Pipedream evidence.
+- Controlled full-audit Slack test `adlume-co-1779471781426` on revision `00062-bdh` sent `6/6` thread replies and exposed a strict Pipeboard adapter bug: empty MCP account rows crashed account selection with `Cannot read properties of null (reading 'id')`.
+- Controlled full-audit Slack retest `adlume-co-1779472181722` on revision `00063-m7f` sent `6/6` thread replies, did not fall back to Flyweel, and now reports the real blocker: Pipeboard returned no readable Google Ads customers and no readable Meta ad accounts in production runtime.
+- Post-hotfix smoke verified public dashboard gate `401`, public `/api/health` `200`, authenticated dashboard `200`, revision `Ready`, `100%` traffic, private-tester Slack `Ready`, strict Pipeboard provider status, and no Cloud Logging `ERROR` entries for revision `00063-m7f`.
+- No provider write, ad-account mutation, campaign activation, budget change, GTM write, GTM publish, tracking change, standalone IAM change, Secret Manager change, paid action, approval-command smoke, or tester reset was performed; Cloud Run deploy reused the existing deploy script.
+
 ## 2026-05-22 - Local: Pipeboard strict runtime null-row hotfix
 
 - Fixed Pipeboard account/customer selection so empty `null` rows from MCP payloads no longer crash the read-only adapter with `Cannot read properties of null (reading 'id')`.
