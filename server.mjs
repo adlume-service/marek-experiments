@@ -1958,7 +1958,7 @@ async function googlePipeboardConnectorReadiness() {
     oauth_configured: status.configured,
     account_count: customers.length,
     account_id: customerId || null,
-    account_name: typeof selected === "object" ? (selected.descriptive_name || selected.name || selected.customer_name || null) : null,
+    account_name: selected && typeof selected === "object" ? (selected.descriptive_name || selected.name || selected.customer_name || null) : null,
     external_id: customerId || null,
     selected_account_count: connected ? 1 : 0,
     total_accounts: customers.length,
