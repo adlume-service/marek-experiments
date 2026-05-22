@@ -4748,6 +4748,10 @@ function shortSlackText(value = "", maxLength = 140) {
   return `${clean.slice(0, maxLength - 1).trim()}...`;
 }
 
+function sentenceSlackText(value = "", maxLength = 150) {
+  return shortSlackText(value, maxLength).replace(/[.!?]+$/g, "");
+}
+
 function normalizedSlackCommandText(value = "") {
   return String(value || "")
     .trim()
@@ -4827,7 +4831,7 @@ function auditConversationTopics(audit = {}, limit = 4) {
   const joined = topicSignals.join(" ").toLowerCase();
   const candidates = [
     [/(offer|headline|h1|title|meta description|content depth|copy|message|komunik|ofert)/, "komunikacji"],
-    [/(proof|trust|testimonial|logo|review|case|privacy|social proof|opini|wynik|legal)/, "social proof"],
+    [/(proof|trust|testimonial|logo|review|case|privacy|social proof|opini|wynik|legal)/, "dowodu zaufania"],
     [/(\bcta\b|conversion path|lead capture|\bforms?\b|contact|thank-you|sciez|ścież|konwers)/, "ścieżki konwersji"],
     [/(core web|cwv|speed|technical|visual capture|screenshot|pagespeed|pr[eę]dk)/, "prędkości strony"],
     [/(tracking|conversion mapping|gtm|ga4|pixel|event|attribution|pomiar)/, "trackingu"],
@@ -4844,7 +4848,7 @@ function auditConversationTopics(audit = {}, limit = 4) {
 function uniqueSlackItems(items = [], limit = 4) {
   const seen = new Set();
   return (items || [])
-    .map((item) => shortSlackText(item, 150))
+    .map((item) => shortSlackText(polishSlackText(item), 170))
     .filter(Boolean)
     .filter((item) => {
       const key = item.toLowerCase();
@@ -4853,6 +4857,146 @@ function uniqueSlackItems(items = [], limit = 4) {
       return true;
     })
     .slice(0, limit);
+}
+
+function polishSourceName(source = "") {
+  const clean = String(source || "").trim();
+  const lower = clean.toLowerCase();
+  if (lower === "website") return "Strona";
+  if (lower === "analytics") return "Analityka";
+  if (lower === "audit") return "Audyt";
+  if (lower === "provider") return "Źródło danych";
+  if (lower === "watch") return "Monitoring";
+  if (lower === "task") return "Kolejka";
+  return clean;
+}
+
+function polishSlackText(value = "", fallback = "") {
+  const clean = String(value || fallback || "").replace(/\s+/g, " ").trim();
+  if (!clean) return "";
+  const lower = clean.toLowerCase();
+  if (lower.includes("efficiency_claims=blocked_until_mapping_validated")) {
+    return "Widzę dane o konwersjach, ale nie mam jeszcze potwierdzenia, że oznaczają realny lead albo sprzedaż.";
+  }
+  if (lower.includes("blocked_until_mapping_validated")) {
+    return "Wnioski o CPA/ROAS są wstrzymane, dopóki nie potwierdzimy mapowania konwersji.";
+  }
+  if (lower.includes("date_range.start_date/end_date")) {
+    return "W danych brakuje pełnego zakresu dat, więc nie chcę udawać większej precyzji niż mamy.";
+  }
+  if (lower.includes("meta_ads.conversion_mapping_validation")) {
+    return "W Meta Ads trzeba jeszcze potwierdzić, który event oznacza realną konwersję.";
+  }
+  if (lower.includes("browser screenshot was not captured")) {
+    return "W tej sesji nie mam zrzutu ekranu z przeglądarki, więc część oceny strony opieram na HTML i dostępnych sygnałach.";
+  }
+  if (lower.includes("primary conversion still needs confirmation")) {
+    return "Trzeba jeszcze potwierdzić, która konwersja jest faktycznie leadem albo sprzedażą.";
+  }
+  if (lower.includes("validated meta ads conversion event mapping")) {
+    return "Brakuje potwierdzonego mapowania eventu konwersji w Meta Ads.";
+  }
+  if (lower.includes("search terms are available")) {
+    return "Mam dostęp do zapytań w Google Ads, więc mogę sprawdzić jakość intencji.";
+  }
+  if (lower.includes("exclude the obvious irrelevant search terms")) {
+    return "wykluczyć oczywiście nietrafione zapytania, ale dopiero po szybkim sprawdzeniu intencji i konwersji.";
+  }
+  if (lower.includes("add one clear benefit headline")) {
+    return "dopisać jeden konkretny benefit w pierwszym nagłówku.";
+  }
+  if (lower.includes("keep one main h1")) {
+    return "zostawić jeden główny H1 i uporządkować resztę nagłówków.";
+  }
+  if (lower.includes("verify the real event")) {
+    return "potwierdzić, który event jest realnym leadem albo sprzedażą.";
+  }
+  if (lower.includes("confirm optimization target")) {
+    return "ustalić, czy optymalizujemy pod lead, sprzedaż czy inny etap lejka.";
+  }
+  if (lower === "google ads: partial" || lower === "google ads partial") {
+    return "Google Ads: dane są częściowe, więc traktuję je jako kierunek, a nie pełny dowód.";
+  }
+  if (lower.includes("recurring ad account hygiene")) {
+    return "stały przegląd higieny konta reklamowego";
+  }
+  if (lower.includes("website: core web vitals") || lower.includes("core web vitals")) {
+    return "strona: szybkość i stabilność pierwszego widoku";
+  }
+  if (lower.includes("review google ads bidding context")) {
+    return "sprawdzić kontekst stawek w Google Ads";
+  }
+  if (lower.includes("review google ads sitelink extension check")) {
+    return "sprawdzić rozszerzenia sitelink w Google Ads";
+  }
+  if (lower.includes("cpa/roas conclusions are blocked")) {
+    return "Nie wyciągam jeszcze wniosków o CPA/ROAS, dopóki mapowanie konwersji nie jest potwierdzone.";
+  }
+  if (lower.includes("public scan cannot prove container configuration")) {
+    return "Publiczny skan nie pokazuje konfiguracji GTM, triggerów ani miejsc wysyłki eventów.";
+  }
+  if (lower.includes("public scan cannot prove key events")) {
+    return "Publiczny skan nie potwierdza key events ani ustawień atrybucji w GA4.";
+  }
+  if (lower.includes("browser screenshot was not captured")) {
+    return "Nie mam zrzutu ekranu z przeglądarki dla tej sesji.";
+  }
+  let text = clean
+    .replace(/\bCustomer proof\b/gi, "Dowód zaufania")
+    .replace(/\bsocial proof\b/gi, "dowód zaufania")
+    .replace(/\bMeta description\b/gi, "opis w Google")
+    .replace(/\bSERP\b/gi, "wynikach wyszukiwania")
+    .replace(/\bCTA\b/g, "CTA")
+    .replace(/\bCore Web Vitals\b/g, "Core Web Vitals")
+    .replace(/\bconversion mapping\b/gi, "mapowanie konwersji")
+    .replace(/\bconversion event mapping\b/gi, "mapowanie eventu konwersji")
+    .replace(/\bbudget movement\b/gi, "zmianą budżetu")
+    .replace(/\bSearch terms\b/gi, "Zapytania")
+    .replace(/\bReview\b/gi, "Sprawdzić")
+    .replace(/\bWebsite\b/gi, "Strona")
+    .replace(/\bprimary event\b/gi, "główny event")
+    .replace(/\bbusiness outcomes\b/gi, "wyniki biznesowe")
+    .replace(/\breal lead or sale\b/gi, "realny lead albo sprzedaż");
+  if (/^[A-Za-z0-9 /:().,'+-]+$/.test(text) && /add a clear.*promise|clear serp promise/i.test(text)) {
+    return "Opis w Google powinien jasno mówić, co użytkownik dostanie po kliknięciu.";
+  }
+  return text;
+}
+
+function humanSlackObservation(item = {}) {
+  const haystack = [
+    item.id,
+    item.area,
+    item.source,
+    item.section_label,
+    item.group_title,
+    item.title,
+    item.label,
+    item.claim,
+    item.summary,
+  ].filter(Boolean).join(" ").toLowerCase();
+  if (/\bh1\b|headline|main heading|nag[lł][oó]wek/.test(haystack)) return "pierwszy nagłówek nie mówi jeszcze wystarczająco konkretnie, jaki efekt użytkownik dostanie";
+  if (/meta description|serp/.test(haystack)) return "opis w Google nie mówi jeszcze wystarczająco jasno, dlaczego warto kliknąć";
+  if (/google ads|search term|keyword|bidding|sitelink|campaign/.test(haystack)) return "warto najpierw sprawdzić jakość ruchu i kontekst kampanii";
+  if (/meta ads|facebook|purchase|adset|ad set/.test(haystack)) return "widać dane reklamowe, ale sens konwersji nadal wymaga potwierdzenia";
+  if (/tracking|gtm|ga4|pixel|tag|event|mapping|real event/.test(haystack)) return "pomiar konwersji trzeba potwierdzić, zanim oprzemy na nim decyzje budżetowe";
+  if (/core web|cwv|speed|performance|pagespeed|pr[eę]dk/.test(haystack)) return "szybkość i stabilność strony mogą obniżać konwersję, szczególnie na mobile";
+  if (/proof|testimonial|logo|case|trust|review|social proof|opini|dow[oó]d/.test(haystack)) return "dowód zaufania przy decyzji jest za mało konkretny";
+  if (/cta|conversion path|form|lead capture|signup|checkout|conversion/.test(haystack) && !/mapping/.test(haystack)) return "ścieżka do kolejnego kroku wymaga jaśniejszego prowadzenia";
+  return polishSlackText(item.title || item.label || item.claim || item.summary || item.outcome || item.group_title || "mam punkt do sprawdzenia");
+}
+
+function humanSlackNext(item = {}) {
+  const raw = item.next || item.recommended_action || item.action || "";
+  const haystack = [item.id, item.area, item.source, item.title, item.label, item.claim, raw].filter(Boolean).join(" ").toLowerCase();
+  if (/\bh1\b|headline|main heading|add one clear benefit/.test(haystack)) return "dopisałbym jeden jasny benefit w pierwszym nagłówku, bez dokładania kolejnej warstwy tekstu";
+  if (/concrete outcomes|logos|testimonial|proof/.test(haystack)) return "dodałbym konkretny wynik, logo albo krótki cytat blisko miejsca, gdzie użytkownik podejmuje decyzję";
+  if (/clear.*next step|expected outcome|cta|conversion path/.test(haystack)) return "doprecyzowałbym, co stanie się po kliknięciu i jaki jest następny krok";
+  if (/primary event|cpa|roas|mapping|conversion/.test(haystack)) return "najpierw potwierdziłbym, który event jest realnym leadem albo sprzedażą";
+  if (/search terms|waste|intent|bids|budgets|google ads/.test(haystack)) return "przejrzałbym zapytania i oddzielił intencję zakupową od przypadkowego ruchu";
+  if (/core web|cwv|speed|pagespeed/.test(haystack)) return "sprawdziłbym LCP/CLS i pierwszy widok na mobile, zanim uznamy to za problem kreatywny albo reklamowy";
+  if (/meta description|serp/.test(haystack)) return "przepisałbym opis tak, żeby w wynikach Google było jasne: dla kogo jest strona i co dostaje po kliknięciu";
+  return polishSlackText(raw);
 }
 
 function firstActionableTask(tasks = []) {
@@ -5238,9 +5382,8 @@ function bottleneckEvidenceSlackLines(bottleneck = {}) {
     return ["- [BRAK DANYCH - do weryfikacji] Nie mam jeszcze twardego źródła, więc traktuję to jako hipotezę."];
   }
   return evidence.map((item) => {
-    const source = item.source || "Lumy";
-    const status = item.status ? ` (${item.status})` : "";
-    return `- ${source}${status}: ${shortSlackText(item.detail, 150)}`;
+    const source = polishSourceName(item.source || "Lumy");
+    return `- ${source}: ${shortSlackText(polishSlackText(item.detail), 170)}`;
   });
 }
 
@@ -5248,7 +5391,16 @@ function auditMissingProofSlackLines(audit = {}) {
   const output = audit.audit || audit || {};
   const sourceCoverageMissing = (output.source_coverage || [])
     .filter((source) => source.status && source.status !== "available")
-    .map((source) => `${source.label || source.source || source.id || "source"}: ${source.reason || source.status}`);
+    .map((source) => {
+      const label = polishSourceName(source.label || source.source || source.id || "Źródło");
+      const limitation = Array.isArray(source.limitations) ? source.limitations.find(Boolean) : "";
+      const status = source.status === "partial"
+        ? "dane są częściowe"
+        : source.status === "not_visible"
+          ? "nie widać tego w publicznym skanie"
+          : source.status;
+      return `${label}: ${limitation || source.reason || status}`;
+    });
   return uniqueSlackItems([
     ...(output.missing_data || []),
     ...(audit.provider_evidence?.missing_fields || []),
@@ -5298,18 +5450,25 @@ function auditFindingsForTopic(audit = {}, topic = {}) {
 }
 
 function auditTopicLine(item = {}) {
-  const title = item.title || item.label || item.claim || item.summary || item.outcome || item.group_title || "Wątek do sprawdzenia";
-  const next = item.next || item.recommended_action || item.action || "";
   const source = item.source || item.section_label || "";
-  const status = item.status && item.status !== "review" ? `${item.status}: ` : "";
-  const suffix = next ? ` -> ${shortSlackText(next, 120)}` : "";
-  return `- ${source ? `${source}: ` : ""}${status}${shortSlackText(title, 145)}${suffix}`;
+  const observation = humanSlackObservation(item);
+  const next = humanSlackNext(item);
+  return [
+    `- ${source ? `${polishSourceName(source)}: ` : ""}${sentenceSlackText(observation, 150)}.`,
+    next ? `  Dalej: ${sentenceSlackText(next, 165)}.` : "",
+  ].filter(Boolean).join("\n");
 }
 
 function auditTopicThreadMessage(topic = {}, audit = {}) {
   const items = auditFindingsForTopic(audit, topic);
+  const seen = new Set();
   const lines = items.length
-    ? items.map(auditTopicLine)
+    ? items.map(auditTopicLine).filter((line) => {
+      const key = line.split("\n")[0].toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    }).slice(0, 2)
     : [`- [BRAK DANYCH - do weryfikacji] ${topic.empty}`];
   return [
     `*${topic.title}*`,
@@ -5322,7 +5481,7 @@ export function operatorThreadDetails(audit = {}) {
   const bottleneck = slackBottleneck(audit, audit.audit?.tasks || []);
   const topics = [
     {
-      title: "Komunikacja / social proof",
+      title: "Komunikacja i dowód zaufania",
       sources: ["Website"],
       areas: ["proof", "offer", "trust", "copy"],
       terms: ["social proof", "testimonial", "case", "guarantee", "proof", "communication", "offer", "headline", "copy"],
@@ -5361,10 +5520,10 @@ export function operatorThreadDetails(audit = {}) {
     "*Co zrobiłbym najpierw*",
     `- ${operatorInsightForBottleneck(bottleneck)}`,
     `- Dlaczego: ${bottleneck.business_impact}`,
-    `- Następny bezpieczny krok: ${bottleneck.recommended_action}`,
-    missingProof.length ? "- Czego nie udaję, że wiem:" : "",
+    `- Następny bezpieczny krok: ${polishSlackText(bottleneck.recommended_action)}`,
+    missingProof.length ? "- Czego jeszcze nie wiem na pewno:" : "",
     ...missingProof.map((item) => `  - ${item}`),
-    "- Nie robię jeszcze CPA/ROAS/scale claimów, dopóki conversion mapping nie jest potwierdzony.",
+    "- Nie oceniam jeszcze CPA/ROAS ani skalowania, dopóki mapowanie konwersji nie jest potwierdzone.",
     `- ${lumySafetyLine()}`,
   ].filter(Boolean).join("\n");
   return [...topics, final];
@@ -5376,14 +5535,14 @@ export function whySlackMessage(audit = {}, options = {}) {
   const bottleneck = selectPrimaryBottleneck(audit, { tasks, checks: options.checks || [] });
   const missingProof = auditMissingProofSlackLines(audit);
   return [
-    "Jasne, pokażę bebeszki.",
+    "Jasne, pokazuję, dlaczego wybrałem właśnie ten temat.",
     `Dlaczego ten temat pierwszy: ${operatorInsightForBottleneck(bottleneck)}`,
     `Wpływ na decyzję: ${bottleneck.business_impact}`,
     "Na czym to opieram:",
     ...bottleneckEvidenceSlackLines(bottleneck),
-    missingProof.length ? "Czego jeszcze nie udaję, że wiem:" : "",
+    missingProof.length ? "Czego jeszcze nie wiem na pewno:" : "",
     ...missingProof.map((item) => `- ${item}`),
-    `Najbezpieczniejszy następny krok: ${bottleneck.recommended_action}`,
+    `Najbezpieczniejszy następny krok: ${polishSlackText(bottleneck.recommended_action)}`,
     lumyQueueDetailsLine(),
     lumySafetyLine(),
   ].filter(Boolean).join("\n");
@@ -5521,7 +5680,7 @@ export function operatorSlackMessage(event, context = {}) {
       `Sprawdziłem ${audit.url || "to konto"}.`,
       `Mam kilka wniosków odnośnie ${topics}.`,
       "Mam też rekomendacje i plan naprawczy ;)",
-      "Mogę rozwinąć każdy pomysł tutaj, punkt po punkcie.",
+      "Szczegóły każdego punktu wrzuciłem w wątku, żeby nie robić ściany tekstu.",
       "Albo po prostu napisz, czego potrzebujesz - chętnie pomogę z czymkolwiek.",
       lumySafetyLine(),
     ].filter(Boolean).join("\n");
@@ -6511,20 +6670,20 @@ export function taskQueueSlackMessage(approval = {}) {
     .slice(0, 3)
     .map((task) => {
       const index = tasks.indexOf(task);
-      return `- ${taskReference(task, index)} ${shortSlackText(task.title || task.id || "następny krok", 100)} (${taskStatusLabel(taskQueueStatus(task))})`;
+      return `- ${taskReference(task, index)} ${shortSlackText(polishSlackText(task.title || task.id || "następny krok"), 100)} (${taskStatusLabel(taskQueueStatus(task))})`;
     });
   const background = (summary.queued || 0) + (summary.approved || 0) + (summary.in_progress || 0) + (summary.needs_review || 0);
   return [
-    "Jasne, pokazuję kolejkę.",
-    "Dzielę to na kubełki, żeby nie robić z tego ściany alertów:",
-    `Na tapecie: ${taskReference(current, currentIndex)} ${shortSlackText(current.title || current.id || "następny krok", 110)}`,
+    "Jasne, pokazuję, co mam w kolejce.",
+    "Układam to w kilka grup, żeby nie robić z tego ściany alertów:",
+    `Na tapecie: ${taskReference(current, currentIndex)} ${shortSlackText(polishSlackText(current.title || current.id || "następny krok"), 110)}`,
     `Czeka na Twoje zielone światło: ${summary.pending_approval || 0}`,
     `W tle / do sprawdzenia: ${background}`,
     `Wstrzymane: ${summary.blocked || 0}`,
     `Zrobione: ${summary.done || 0}`,
     activePreview.length ? "Najbliższe punkty:" : "",
     ...activePreview,
-    "Jeśli mam ruszyć konkretny punkt, napisz np. dawaj 01. Jeśli chcesz świeży check, napisz sprawdź jeszcze raz.",
+    "Jeśli chcesz, żebym ruszył konkretny punkt, napisz po prostu który. Jeśli chcesz świeży check, napisz: sprawdź jeszcze raz.",
     lumySafetyLine(),
   ].filter(Boolean).join("\n");
 }
@@ -6535,9 +6694,9 @@ export function currentWorkSlackMessage(audit = {}) {
   return [
     `Na tapecie mam teraz: ${operatorInsightForBottleneck(bottleneck)}`,
     `Dlaczego to ma znaczenie: ${bottleneck.business_impact}`,
-    `Najbezpieczniejszy następny krok: ${bottleneck.recommended_action}`,
+    `Najbezpieczniejszy następny krok: ${polishSlackText(bottleneck.recommended_action)}`,
     tasks.length ? `W tle mam ${tasks.filter((task) => task.type !== "send_slack_update").length} większe punkty z audytu. Nie będę Ci nimi spamować jeden po drugim.` : "",
-    "Jeśli chcesz, mogę rozwinąć bebeszki albo przejść punkt po punkcie.",
+    "Jeśli chcesz, mogę rozwinąć szczegóły albo przejść punkt po punkcie.",
     lumySafetyLine(),
   ].filter(Boolean).join("\n");
 }

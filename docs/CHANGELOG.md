@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-05-22 - Local: Polish Slack thread copy hotfix
+
+- Tightened Lumy's Slack audit copy after live tester feedback: the main audit message now says that details are already in the thread instead of offering to expand them later.
+- Humanized thread replies so raw audit labels, mixed English/Polish snippets, `efficiency_claims`, `date_range.start_date/end_date`, and other provider-field names are translated into client-readable Polish before reaching Slack.
+- Replaced awkward Slack wording such as `bebeszki` and `kubełki` with plain professional language.
+- Deduped repeated thread bullets so each topic shows the clearest 1-2 points instead of repeating the same issue.
+- Verification: `npm run check` passed with `123/123` tests.
+- Local only: no Cloud Run deploy, Slack send, ad-account mutation, activation, budget change, GTM write, GTM publish, IAM change, Secret Manager change, or provider write was performed.
+
 ## 2026-05-22 - Production deploy: Lumy Slack thread details
 
 - Deployed the Slack thread-details runtime to Cloud Run revision `adlume-vision-mvp-00050-7jm`; it is serving `100%` traffic in `adlume-prod/europe-central2`.

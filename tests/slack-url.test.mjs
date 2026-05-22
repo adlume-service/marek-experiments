@@ -1047,15 +1047,17 @@ test("generic Slack why message explains evidence, missing proof, and safety", (
     },
   });
 
-  assert.equal(message.includes("Jasne, pokażę bebeszki."), true);
+  assert.equal(message.includes("Jasne, pokazuję, dlaczego wybrałem właśnie ten temat."), true);
   assert.equal(message.includes("Dlaczego ten temat pierwszy: Irrelevant search terms are wasting budget."), true);
   assert.equal(message.includes("Na czym to opieram:"), true);
-  assert.equal(message.includes("- Google Ads (observed): Search terms are available."), true);
-  assert.equal(message.includes("Czego jeszcze nie udaję, że wiem:"), true);
-  assert.equal(message.includes("Primary conversion still needs confirmation."), true);
-  assert.equal(message.includes("Validated Meta Ads conversion event mapping."), true);
-  assert.equal(message.includes("Najbezpieczniejszy następny krok: Exclude the obvious irrelevant search terms."), true);
+  assert.equal(message.includes("- Google Ads: Mam dostęp do zapytań w Google Ads"), true);
+  assert.equal(message.includes("Czego jeszcze nie wiem na pewno:"), true);
+  assert.equal(message.includes("Trzeba jeszcze potwierdzić, która konwersja jest faktycznie leadem albo sprzedażą."), true);
+  assert.equal(message.includes("Brakuje potwierdzonego mapowania eventu konwersji w Meta Ads."), true);
+  assert.equal(message.includes("Najbezpieczniejszy następny krok: wykluczyć oczywiście nietrafione zapytania"), true);
   assert.equal(message.includes("Budżetu, kampanii ani trackingu nie ruszam bez Twojego zielonego światła."), true);
+  assert.equal(message.includes("bebeszki"), false);
+  assert.equal(message.includes("efficiency_claims"), false);
   assert.equal(message.includes("No changes were made"), false);
 });
 
@@ -1127,6 +1129,8 @@ test("operator Slack messages cover connected, ready, approved, and needs-action
   assert.equal(planReady.includes("Sprawdziłem https://adlume.co/."), true);
   assert.equal(planReady.includes("Mam kilka wniosków odnośnie trackingu."), true);
   assert.equal(planReady.includes("Mam też rekomendacje i plan naprawczy ;)"), true);
+  assert.equal(planReady.includes("Szczegóły każdego punktu wrzuciłem w wątku"), true);
+  assert.equal(planReady.includes("Mogę rozwinąć każdy pomysł tutaj"), false);
   assert.equal(planReady.includes("Napisz `approve latest`"), false);
   assert.equal(planReady.includes("co masz w kolejce?"), false);
   assert.equal(planReady.includes("No changes were made"), false);
@@ -1153,13 +1157,14 @@ test("task queue Slack message gives a compact status", () => {
       { id: "T2", title: "Send Slack update", operator_status: "done" },
     ],
   });
-  assert.equal(message.includes("Jasne, pokazuję kolejkę."), true);
-  assert.equal(message.includes("Dzielę to na kubełki"), true);
+  assert.equal(message.includes("Jasne, pokazuję, co mam w kolejce."), true);
+  assert.equal(message.includes("Układam to w kilka grup"), true);
+  assert.equal(message.includes("kubełki"), false);
   assert.equal(message.includes("Na tapecie: 01 Confirm tracking"), true);
   assert.equal(message.includes("Czeka na Twoje zielone światło: 1"), true);
   assert.equal(message.includes("Zrobione: 1"), true);
   assert.equal(message.includes("Najbliższe punkty:"), true);
-  assert.equal(message.includes("dawaj 01"), true);
+  assert.equal(message.includes("napisz po prostu który"), true);
   assert.equal(message.includes("Budżetu, kampanii ani trackingu nie ruszam bez Twojego zielonego światła."), true);
 });
 
@@ -1179,6 +1184,8 @@ test("current work Slack message answers tapecie questions before plan approval"
   assert.equal(message.includes("Na tapecie mam teraz: Nie ufam jeszcze decyzjom na bazie konwersji."), true);
   assert.equal(message.includes("Najbezpieczniejszy następny krok:"), true);
   assert.equal(message.includes("W tle mam 2 większe punkty z audytu"), true);
+  assert.equal(message.includes("szczegóły"), true);
+  assert.equal(message.includes("bebeszki"), false);
   assert.equal(message.includes("Budżetu, kampanii ani trackingu nie ruszam bez Twojego zielonego światła."), true);
   assert.equal(message.includes("Task action failed"), false);
 });
@@ -1254,15 +1261,17 @@ test("operator thread details keep Slack main light and put audit detail into th
 
   assert.equal(main.includes("Komunikacja / social proof"), false);
   assert.equal(thread.length, 6);
-  assert.equal(combinedThread.includes("*Komunikacja / social proof*"), true);
-  assert.equal(combinedThread.includes("Customer proof is too generic"), true);
+  assert.equal(combinedThread.includes("*Komunikacja i dowód zaufania*"), true);
+  assert.equal(combinedThread.includes("dowód zaufania przy decyzji jest za mało konkretny"), true);
   assert.equal(combinedThread.includes("*Ścieżka konwersji*"), true);
   assert.equal(combinedThread.includes("*Tracking*"), true);
   assert.equal(combinedThread.includes("*Google Ads*"), true);
   assert.equal(combinedThread.includes("*Meta Ads*"), true);
   assert.equal(combinedThread.includes("*Co zrobiłbym najpierw*"), true);
-  assert.equal(combinedThread.includes("Primary conversion still needs confirmation."), true);
-  assert.equal(combinedThread.includes("Nie robię jeszcze CPA/ROAS/scale claimów"), true);
+  assert.equal(combinedThread.includes("Trzeba jeszcze potwierdzić, która konwersja jest faktycznie leadem albo sprzedażą."), true);
+  assert.equal(combinedThread.includes("Nie oceniam jeszcze CPA/ROAS ani skalowania"), true);
+  assert.equal(combinedThread.includes("Customer proof is too generic"), false);
+  assert.equal(combinedThread.includes("efficiency_claims"), false);
   assert.equal(combinedThread.includes("Budżetu, kampanii ani trackingu nie ruszam bez Twojego zielonego światła."), true);
   assert.equal(combinedThread.includes("approve latest"), false);
   assert.equal(combinedThread.includes("No changes were made"), false);
