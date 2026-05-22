@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-05-22 - Production deploy: conversion mapping pilot gate and Slack thread cleanup
+
+- Deployed conversion-mapping pilot commits `610fb4a` and `66c8f41` to Cloud Run revision `adlume-vision-mvp-00059-bxg`; it is serving `100%` traffic in `adlume-prod/europe-central2`.
+- Shipped deterministic `conversion_mapping_status` in the audit contract so pilot runs expose the candidate conversion event, missing proof, blocked CPA/ROAS/scale decisions, and next validation checklist.
+- Tightened the Slack audit thread formatter after the first production test on revision `adlume-vision-mvp-00058-s9n` exposed a raw provider field and duplicated safety line in the final thread reply.
+- Controlled full-audit Slack retest `adlume-co-1779466842782` for `https://adlume.co/` returned score `32`, `2` proposed tasks, Google Ads + Meta Ads provider evidence through Pipeboard, and `operator_notification.thread_replies.sent=6/6`.
+- Slack quality check passed on the retest: measurement status is present, the candidate event `CompleteRegistration` is clearly treated as a hypothesis, CPA/ROAS/scale are blocked until mapping validation, no raw fields such as `meta_ads.account_scope_validation` reached Slack, and the safety line appears only once in the main message.
+- Verification: `npm run check` passed with `130/130` tests before deploy; post-deploy smoke verified public dashboard gate `401`, public `/api/health` `200`, authenticated dashboard `200`, `/api/providers/status` `200`, `/api/integrations/status` `200`, private-tester Slack `Ready`, revision `Ready`, `100%` traffic, and no Cloud Logging `ERROR` entries after the Slack retest.
+- No `dawaj` / approval smoke, provider write, ad-account mutation, campaign activation, budget change, GTM write, GTM publish, tracking change, standalone IAM change, Secret Manager change, or paid action was performed; deployment used the existing Cloud Run deploy script.
+
 ## 2026-05-22 - Local: conversion mapping pilot quality gate
 
 - Added deterministic `conversion_mapping_status` to the audit contract so one-client pilot runs show the current event-mapping state, candidate event, missing proof, blocked efficiency decisions, and validation checklist.

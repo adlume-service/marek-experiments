@@ -8,7 +8,7 @@
 ## Realia
 
 - Cloud Run is live and verified: `https://adlume-vision-mvp-tf5xtxpx3a-lm.a.run.app`.
-- Current revision verified: `adlume-vision-mvp-00057-4pv`.
+- Current revision verified: `adlume-vision-mvp-00059-bxg`.
 - Storage: Firestore namespace `adlume_vision_mvp`.
 - AI: OpenAI `gpt-4.1-mini` through GCP Secret Manager.
 - Real work already happens:
@@ -199,6 +199,20 @@ recommendation and no command-bot language. No approval smoke, provider write,
 tracking change, GTM publish, activation, budget change, standalone IAM change,
 or Secret Manager change was performed; deployment used the existing Cloud Run
 deploy script.
+
+Conversion-mapping pilot quality gate deployed later on 2026-05-22 to revision
+`adlume-vision-mvp-00059-bxg`. It adds deterministic `conversion_mapping_status`
+to the audit contract and tightens Slack thread copy so raw provider fields do
+not leak into client-facing messages. Controlled full-audit Slack retest
+`adlume-co-1779466842782` for `https://adlume.co/` sent `6/6` thread replies,
+showed `CompleteRegistration` only as a candidate event to validate, blocked
+CPA/ROAS/scale decisions until conversion mapping is confirmed, and kept the
+safety line to one main-message occurrence. `/api/integrations/status` still
+shows ads connector-state mapping/reconnect work for the tester, but the
+approved full-audit runtime path reads Google Ads + Meta Ads provider evidence
+through Pipeboard for the pilot. No approval smoke, provider write, tracking
+change, GTM publish, activation, budget change, standalone IAM change, or Secret
+Manager change was performed.
 
 ### Goal
 
