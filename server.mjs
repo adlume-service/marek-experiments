@@ -7042,6 +7042,21 @@ async function handleSlackTextEvent(event, baseUrl, teamId = "") {
   }
 }
 
+export function slackEventShouldRunBeforeAck(event = {}) {
+  if (!event || event.bot_id || event.subtype === "bot_message" || event.hidden) return false;
+  if (event.subtype === "message_replied") return true;
+  const text = String(event.text || "").trim();
+  if (!text) return false;
+  if (extractUrlFromSlackText(text)) return false;
+  if (event.thread_ts && event.thread_ts !== event.ts) return true;
+  return Boolean(
+    parseSlackWhyCommand(text)
+    || parseSlackTaskCommand(text)
+    || parseSlackApprovalCommand(text)
+    || parseSlackGtmCommand(text)
+  );
+}
+
 async function handleSlackEvents(req, res) {
   const rawBody = await readRawBody(req);
   if (!verifySlackSignature(req, rawBody)) {
@@ -7057,8 +7072,19 @@ async function handleSlackEvents(req, res) {
 
   if (payload.type === "event_callback") {
     const baseUrl = publicBaseUrl(req);
+    const teamId = payload.team_id || payload.event?.team || "";
+    const handle = () => handleSlackTextEvent(payload.event, baseUrl, teamId);
+    if (slackEventShouldRunBeforeAck(payload.event)) {
+      try {
+        await handle();
+      } catch (error) {
+        console.error("Slack event handling failed:", error.message);
+      }
+      jsonResponse(res, 200, { ok: true });
+      return;
+    }
     jsonResponse(res, 200, { ok: true });
-    handleSlackTextEvent(payload.event, baseUrl, payload.team_id || payload.event?.team || "").catch((error) => {
+    handle().catch((error) => {
       console.error("Slack event handling failed:", error.message);
     });
     return;

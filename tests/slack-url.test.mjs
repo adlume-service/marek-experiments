@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { addSlackConnectedSignal, approvalSlackMessage, auditPrompt, buildBottleneckSlackPayload, buildDecisionContext, buildGtmProposalRecord, buildGtmSlackOperatorPayload, buildWatchReport, connectorConnectedReturnUrl, currentWorkSlackMessage, detectAuditAnomalies, executeStoredGtmProposalCommand, extractFirstUrlFromText, extractUrlFromSlackText, fallbackSlackAuditQuestionReply, gtmSlackApprovalMessage, gtmSlackCommandResponse, handleSlackGtmCommand, implementationUrl, initialTaskBoardStatus, normalizeAuditId, normalizeAuditOptions, normalizeAuditOutput, normalizeContextPayload, normalizeSlackTextEvent, operatorSlackMessage, operatorThreadDetails, parseSlackApprovalCommand, parseSlackGtmCommand, parseSlackTaskCommand, parseSlackWhyCommand, pipedreamSlackTargetCandidates, safeLocalReturnPath, selectPrimaryBottleneck, slackMessageTarget, taskBoardStatus, taskBoardStatusAfterRun, taskExecutionAdapter, taskExecutionPayload, taskQueueSlackMessage, taskStatusAfterAction, testerIdFromCookieHeader, watchSlackMessage, whySlackMessage } from "../server.mjs";
+import { addSlackConnectedSignal, approvalSlackMessage, auditPrompt, buildBottleneckSlackPayload, buildDecisionContext, buildGtmProposalRecord, buildGtmSlackOperatorPayload, buildWatchReport, connectorConnectedReturnUrl, currentWorkSlackMessage, detectAuditAnomalies, executeStoredGtmProposalCommand, extractFirstUrlFromText, extractUrlFromSlackText, fallbackSlackAuditQuestionReply, gtmSlackApprovalMessage, gtmSlackCommandResponse, handleSlackGtmCommand, implementationUrl, initialTaskBoardStatus, normalizeAuditId, normalizeAuditOptions, normalizeAuditOutput, normalizeContextPayload, normalizeSlackTextEvent, operatorSlackMessage, operatorThreadDetails, parseSlackApprovalCommand, parseSlackGtmCommand, parseSlackTaskCommand, parseSlackWhyCommand, pipedreamSlackTargetCandidates, safeLocalReturnPath, selectPrimaryBottleneck, slackEventShouldRunBeforeAck, slackMessageTarget, taskBoardStatus, taskBoardStatusAfterRun, taskExecutionAdapter, taskExecutionPayload, taskQueueSlackMessage, taskStatusAfterAction, testerIdFromCookieHeader, watchSlackMessage, whySlackMessage } from "../server.mjs";
 import { buildGtmActionProposal } from "../providers/gtm-full-adapter.mjs";
 import { collectProviderEvidence, summarizeGa4Snapshot, summarizePaidAdsSnapshot } from "../providers/read-only-snapshots.mjs";
 import { adsProviderOrder, requestedAdsProvider } from "../providers/ads-provider.mjs";
@@ -120,6 +120,30 @@ test("normalizes Slack message_replied events by loading the latest human reply"
   assert.equal(message.text, "pokaż przykład dla hero");
   assert.equal(message.thread_ts, "1779456000.000100");
   assert.equal(message.source, "thread_reply_lookup");
+});
+
+test("Slack thread replies are handled before ack while URL audits stay async", () => {
+  assert.equal(slackEventShouldRunBeforeAck({
+    type: "message",
+    channel: "C123",
+    user: "U123",
+    text: "Okay, to jaki sugerujesz nagłówek na stronie?",
+    ts: "1779457000.000200",
+    thread_ts: "1779456000.000100",
+  }), true);
+  assert.equal(slackEventShouldRunBeforeAck({
+    type: "message",
+    subtype: "message_replied",
+    channel: "C123",
+    message: { ts: "1779456000.000100", latest_reply: "1779457000.000200" },
+  }), true);
+  assert.equal(slackEventShouldRunBeforeAck({
+    type: "message",
+    channel: "C123",
+    user: "U123",
+    text: "audit https://adlume.co",
+    ts: "1779457000.000200",
+  }), false);
 });
 
 test("parses GTM Slack write and publish commands before generic approvals", () => {
