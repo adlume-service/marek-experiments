@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { addSlackConnectedSignal, approvalSlackMessage, auditPrompt, buildBottleneckSlackPayload, buildConversionMappingStatus, buildDecisionContext, buildGtmProposalRecord, buildGtmSlackOperatorPayload, buildWatchReport, connectorConnectedReturnUrl, currentWorkSlackMessage, detectAuditAnomalies, executeStoredGtmProposalCommand, extractFirstUrlFromText, extractUrlFromSlackText, fallbackSlackAuditQuestionReply, gtmSlackApprovalMessage, gtmSlackCommandResponse, handleSlackGtmCommand, implementationUrl, initialTaskBoardStatus, mergeAdsRuntimeEvidenceIntoReadiness, normalizeAuditId, normalizeAuditOptions, normalizeAuditOutput, normalizeContextPayload, normalizeConversionMappingConfirmation, normalizeSlackTextEvent, operatorSlackMessage, operatorThreadDetails, parseConversionMappingConfirmation, parseSlackApprovalCommand, parseSlackGtmCommand, parseSlackTaskCommand, parseSlackWhyCommand, pipedreamSlackTargetCandidates, runtimeAdsEvidenceSourcesFromAudit, safeLocalReturnPath, selectPrimaryBottleneck, slackEventShouldRunBeforeAck, slackMessageTarget, taskBoardStatus, taskBoardStatusAfterRun, taskExecutionAdapter, taskExecutionPayload, taskQueueSlackMessage, taskStatusAfterAction, testerIdFromCookieHeader, watchSlackMessage, whySlackMessage } from "../server.mjs";
+import { addSlackConnectedSignal, approvalSlackMessage, auditPrompt, buildBottleneckSlackPayload, buildConversionMappingStatus, buildDecisionContext, buildGtmProposalRecord, buildGtmSlackOperatorPayload, buildWatchReport, connectorConnectedReturnUrl, currentWorkSlackMessage, detectAuditAnomalies, executeStoredGtmProposalCommand, extractFirstUrlFromText, extractUrlFromSlackText, fallbackSlackAuditQuestionReply, gtmSlackApprovalMessage, gtmSlackCommandResponse, handleSlackGtmCommand, implementationUrl, initialTaskBoardStatus, managedConnectorActionPayload, mergeAdsRuntimeEvidenceIntoReadiness, normalizeAuditId, normalizeAuditOptions, normalizeAuditOutput, normalizeContextPayload, normalizeConversionMappingConfirmation, normalizeSlackTextEvent, operatorSlackMessage, operatorThreadDetails, parseConversionMappingConfirmation, parseSlackApprovalCommand, parseSlackGtmCommand, parseSlackTaskCommand, parseSlackWhyCommand, pipedreamSlackTargetCandidates, runtimeAdsEvidenceSourcesFromAudit, safeLocalReturnPath, selectPrimaryBottleneck, slackEventShouldRunBeforeAck, slackMessageTarget, taskBoardStatus, taskBoardStatusAfterRun, taskExecutionAdapter, taskExecutionPayload, taskQueueSlackMessage, taskStatusAfterAction, testerIdFromCookieHeader, watchSlackMessage, whySlackMessage } from "../server.mjs";
 import { buildGtmActionProposal } from "../providers/gtm-full-adapter.mjs";
 import { collectProviderEvidence, summarizeGa4Snapshot, summarizePaidAdsSnapshot } from "../providers/read-only-snapshots.mjs";
 import { adsProviderOrder, requestedAdsProvider } from "../providers/ads-provider.mjs";
@@ -833,6 +833,29 @@ test("Pipedream Connect maps Google, Meta, and Slack to known app slugs", () => 
     PIPEDREAM_CLIENT_SECRET: "secret",
     PIPEDREAM_PROJECT_ID: "proj_123",
   }).configured, true);
+});
+
+test("managed external connector payload gives the dashboard a real action", () => {
+  const payload = managedConnectorActionPayload("google", {
+    authProvider: "pipeboard",
+    source: "pipeboard_mcp",
+    configured: true,
+    message: "Google Ads jest ogarniany przez Pipeboard.",
+    connectUrl: "https://mcp.pipeboard.co/auth/signin",
+    returnPath: "/?ads=google_connected",
+  });
+
+  assert.equal(payload.status, "configured_externally");
+  assert.equal(payload.external_url, "https://mcp.pipeboard.co/auth/signin");
+  assert.equal(payload.return_path, "/?ads=google_connected");
+  assert.equal(payload.write_policy, "read_only_mcp_no_external_writes");
+});
+
+test("frontend handles managed external connector responses without dead toast", async () => {
+  const script = await readFile(new URL("../app.js", import.meta.url), "utf8");
+  assert.match(script, /payload\.external_url \|\| payload\.management_url \|\| payload\.connect_url/);
+  assert.match(script, /payload\.status === "configured_externally"/);
+  assert.match(script, /Open Pipeboard/);
 });
 
 test("Pipedream Connect uses per-tester external users when provided", async () => {

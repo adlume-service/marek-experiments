@@ -6426,6 +6426,38 @@ export function connectorConnectedReturnUrl(req, provider, status = "connected")
   return url.toString();
 }
 
+function cleanConnectorString(value, fallback = "") {
+  const raw = value ?? fallback;
+  return String(raw || "").trim();
+}
+
+function pipeboardConnectUrl(env = process.env) {
+  return cleanConnectorString(env.LUMY_PIPEBOARD_CONNECT_URL || env.PIPEBOARD_CONNECT_URL || "https://mcp.pipeboard.co/auth/signin");
+}
+
+export function managedConnectorActionPayload(provider, {
+  authProvider,
+  source,
+  configured,
+  message,
+  connectUrl = "",
+  returnPath = "",
+  writePolicy = "read_only_mcp_no_external_writes",
+} = {}) {
+  return {
+    ok: Boolean(configured),
+    provider,
+    status: configured ? "configured_externally" : "configuration_required",
+    auth_provider: authProvider,
+    source,
+    message,
+    action_label: configured ? "Open external connector" : "Connector setup needed",
+    external_url: configured ? cleanConnectorString(connectUrl) : "",
+    return_path: returnPath,
+    write_policy: writePolicy,
+  };
+}
+
 async function startPipedreamConnectorOAuth(req, res, provider, wantsJson) {
   const tester = ensureTesterContext(req, res);
   const client = createPipedreamConnectClient(process.env);
@@ -6514,44 +6546,40 @@ async function startConnectorOAuth(req, res) {
   }
   if (provider === "google" && authProvider === "pipeboard") {
     const status = pipeboardGoogleStatus(process.env);
-    const payload = {
-      ok: status.configured,
-      provider,
-      status: status.configured ? "configured_externally" : "configuration_required",
-      auth_provider: "pipeboard",
+    const payload = managedConnectorActionPayload(provider, {
+      authProvider: "pipeboard",
       source: "pipeboard_mcp",
+      configured: status.configured,
       message: status.configured
-        ? "Google Ads is managed in Pipeboard. Use the readiness status to confirm the connected Google Ads account."
+        ? "Google Ads jest ogarniany przez Pipeboard. Otworzę Pipeboard - tam podepnij albo wybierz konto, a potem wróć do Lumy i odśwież status."
         : "Configure LUMY_PIPEBOARD_MCP_API_TOKEN after connecting Google Ads in Pipeboard.",
-      return_path: "/?ads=google_connected",
-      write_policy: "read_only_mcp_no_external_writes",
-    };
+      connectUrl: pipeboardConnectUrl(process.env),
+      returnPath: "/?ads=google_connected",
+    });
     if (wantsJson) {
       jsonResponse(res, status.configured ? 200 : 503, payload);
       return;
     }
-    redirectResponse(res, payload.return_path);
+    redirectResponse(res, payload.external_url || payload.return_path);
     return;
   }
   if (provider === "meta" && authProvider === "pipeboard") {
     const status = pipeboardMetaStatus(process.env);
-    const payload = {
-      ok: status.configured,
-      provider,
-      status: status.configured ? "configured_externally" : "configuration_required",
-      auth_provider: "pipeboard",
+    const payload = managedConnectorActionPayload(provider, {
+      authProvider: "pipeboard",
       source: "pipeboard_mcp",
+      configured: status.configured,
       message: status.configured
-        ? "Meta Ads is managed in Pipeboard. Use the readiness status to confirm the connected Meta account."
+        ? "Meta Ads jest ogarniane przez Pipeboard. Otworzę Pipeboard - tam podepnij albo wybierz konto, a potem wróć do Lumy i odśwież status."
         : "Configure LUMY_PIPEBOARD_MCP_API_TOKEN after connecting Meta Ads in Pipeboard.",
-      return_path: "/?ads=meta_connected",
-      write_policy: "read_only_mcp_no_external_writes",
-    };
+      connectUrl: pipeboardConnectUrl(process.env),
+      returnPath: "/?ads=meta_connected",
+    });
     if (wantsJson) {
       jsonResponse(res, status.configured ? 200 : 503, payload);
       return;
     }
-    redirectResponse(res, payload.return_path);
+    redirectResponse(res, payload.external_url || payload.return_path);
     return;
   }
   if (provider === "meta" && authProvider === "adweave") {

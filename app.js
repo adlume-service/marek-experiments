@@ -1535,6 +1535,7 @@ function integrationRowForTool(tool) {
     const provider = adsProviderForTool(tool);
     const readable = providerReadableForUser(tool, provider);
     const connected = Boolean(provider?.connected);
+    const managedInPipeboard = provider?.auth_provider === "pipeboard";
     return {
       tool,
       badge: tool === "Google Ads" ? "G" : "M",
@@ -1544,8 +1545,10 @@ function integrationRowForTool(tool) {
         ? "Ready for the next audit."
         : connected
           ? "Data read setup is still pending."
-          : "Connect this source.",
-      action: readable ? "Reconnect" : "Open connector",
+          : managedInPipeboard
+            ? "Reconnect or select the account in Pipeboard."
+            : "Connect this source.",
+      action: readable ? "Reconnect" : (provider?.action_label || (managedInPipeboard ? "Open Pipeboard" : "Open connector")),
       onClick: () => startConnector(tool),
     };
   }
@@ -3751,6 +3754,19 @@ async function startConnector(tool) {
 
     if (payload.authorization_url) {
       window.location.href = payload.authorization_url;
+      return;
+    }
+
+    const externalUrl = payload.external_url || payload.management_url || payload.connect_url;
+    if (externalUrl) {
+      showToast(payload.message || `${tool} is managed outside Lumy. Opening the connector now.`);
+      window.location.href = externalUrl;
+      return;
+    }
+
+    if (payload.status === "configured_externally" || payload.return_path) {
+      showToast(payload.message || `${tool} is managed outside Lumy. Refreshing the connection status.`);
+      await loadHealth();
       return;
     }
 

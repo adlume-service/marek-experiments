@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-05-22 - Local: Pipeboard connector handoff UX hotfix
+
+- Fixed the dashboard connect flow for externally managed Pipeboard connectors: Google Ads / Meta Ads no longer throw `Connector did not return an authorization action` when the backend correctly returns `configured_externally`.
+- Added an explicit Pipeboard handoff URL (`https://mcp.pipeboard.co/auth/signin`, overridable with `LUMY_PIPEBOARD_CONNECT_URL`) and deployed-script env support so tester clicks can open Pipeboard instead of dead-ending in Lumy.
+- Updated the dashboard integration row copy/action for Pipeboard-managed ads sources so the user sees the real next step: reconnect or select the account in Pipeboard.
+- Added regression coverage for managed external connector payloads and the frontend handling path.
+- Verification: `npm run check` passed with `138/138` tests.
+- Local only: no Cloud Run deploy, Slack send, provider write, GTM publish, tracking change, budget change, IAM change, or Secret Manager change was performed.
+
 ## 2026-05-22 - Production deploy: strict Pipeboard runtime proof
 
 - Deployed strict Pipeboard default commit `d3b829e` to Cloud Run revision `adlume-vision-mvp-00062-bdh`, then deployed Pipeboard null-row/isolation hotfix commit `4c967c0` to revision `adlume-vision-mvp-00063-m7f`; revision `00063-m7f` is serving `100%` traffic in `adlume-prod/europe-central2`.

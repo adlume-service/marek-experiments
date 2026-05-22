@@ -107,7 +107,7 @@ if (!valid) {
   meta_connect_auth_provider="${LUMY_META_CONNECT_AUTH_PROVIDER:-pipeboard}"
   google_connect_auth_provider="${LUMY_GOOGLE_CONNECT_AUTH_PROVIDER:-pipeboard}"
   ads_provider="${LUMY_ADS_PROVIDER:-pipeboard}"
-  pipeboard_env=",LUMY_PIPEBOARD_META_MCP_URL=${LUMY_PIPEBOARD_META_MCP_URL:-https://meta-ads.mcp.pipeboard.co/},LUMY_PIPEBOARD_GOOGLE_MCP_URL=${LUMY_PIPEBOARD_GOOGLE_MCP_URL:-https://google-ads.mcp.pipeboard.co/},LUMY_PIPEBOARD_META_TIME_RANGE=${LUMY_PIPEBOARD_META_TIME_RANGE:-last_7d},LUMY_PIPEBOARD_META_LIMIT=${LUMY_PIPEBOARD_META_LIMIT:-20}"
+  pipeboard_env=",LUMY_PIPEBOARD_META_MCP_URL=${LUMY_PIPEBOARD_META_MCP_URL:-https://meta-ads.mcp.pipeboard.co/},LUMY_PIPEBOARD_GOOGLE_MCP_URL=${LUMY_PIPEBOARD_GOOGLE_MCP_URL:-https://google-ads.mcp.pipeboard.co/},LUMY_PIPEBOARD_CONNECT_URL=${LUMY_PIPEBOARD_CONNECT_URL:-https://mcp.pipeboard.co/auth/signin},LUMY_PIPEBOARD_META_TIME_RANGE=${LUMY_PIPEBOARD_META_TIME_RANGE:-last_7d},LUMY_PIPEBOARD_META_LIMIT=${LUMY_PIPEBOARD_META_LIMIT:-20}"
   if [[ -n "${LUMY_PIPEBOARD_META_AD_ACCOUNT_ID:-}" ]]; then
     pipeboard_env="$pipeboard_env,LUMY_PIPEBOARD_META_AD_ACCOUNT_ID=$LUMY_PIPEBOARD_META_AD_ACCOUNT_ID"
   fi
