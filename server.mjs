@@ -1896,6 +1896,7 @@ async function metaPipeboardConnectorReadiness() {
 
 function pipeboardGoogleCustomerId(customer = {}) {
   if (typeof customer === "string") return String(customer || "").trim().replace(/^customers\//i, "").replace(/-/g, "");
+  if (!customer || typeof customer !== "object") return "";
   return String(
     customer.id
       || customer.customer_id
