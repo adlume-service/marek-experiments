@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-05-22 - Production deploy: Slack voice gate and fast thread replies
+
+- Deployed Slack voice-gate commits `470937b` and `c2227b0` to Cloud Run revision `adlume-vision-mvp-00057-4pv`; it is serving `100%` traffic in `adlume-prod/europe-central2`.
+- Shipped the contextual Slack safety-line gate: low-risk audit-thread answers such as headline, hero, copy, and communication examples no longer repeat the budget/campaign/tracking warning, while action-risk topics still keep that boundary.
+- Changed no-URL Slack thread replies and simple Slack commands to finish before the Slack Events `200 ok` acknowledgement; URL-triggered audits remain async to avoid Slack timeouts.
+- Intermediate revision `adlume-vision-mvp-00056-47l` was superseded because the signed Slack Events endpoint returned `200 ok`, but no new Slack reply landed in the thread, consistent with post-ack background work being cut off.
+- Verification: `node --test tests/slack-url.test.mjs` passed with `101/101` Slack tests; `npm run check` passed with `129/129` tests.
+- Post-deploy smoke verified public dashboard gate `401`, public `/api/health` `200`, authenticated dashboard `200`, `/api/providers/status` `200`, `/api/integrations/status` `200`, private-tester Slack `Ready`, revision `Ready`, `100%` traffic, and no Cloud Logging `ERROR` entries.
+- Controlled signed Slack Events test on the approved tester workspace returned `200 ok`; the latest Lumy reply landed in the same audit thread with a concrete headline recommendation and without the safety line or command-bot language.
+- No `dawaj` / approval smoke, ad-account mutation, activation, budget change, paid checkout, GTM write, GTM publish, tracking change, standalone IAM change, Secret Manager change, or provider write was performed; deployment used the existing Cloud Run deploy script.
+
 ## 2026-05-22 - Local: Slack voice safety-line gate
 
 - Added a contextual Slack voice gate so Lumy no longer appends the budget/campaign/tracking safety line to low-risk audit-thread answers such as headline, hero, copy, and communication examples.

@@ -8,7 +8,7 @@
 ## Realia
 
 - Cloud Run is live and verified: `https://adlume-vision-mvp-tf5xtxpx3a-lm.a.run.app`.
-- Current revision verified: `adlume-vision-mvp-00055-d7l`.
+- Current revision verified: `adlume-vision-mvp-00057-4pv`.
 - Storage: Firestore namespace `adlume_vision_mvp`.
 - AI: OpenAI `gpt-4.1-mini` through GCP Secret Manager.
 - Real work already happens:
@@ -185,6 +185,20 @@ same audit thread and included a concrete headline suggestion:
 Revision `00054` was superseded because the same-thread behavior worked but the
 answer was still too generic. No approval smoke, provider write, GTM publish,
 activation, budget change, IAM change, or Secret Manager change was performed.
+
+Slack voice-gate and fast thread-reply hotfix deployed later on 2026-05-22 to
+revision `adlume-vision-mvp-00057-4pv`. It removes the repeated
+budget/campaign/tracking safety line from low-risk audit-thread answers such as
+headline or communication suggestions, while keeping it for action-risk topics.
+No-URL thread replies now finish before the Slack Events `200 ok`
+acknowledgement; URL-triggered audits stay async. Intermediate revision
+`00056` was superseded because the endpoint returned `200 ok`, but no new Slack
+reply landed in the thread. Controlled signed Slack Events test on `00057`
+returned `200 ok`, and Lumy answered in the same thread with a concrete headline
+recommendation and no command-bot language. No approval smoke, provider write,
+tracking change, GTM publish, activation, budget change, standalone IAM change,
+or Secret Manager change was performed; deployment used the existing Cloud Run
+deploy script.
 
 ### Goal
 

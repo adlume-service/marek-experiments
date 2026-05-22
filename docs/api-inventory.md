@@ -10,7 +10,7 @@
 | Region | `europe-central2` |
 | Cloud Run service | `adlume-vision-mvp` |
 | Public URL | `https://adlume-vision-mvp-tf5xtxpx3a-lm.a.run.app` |
-| Latest verified revision | `adlume-vision-mvp-00055-d7l` |
+| Latest verified revision | `adlume-vision-mvp-00057-4pv` |
 | Runtime | Dockerfile, Node.js, Playwright Chromium |
 | Max instances | `2` |
 | CPU / memory | `1 CPU`, `1Gi` |
@@ -33,12 +33,12 @@
 
 | Surface | Status |
 |---|---|
-| Live Cloud Run | Verified on revision `adlume-vision-mvp-00055-d7l` |
-| Accepted UI pass | Scorecard audit, per-source scores, expandable checks, `Fix issues` CTA, concrete fix picker, functional taskboard, real audit PDF export, floating `Ask Lumy`, integration readiness, one-click approval, tester reset, Slack deep-link restore, connector UX polish, sidebar workspace, company context, task queue, weekly Lumy check, Slack lifecycle messaging, Marek-style Slack voice, humanized Slack first messages, natural `co masz na tapecie?` / `nad czym pracujesz?` current-work replies, generic `why` evidence control, Slack audit thread details, Slack audit-thread replies, concrete Polish audit answers, and pilot review API deployed to Cloud Run. The internal pilot review UI is hidden from the main workflow. |
-| Slack test workspace | OAuth and Events are configured; private-tester `/api/integrations/status` reports Slack ready for the approved tester. Production full-audit Slack test `adlume-co-1779456052053` sent 1 main message and `6/6` thread replies on revision `adlume-vision-mvp-00053-v9v`. Controlled signed Slack Events test on revision `adlume-vision-mvp-00055-d7l` returned `200 ok`; Lumy answered in the same audit thread with a concrete headline suggestion and rationale. |
+| Live Cloud Run | Verified on revision `adlume-vision-mvp-00057-4pv` |
+| Accepted UI pass | Scorecard audit, per-source scores, expandable checks, `Fix issues` CTA, concrete fix picker, functional taskboard, real audit PDF export, floating `Ask Lumy`, integration readiness, one-click approval, tester reset, Slack deep-link restore, connector UX polish, sidebar workspace, company context, task queue, weekly Lumy check, Slack lifecycle messaging, Marek-style Slack voice, humanized Slack first messages, natural `co masz na tapecie?` / `nad czym pracujesz?` current-work replies, generic `why` evidence control, Slack audit thread details, Slack audit-thread replies, concrete Polish audit answers, contextual Slack safety-line gate, fast same-thread no-URL Slack replies before ack, and pilot review API deployed to Cloud Run. The internal pilot review UI is hidden from the main workflow. |
+| Slack test workspace | OAuth and Events are configured; private-tester `/api/integrations/status` reports Slack ready for the approved tester. Production full-audit Slack test `adlume-co-1779456052053` sent 1 main message and `6/6` thread replies on revision `adlume-vision-mvp-00053-v9v`. Controlled signed Slack Events test on revision `adlume-vision-mvp-00057-4pv` returned `200 ok`; Lumy answered in the same audit thread with a concrete headline suggestion and rationale, without the safety line on this low-risk communication question. |
 | First real ad/tracking provider | Final paid-ads connector direction is Pipeboard for both Google Ads and Meta Ads. Google Ads and Meta Ads are deployed through Pipeboard MCP read-only evidence: Google selected account `6714478717` / `BF+FRR (Compani)`, Meta selected account `act_370635011704123` / `Firmowy Rajd Rowerowy`. AdWeave, Flyweel, and Pipedream remain fallback/legacy code paths. Slack uses native Lumy OAuth so the installed Slack app identity is Lumy, not Pipedream. |
 | Pipedream Connect | Deployed and configured in production for the older Google Ads tester flow, but no longer the final MVP direction. Slack is no longer the target Pipedream path after the native Lumy Slack patch is deployed. |
-| Private-tester readiness | `/api/integrations/status` is deployed and read-only; revision `adlume-vision-mvp-00055-d7l` reports Slack ready through `slack_oauth` for the approved tester and Google Ads + Meta Ads through `pipeboard_mcp`. |
+| Private-tester readiness | `/api/integrations/status` is deployed and read-only; revision `adlume-vision-mvp-00057-4pv` reports Slack ready through `slack_oauth` for the approved tester and Google Ads + Meta Ads through `pipeboard_mcp`. |
 | Editable company context | `/api/context` is deployed for per-audit company facts: offer, persona, USP, conversion, pricing, market, channels, budget, campaign focus, tracking, proof, constraints, and anomaly flags; latest production smoke returned 12 questions, 10 answered/inferred, and 2 missing |
 | Operator task queue | `/api/tasks/update`, `/api/tasks/run`, and `/api/watch/run` are deployed for per-task status, Lumy task lifecycle, and read-only weekly checks; latest UI smoke uses `Check now`, while Slack still accepts `watch` as a backwards-compatible alias |
 | Audit contract | `audit_contract_v1` is deployed with source coverage, evidence-backed scorecard checks, source/section/check IDs, confidence, missing proof, mapped repair tasks, and a 1-100 readiness scorecard UI |
@@ -65,13 +65,13 @@
 | `GET /api/providers/actions` | List local low-cost execution actions across GTM, GA4, Meta Ads, Google Ads, and fallback adapters | local only; unit verified; no external writes |
 | `GET /api/providers/gtm/actions` | List full GTM adapter capabilities, including reads, writes, preview, version, and publish actions | local only; unit verified |
 | `POST /api/providers/gtm/actions` | Prepare or execute guarded GTM actions through proposal/diff, approval phrase, executor bridge, and verification log | local only; publish is separated behind `TAK_GTM_PUBLISH`; no runtime executor is configured by default |
-| `GET /api/providers/status` | Read-only provider availability and write policy | production verified on revision `adlume-vision-mvp-00055-d7l`; Pipeboard Google + Meta MCP read allowlists configured/runtime available with redacted endpoints |
-| `GET /api/integrations/status` | Private-tester integration readiness for Website, Slack, Google Ads, and Meta Ads | production verified on revision `adlume-vision-mvp-00055-d7l` with native Lumy Slack OAuth ready for the approved tester, Pipeboard Google Ads readiness for `6714478717` / `BF+FRR (Compani)`, and Pipeboard Meta Ads readiness for `act_370635011704123` / `Firmowy Rajd Rowerowy` |
+| `GET /api/providers/status` | Read-only provider availability and write policy | production verified on revision `adlume-vision-mvp-00057-4pv`; Pipeboard Google + Meta MCP read allowlists configured/runtime available with redacted endpoints |
+| `GET /api/integrations/status` | Private-tester integration readiness for Website, Slack, Google Ads, and Meta Ads | production verified on revision `adlume-vision-mvp-00057-4pv` with native Lumy Slack OAuth ready for the approved tester, Pipeboard Google Ads readiness for `6714478717` / `BF+FRR (Compani)`, and Pipeboard Meta Ads readiness for `act_370635011704123` / `Firmowy Rajd Rowerowy` |
 | `GET /api/integrations/connect` | Self-service connector handoff for Slack / Google Ads / Meta Ads | production routes Slack to Lumy OAuth and Google Ads / Meta Ads to externally managed Pipeboard readiness; Pipedream is fallback/legacy only |
 | `POST /api/tester/reset-connections` | Private tester reset for browser connector state and per-tester Pipedream state | local code can delete only the current Pipedream external user when `LUMY_ALLOW_PIPEDREAM_TEST_RESET=true`; production smoke has not invoked it |
 | `GET /api/slack/connect` | Slack OAuth start | protected by demo gate; verified 302 to Slack OAuth after access token |
 | `GET /api/slack/status` | Slack connection status | verified 200 |
-| `POST /api/slack/events` | Slack Events API | configured and verified with signed `url_verification`; DM audit verified in test workspace; controlled signed thread-reply test on revision `adlume-vision-mvp-00055-d7l` returned `200 ok` and produced a same-thread Lumy answer |
+| `POST /api/slack/events` | Slack Events API | configured and verified with signed `url_verification`; DM audit verified in test workspace; controlled signed thread-reply test on revision `adlume-vision-mvp-00057-4pv` returned `200 ok` and produced a same-thread Lumy answer without the safety line on a low-risk headline question |
 
 Slack text commands implemented:
 
