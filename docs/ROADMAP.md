@@ -8,7 +8,7 @@
 ## Realia
 
 - Cloud Run is live and verified: `https://adlume-vision-mvp-tf5xtxpx3a-lm.a.run.app`.
-- Current revision verified: `adlume-vision-mvp-00049-g5t`.
+- Current revision verified: `adlume-vision-mvp-00053-v9v`.
 - Storage: Firestore namespace `adlume_vision_mvp`.
 - AI: OpenAI `gpt-4.1-mini` through GCP Secret Manager.
 - Real work already happens:
@@ -161,6 +161,17 @@ Signed Slack Events smoke again returned `200 ok` for `co masz na tapecie?` and
 `czemu?`. Approval smoke remains intentionally untested because it creates live
 approval state; no ad-account write, GTM publish, budget change, IAM change, or
 Secret Manager change was performed.
+
+Polish Slack thread copy hotfix deployed later on 2026-05-22 to revision
+`adlume-vision-mvp-00053-v9v`. It fixes the live-feedback gap where the main
+message offered to expand details even though details were already posted in the
+thread, and it translates raw provider/audit wording into calmer Polish operator
+copy. Controlled full-audit Slack test `adlume-co-1779456052053` for
+`https://adlume.co/` sent `6/6` thread replies with no failed Slack posts.
+Intermediate revisions `00051` and `00052` were superseded before Slack testing
+because smoke caught `/api/integrations/status` null-account readiness
+regressions. No approval smoke, provider write, GTM publish, activation, budget
+change, IAM change, or Secret Manager change was performed.
 
 ### Goal
 

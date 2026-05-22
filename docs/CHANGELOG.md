@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-05-22 - Production deploy: Polish Slack thread copy hotfix
+
+- Deployed the Polish Slack thread copy hotfix to Cloud Run revision `adlume-vision-mvp-00053-v9v`; it is serving `100%` traffic in `adlume-prod/europe-central2`.
+- Shipped the customer-facing wording fix from the local hotfix: the main audit message now says details are already in the thread, thread replies translate raw audit/provider labels into Polish, and awkward wording such as `bebeszki` / `kubełki` is removed.
+- Production controlled full-audit Slack test `adlume-co-1779456052053` for `https://adlume.co/` returned score `32`, `2` proposed tasks, and `operator_notification.thread_replies.sent=6/6` with `failed=0`.
+- Verification: `npm run check` passed with `123/123` tests, `bash verify_package.sh` passed, public dashboard gate returned `401`, public `/api/health` returned `200`, authenticated dashboard returned `200`, `/api/providers/status` returned `200`, `/api/integrations/status` returned `200`, revision `adlume-vision-mvp-00053-v9v` is `Ready`, receives `100%` traffic, and Cloud Logging returned no `ERROR` entries for the new revision after the Slack test.
+- Intermediate revisions `adlume-vision-mvp-00051-8vb` and `adlume-vision-mvp-00052-h5p` were superseded before Slack testing because smoke caught `/api/integrations/status` null-account readiness regressions.
+- No `dawaj` / approval smoke, ad-account mutation, activation, budget change, paid checkout, GTM write, GTM publish, IAM change, Secret Manager change, or provider write was performed in this deploy.
+
 ## 2026-05-22 - Local: Polish Slack thread copy hotfix
 
 - Tightened Lumy's Slack audit copy after live tester feedback: the main audit message now says that details are already in the thread instead of offering to expand them later.
