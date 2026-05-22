@@ -1193,6 +1193,18 @@ function inferPrimaryAdEvent(audit = {}) {
 }
 
 function metaEventMappingAnswer(audit = {}) {
+  const confirmation = conversionMappingConfirmationFromInputs(audit, {});
+  if (confirmation?.status === "confirmed") {
+    const goal = confirmation.business_goal ? ` = ${confirmation.business_goal}` : "";
+    return {
+      answer: `Confirmed primary event: ${confirmation.event_name}${goal}.`,
+      evidence: [
+        answerEvidence("User confirmation", "The conversion mapping was saved in Lumy's audit context."),
+        answerEvidence("Lumy policy", "This only updates the read-only decision context. It does not change tracking, campaigns, or budgets."),
+      ],
+    };
+  }
+
   const meta = (audit.provider_evidence?.items || []).find((item) => item.provider === "Meta Ads");
   const inferred = inferPrimaryAdEvent(audit);
   const breakdown = meta?.data_quality?.conversion_breakdown || {};
@@ -1234,12 +1246,108 @@ function conversionMappingAuditRecord(audit = {}, input = {}) {
   };
 }
 
+function normalizeConfirmationStatus(value, fallback = "needs_review") {
+  if (value === true) return "confirmed";
+  if (value === false) return "rejected";
+  const normalized = String(value || "").trim().toLowerCase();
+  if (["confirmed", "confirm", "accepted", "accept", "yes", "tak", "true", "ok"].includes(normalized)) return "confirmed";
+  if (["rejected", "reject", "declined", "deny", "denied", "no", "nie", "false"].includes(normalized)) return "rejected";
+  if (["needs_review", "review", "unknown", "manual_review"].includes(normalized)) return "needs_review";
+  return fallback;
+}
+
+function normalizeMappingText(value = "", max = 120) {
+  return shortSentence(cleanMarketingText(value), max);
+}
+
+function defaultConversionMappingCandidate(audit = {}) {
+  return audit.audit?.conversion_mapping_status?.candidate_event?.name
+    || audit.conversion_mapping_status?.candidate_event?.name
+    || inferPrimaryAdEvent(audit).event
+    || "";
+}
+
+export function normalizeConversionMappingConfirmation(input = {}, audit = {}) {
+  const auditInput = String(input.audit_id || audit.audit_id || "").trim();
+  let auditId = "";
+  if (auditInput) {
+    const normalizedAudit = normalizeAuditId(auditInput);
+    if (normalizedAudit.error) {
+      return { audit_id: "", status: "", event_name: "", business_goal: "", error: normalizedAudit.error };
+    }
+    auditId = normalizedAudit.audit_id;
+  }
+
+  const candidate = defaultConversionMappingCandidate(audit);
+  const eventName = normalizeMappingText(
+    input.event_name || input.event || input.provider_event || input.conversion_event || candidate,
+    120,
+  );
+  if (!eventName) {
+    return {
+      audit_id: auditId,
+      status: "",
+      event_name: "",
+      business_goal: "",
+      error: "conversion event is required.",
+    };
+  }
+
+  const businessGoal = normalizeMappingText(
+    input.business_goal || input.primary_conversion || input.goal || input.conversion_goal || "",
+    120,
+  );
+  const notes = String(input.notes || input.note || "").replace(/\r\n/g, "\n").trim();
+  if (notes.length > 1200) {
+    return {
+      audit_id: auditId,
+      status: "",
+      event_name: eventName,
+      business_goal: businessGoal,
+      error: "Conversion mapping notes are too long. Keep them under 1200 characters.",
+    };
+  }
+
+  const status = normalizeConfirmationStatus(input.status ?? input.decision ?? input.confirmed);
+  const now = nowIso();
+  return {
+    audit_id: auditId,
+    provider: normalizeMappingText(input.provider || "Meta Ads", 80),
+    event_name: eventName,
+    business_goal: businessGoal,
+    status,
+    notes,
+    source: normalizeMappingText(input.source || "user", 80),
+    confirmed_at: input.confirmed_at || (status === "confirmed" ? now : ""),
+    rejected_at: input.rejected_at || (status === "rejected" ? now : ""),
+    updated_at: input.updated_at || now,
+    error: "",
+  };
+}
+
+function conversionMappingConfirmationFromInputs(record = {}, input = {}) {
+  const raw = input.conversion_mapping_confirmation
+    || input.conversionMappingConfirmation
+    || record.conversion_mapping_confirmation
+    || record.audit?.conversion_mapping_confirmation
+    || record.audit?.conversion_mapping_status?.confirmation
+    || record.audit?.conversion_mapping_status?.confirmed_mapping
+    || null;
+  if (!raw || typeof raw !== "object") return null;
+  const normalized = normalizeConversionMappingConfirmation(raw, record);
+  if (normalized.error) return null;
+  return normalized;
+}
+
 export function buildConversionMappingStatus(audit = {}, input = {}) {
   const record = conversionMappingAuditRecord(audit, input);
   const selectedSources = new Set(record.selected_sources || []);
   const meta = (record.provider_evidence?.items || []).find((item) => item.provider === "Meta Ads");
   const google = (record.provider_evidence?.items || []).find((item) => item.provider === "Google Ads");
   const inferred = inferPrimaryAdEvent(record);
+  const confirmation = conversionMappingConfirmationFromInputs(record, input);
+  const confirmedMapping = confirmation?.status === "confirmed" ? confirmation : null;
+  const rejectedMapping = confirmation?.status === "rejected" ? confirmation : null;
   const providerEvents = metaEventCandidates(record).map((item) => ({
     name: item.label,
     key: item.key,
@@ -1252,7 +1360,9 @@ export function buildConversionMappingStatus(audit = {}, input = {}) {
   const websiteHints = record.website?.signals?.trackingHints || {};
   const hasWebsiteMeasurementHint = Boolean(websiteHints.gtm || websiteHints.ga4 || websiteHints.metaPixel);
   let status = "not_requested";
-  if (mappingAllowed && inferred.event) status = "validated";
+  if (confirmedMapping) status = "validated";
+  else if (rejectedMapping) status = "needs_validation";
+  else if (mappingAllowed && inferred.event) status = "validated";
   else if (mappingBlocked) status = "needs_validation";
   else if (metaSelected && !meta) status = "missing_meta_evidence";
   else if (meta && inferred.event) status = "needs_validation";
@@ -1262,8 +1372,10 @@ export function buildConversionMappingStatus(audit = {}, input = {}) {
   const missingProof = [];
   if (metaSelected && !meta) missingProof.push("Readable Meta Ads event evidence.");
   if (googleSelected && !google) missingProof.push("Readable Google Ads conversion action evidence.");
-  if (inferred.intent === "unknown") missingProof.push("Confirmed primary website conversion goal.");
-  if (mappingBlocked || (meta && status !== "validated")) {
+  if (inferred.intent === "unknown" && !confirmedMapping?.business_goal) missingProof.push("Confirmed primary website conversion goal.");
+  if (rejectedMapping) {
+    missingProof.push("Correct provider event for the real lead or sale.");
+  } else if (!confirmedMapping && (mappingBlocked || (meta && status !== "validated"))) {
     missingProof.push("Confirmed mapping between provider event and real lead or sale.");
   }
   if (!hasWebsiteMeasurementHint) {
@@ -1278,7 +1390,17 @@ export function buildConversionMappingStatus(audit = {}, input = {}) {
     "scale, pause, or budget moves",
     "efficiency ranking between campaigns",
   ];
-  const candidateEvent = inferred.event
+  const candidateEvent = confirmedMapping
+    ? {
+      provider: confirmedMapping.provider || "Meta Ads",
+      name: confirmedMapping.event_name,
+      confidence: "confirmed",
+      reasons: compactList([
+        confirmedMapping.business_goal ? `User confirmed this event maps to ${confirmedMapping.business_goal}` : "User confirmed this event as the primary business conversion",
+        "Saved in Lumy's audit context",
+      ], 4),
+    }
+    : inferred.event
     ? {
       provider: meta ? "Meta Ads" : inferred.hasMeta ? "Meta Ads" : "Website inference",
       name: inferred.event,
@@ -1287,7 +1409,9 @@ export function buildConversionMappingStatus(audit = {}, input = {}) {
     }
     : null;
   const summary = status === "validated"
-    ? `Primary conversion mapping is accepted for ${candidateEvent?.name || "the selected event"}.`
+    ? `Primary conversion mapping is accepted for ${candidateEvent?.name || "the selected event"}${confirmedMapping?.business_goal ? ` as ${confirmedMapping.business_goal}` : ""}.`
+    : rejectedMapping
+      ? `The previous candidate ${rejectedMapping.event_name} was rejected, so Lumy needs the correct business conversion event.`
     : candidateEvent
       ? `Candidate event is ${candidateEvent.name}, but it is not accepted as the business conversion yet.`
       : "Primary conversion mapping is not ready for efficiency decisions.";
@@ -1296,6 +1420,16 @@ export function buildConversionMappingStatus(audit = {}, input = {}) {
     status,
     primary_conversion_intent: inferred.intent,
     candidate_event: candidateEvent,
+    confirmation: confirmation ? {
+      provider: confirmation.provider,
+      event_name: confirmation.event_name,
+      business_goal: confirmation.business_goal,
+      status: confirmation.status,
+      source: confirmation.source,
+      confirmed_at: confirmation.confirmed_at,
+      rejected_at: confirmation.rejected_at,
+      updated_at: confirmation.updated_at,
+    } : null,
     provider_events: providerEvents,
     missing_proof: compactList(missingProof, 6),
     blocked_decisions: blockedDecisions,
@@ -1475,12 +1609,17 @@ export function normalizeContextPayload(input = {}) {
 export function buildDecisionContext(audit = {}, saved = {}) {
   const timestamp = nowIso();
   const createdAt = saved.created_at || timestamp;
+  const conversionMappingConfirmation = saved.conversion_mapping_confirmation
+    || audit.conversion_mapping_confirmation
+    || audit.audit?.conversion_mapping_status?.confirmation
+    || null;
   return {
     audit_id: audit.audit_id,
     url: audit.url || "",
     created_at: createdAt,
     updated_at: saved.updated_at || timestamp,
     answers: saved.answers || {},
+    conversion_mapping_confirmation: conversionMappingConfirmation,
     company_context: buildCompanyContext(audit, saved),
     source_summary: contextSourceSummary(audit),
     anomaly_flags: detectAuditAnomalies(audit),
@@ -1538,11 +1677,80 @@ async function updateDecisionContext(body = {}) {
     ...(saved || {}),
     created_at: saved?.created_at || updatedAt,
     answers: Object.keys(normalized.answers).length ? normalized.answers : saved?.answers || {},
+    conversion_mapping_confirmation: saved?.conversion_mapping_confirmation || audit.conversion_mapping_confirmation || null,
     user_notes: normalized.user_notes,
     updated_at: updatedAt,
   });
   await saveContextRecord(context);
   return { ok: true, context };
+}
+
+async function updateConversionMappingConfirmation(body = {}, source = "api") {
+  const auditCheck = normalizeAuditId(body.audit_id);
+  if (auditCheck.error) throw httpError(400, auditCheck.error);
+  const audit = await loadAuditRecord(auditCheck.audit_id);
+  const confirmation = normalizeConversionMappingConfirmation({
+    ...body,
+    status: body.status ?? body.decision ?? body.confirmed ?? "confirmed",
+    source,
+  }, audit);
+  if (confirmation.error) throw httpError(400, confirmation.error);
+
+  const saved = await loadContextRecord(confirmation.audit_id);
+  const updatedAt = nowIso();
+  const previousAnswers = saved?.answers || {};
+  const mappingAnswer = confirmation.status === "confirmed"
+    ? `Confirmed: ${confirmation.event_name}${confirmation.business_goal ? ` = ${confirmation.business_goal}` : ""}`
+    : confirmation.status === "rejected"
+      ? `Rejected: ${confirmation.event_name}${confirmation.business_goal ? ` = ${confirmation.business_goal}` : ""}`
+      : previousAnswers.meta_event_mapping || "";
+  const answers = {
+    ...previousAnswers,
+    ...(confirmation.business_goal ? { primary_conversion: confirmation.business_goal } : {}),
+    ...(mappingAnswer ? { meta_event_mapping: mappingAnswer } : {}),
+  };
+  const context = buildDecisionContext(audit, {
+    ...(saved || {}),
+    created_at: saved?.created_at || updatedAt,
+    updated_at: updatedAt,
+    answers,
+    user_notes: saved?.user_notes || "",
+    conversion_mapping_confirmation: confirmation,
+  });
+  await saveContextRecord(context);
+
+  const nextAudit = {
+    ...audit,
+    conversion_mapping_confirmation: confirmation,
+    audit: {
+      ...(audit.audit || {}),
+      conversion_mapping_confirmation: confirmation,
+    },
+  };
+  nextAudit.audit.conversion_mapping_status = buildConversionMappingStatus(nextAudit, {
+    conversion_mapping_confirmation: confirmation,
+  });
+  await saveAuditRecord(nextAudit);
+  await appendLogRecord("decisions", {
+    created_at: updatedAt,
+    audit_id: confirmation.audit_id,
+    decision: "conversion_mapping_confirmation",
+    status: confirmation.status,
+    provider: confirmation.provider,
+    event_name: confirmation.event_name,
+    business_goal: confirmation.business_goal,
+    source,
+    write_policy: "local_context_only_no_external_writes",
+  });
+
+  return {
+    ok: true,
+    audit_id: confirmation.audit_id,
+    conversion_mapping_confirmation: confirmation,
+    conversion_mapping_status: nextAudit.audit.conversion_mapping_status,
+    context,
+    write_policy: "local_context_only_no_external_writes",
+  };
 }
 
 async function saveTaskArtifact(auditId, taskId, content) {
@@ -2218,6 +2426,96 @@ async function pipedreamAdsIntegrationReadiness(tester) {
     readable_sources: readableSources.map((provider) => provider.label),
     providers,
     write_policy: "user_authorized_oauth_only",
+  };
+}
+
+function adsProviderKeyFromEvidence(item = {}) {
+  const provider = String(item.provider || item.source || "").toLowerCase();
+  if (provider.includes("google")) return "google_ads";
+  if (provider.includes("meta") || provider.includes("facebook")) return "meta_ads";
+  return "";
+}
+
+function providerLabelFromAdsKey(key = "") {
+  if (key === "google_ads") return "Google Ads";
+  if (key === "meta_ads") return "Meta Ads";
+  return "Ads";
+}
+
+export function runtimeAdsEvidenceSourcesFromAudit(audit = {}) {
+  const auditId = audit.audit_id || "";
+  const items = audit.provider_evidence?.items || [];
+  return items
+    .map((item) => {
+      const key = adsProviderKeyFromEvidence(item);
+      if (!key) return null;
+      const adapter = String(item.adapter || item.source || item.source_type || item.auth_provider || "").trim();
+      const status = String(item.status || "").toLowerCase();
+      const isReadableStatus = ["available", "partial", "ready", "ok"].includes(status);
+      const isPipeboard = /pipeboard/i.test(adapter) || /pipeboard/i.test(String(item.source_type || ""));
+      if (!isReadableStatus || !isPipeboard) return null;
+      return {
+        key,
+        label: providerLabelFromAdsKey(key),
+        provider: key === "google_ads" ? "google" : "meta",
+        audit_id: auditId,
+        adapter,
+        status: item.status || "available",
+        account_id: item.account_id || item.customer_id || item.external_id || item.metrics?.account_id || null,
+        account_name: item.account_name || item.customer_name || item.name || null,
+        observed_at: item.observed_at || item.fetched_at || audit.created_at || audit.generated_at || null,
+      };
+    })
+    .filter(Boolean);
+}
+
+export function mergeAdsRuntimeEvidenceIntoReadiness(ads = {}, audit = {}) {
+  const sources = runtimeAdsEvidenceSourcesFromAudit(audit);
+  if (!sources.length) return ads;
+
+  const providers = { ...(ads.providers || {}) };
+  for (const source of sources) {
+    const existing = providers[source.key] || {
+      key: source.key,
+      provider: source.provider,
+      label: source.label,
+      missing: [],
+    };
+    providers[source.key] = {
+      ...existing,
+      key: source.key,
+      provider: existing.provider || source.provider,
+      label: existing.label || source.label,
+      connected: true,
+      readable: true,
+      auth_connected: true,
+      oauth_configured: true,
+      account_id: existing.account_id || source.account_id,
+      account_name: existing.account_name || source.account_name,
+      external_id: existing.external_id || source.account_id,
+      selected_account_count: Math.max(Number(existing.selected_account_count || 0), source.account_id ? 1 : 0),
+      total_accounts: Math.max(Number(existing.total_accounts || existing.account_count || 0), source.account_id ? 1 : 0),
+      status_label: existing.readable ? existing.status_label || "Ready" : "Ready from latest audit",
+      action_label: "Ready for full audit",
+      missing: (existing.missing || []).filter((item) => !/^pipeboard/i.test(String(item || ""))),
+      source: "pipeboard_mcp",
+      auth_provider: "pipeboard",
+      runtime_error: existing.readable ? existing.runtime_error || null : null,
+      runtime_evidence: source,
+      write_policy: existing.write_policy || "read_only_mcp_no_external_writes",
+    };
+  }
+
+  const providerValues = Object.values(providers);
+  const readableSources = compactList(providerValues.filter((provider) => provider.readable).map((provider) => provider.label));
+  const connectedSources = compactList(providerValues.filter((provider) => provider.connected).map((provider) => provider.label));
+  return {
+    ...ads,
+    providers,
+    full_audit_ready: readableSources.length > 0,
+    auth_connected_sources: connectedSources,
+    readable_sources: readableSources,
+    runtime_evidence_sources: sources,
   };
 }
 
@@ -4356,6 +4654,77 @@ function fallbackChatReply(audit, message) {
   return `Najważniejszy temat z audytu to: "${primary}". Mogę go rozwinąć, pokazać przykład konkretnej poprawki albo rozpisać najbezpieczniejszy następny krok.`;
 }
 
+function conversionGoalFromText(value = "") {
+  const normalized = normalizedSlackCommandText(value);
+  if (/\b(sprzedaz|zakup|purchase|sale)\b/.test(normalized)) return "sprzedaż";
+  if (/\b(lead|formularz|kontakt|demo|call|booking|rozmowa)\b/.test(normalized)) return "lead";
+  if (/\b(signup|sign up|rejestrac|trial|konto)\b/.test(normalized)) return "rejestracja";
+  return "";
+}
+
+export function parseConversionMappingConfirmation(message = "", audit = {}) {
+  const raw = String(message || "").replace(/<[^>|]+\|([^>]+)>/g, "$1").trim();
+  if (!raw) return null;
+  const normalized = normalizedSlackCommandText(raw);
+  const candidate = defaultConversionMappingCandidate(audit);
+  const hasMappingIntent = /(konwersj|event|zdarzen|lead|sprzedaz|zakup|purchase|signup|rejestrac|complete|registration|mapping|mapowan)/i.test(normalized);
+  const explicitMapping = raw.match(/\b([A-Za-z][A-Za-z0-9_ -]{2,80})\s*(?:=|->|=>|oznacza|to jest|jest)\s*([A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż0-9 _/-]{2,80})/i);
+  const rejects = /\b(nie|no|to nie|odrzuc|wrong|zly|zła|bledny|błędny)\b/i.test(normalized);
+
+  if (explicitMapping) {
+    const eventName = normalizeMappingText(explicitMapping[1], 120);
+    const businessGoal = normalizeMappingText(explicitMapping[2].replace(/[.!?]+$/g, ""), 120);
+    if (!eventName || !businessGoal) return null;
+    return {
+      status: rejects ? "rejected" : "confirmed",
+      event_name: eventName,
+      business_goal: businessGoal,
+      provider: "Meta Ads",
+      source: "slack_thread",
+    };
+  }
+
+  const confirmsCandidate = /^(tak|yes|zgadza|zgadza sie|potwierdzam|dokladnie|dokładnie)\b/i.test(normalized);
+  if (confirmsCandidate && candidate && hasMappingIntent) {
+    return {
+      status: "confirmed",
+      event_name: candidate,
+      business_goal: conversionGoalFromText(raw) || inferPrimaryAdEvent(audit).intent || "",
+      provider: "Meta Ads",
+      source: "slack_thread",
+    };
+  }
+
+  if (rejects && candidate && hasMappingIntent) {
+    return {
+      status: "rejected",
+      event_name: candidate,
+      business_goal: conversionGoalFromText(raw),
+      provider: "Meta Ads",
+      source: "slack_thread",
+    };
+  }
+
+  return null;
+}
+
+function conversionMappingSlackConfirmationReply(result = {}) {
+  const confirmation = result.conversion_mapping_confirmation || {};
+  const goal = confirmation.business_goal ? ` = ${confirmation.business_goal}` : "";
+  if (confirmation.status === "rejected") {
+    return [
+      `Jasne, zapisuję: ${confirmation.event_name}${goal} nie jest właściwym mapowaniem głównej konwersji.`,
+      "Dzięki temu nie będę tego traktował jako pewnej podstawy do wniosków o efektywności.",
+      "Podeślij właściwy event w stylu: CompleteRegistration = lead, a zaktualizuję kontekst audytu.",
+    ].join("\n");
+  }
+  return [
+    `Git, zapisuję to w kontekście audytu: ${confirmation.event_name}${goal}.`,
+    "Od teraz mogę opierać diagnozę na tym mapowaniu zamiast traktować je jako luźną hipotezę.",
+    "To nadal jest zapis kontekstu, nie zmiana w GTM, Meta ani Google Ads.",
+  ].join("\n");
+}
+
 export function fallbackSlackAuditQuestionReply(audit = {}, message = "") {
   const normalized = normalizedSlackCommandText(message);
   const output = audit.audit || {};
@@ -4398,10 +4767,13 @@ export function fallbackSlackAuditQuestionReply(audit = {}, message = "") {
   }
 
   if (asksTracking) {
+    const status = output.conversion_mapping_status || buildConversionMappingStatus(audit);
+    const candidate = status.candidate_event?.name;
     return [
       "Tracking traktuję teraz jako temat kontrolny, nie jako miejsce do szybkiego klikania zmian.",
       "Najpierw trzeba potwierdzić, które zdarzenie naprawdę oznacza lead albo sprzedaż. Dopiero wtedy można sensownie mówić o CPA, ROAS albo skalowaniu.",
       "Na dziś najbezpieczniej przygotować checklistę pomiaru: źródło konwersji, event w Meta/Google, miejsce odpalenia na stronie i zgodność z realnym celem biznesowym.",
+      candidate ? `Moja hipoteza na teraz: ${candidate}. Jeśli to faktycznie główna konwersja, odpisz po ludzku np. „${candidate} = lead” albo „${candidate} = sprzedaż”. Jeśli nie, podeślij właściwy event.` : "",
       slackSafetyLineFor(message, { intent: "tracking" }),
     ].filter(Boolean).join("\n");
   }
@@ -5726,7 +6098,10 @@ function conversionMappingStatusSlackLines(audit = {}) {
   const candidate = status.candidate_event;
   const lines = [];
   if (candidate?.name) {
-    lines.push(`- Status pomiaru: kandydat na główny event to ${candidate.name}, ale traktuję to jako ${candidate.confidence === "high" ? "mocną hipotezę" : "hipotezę do potwierdzenia"}.`);
+    const confidenceLine = candidate.confidence === "confirmed"
+      ? "to mapowanie jest potwierdzone w kontekście audytu"
+      : `traktuję to jako ${candidate.confidence === "high" ? "mocną hipotezę" : "hipotezę do potwierdzenia"}`;
+    lines.push(`- Status pomiaru: główny event to ${candidate.name}; ${confidenceLine}.`);
   } else if (status.status !== "validated") {
     lines.push("- Status pomiaru: nie mam jeszcze jednego eventu, któremu mogę zaufać przy decyzjach budżetowych.");
   }
@@ -7153,6 +7528,16 @@ async function handleSlackTextEvent(event, baseUrl, teamId = "") {
   if (!url) {
     if (message.thread_ts) {
       try {
+        const latestAudit = await loadLatestAuditRecord();
+        const conversionConfirmation = parseConversionMappingConfirmation(text, latestAudit);
+        if (conversionConfirmation) {
+          const result = await updateConversionMappingConfirmation({
+            ...conversionConfirmation,
+            audit_id: latestAudit.audit_id,
+          }, "slack_thread");
+          await reply(conversionMappingSlackConfirmationReply(result));
+          return;
+        }
         const answer = await answerSlackAuditQuestion({ message: text });
         await reply(answer.reply);
       } catch (error) {
@@ -8079,7 +8464,12 @@ async function integrationsStatus(req = null, res = null) {
   const useManagedAds = req && (managedAdsProviders.has(googleAuthProvider) || managedAdsProviders.has(metaAuthProvider));
   const usePipedreamSlack = req && selfServiceConnectEnabled(req, "slack");
   const slack = usePipedreamSlack ? await pipedreamSlackStatus(tester) : await slackStatus(req, res);
-  const ads = useManagedAds ? await pipedreamAdsIntegrationReadiness(tester) : await adsIntegrationReadiness();
+  let ads = useManagedAds ? await pipedreamAdsIntegrationReadiness(tester) : await adsIntegrationReadiness();
+  try {
+    ads = mergeAdsRuntimeEvidenceIntoReadiness(ads, await loadLatestAuditRecord());
+  } catch {
+    // Latest audit evidence is optional. Connector readiness should still render without it.
+  }
   const gtm = gtmFullAdapterStatus(process.env);
   return {
     ok: true,
@@ -8382,6 +8772,12 @@ async function handleApi(req, res) {
     if (req.method === "POST" && req.url === "/api/context") {
       const body = await readJsonBody(req);
       jsonResponse(res, 200, await updateDecisionContext(body));
+      return;
+    }
+
+    if (req.method === "POST" && req.url === "/api/conversion-mapping/confirm") {
+      const body = await readJsonBody(req);
+      jsonResponse(res, 200, await updateConversionMappingConfirmation(body, "api"));
       return;
     }
 
