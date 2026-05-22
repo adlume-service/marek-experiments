@@ -1251,7 +1251,7 @@ test("Slack audit thread question fallback gives a concrete Polish artifact", ()
   assert.equal(message.includes("Wybrałbym taki nagłówek:"), true);
   assert.equal(message.includes("Lumy pilnuje Twoich reklam"), true);
   assert.equal(message.includes("kolejnym dashboardem"), true);
-  assert.equal(message.includes("Budżetu, kampanii ani trackingu nie ruszam bez Twojego zielonego światła."), true);
+  assert.equal(message.includes("Budżetu, kampanii ani trackingu nie ruszam bez Twojego zielonego światła."), false);
   assert.equal(message.includes("approve latest"), false);
   assert.equal(message.includes("Podeślij adres strony"), false);
 });
@@ -1270,6 +1270,21 @@ test("Slack audit headline question gets a direct headline suggestion", () => {
   assert.equal(message.includes("Lumy pilnuje Twoich reklam i mówi Ci w Slacku"), true);
   assert.equal(message.includes("Dlaczego tak:"), true);
   assert.equal(message.includes("kolejny panel"), true);
+  assert.equal(message.includes("Budżetu, kampanii ani trackingu nie ruszam bez Twojego zielonego światła."), false);
+});
+
+test("Slack audit tracking question keeps safety boundary", () => {
+  const message = fallbackSlackAuditQuestionReply({
+    audit_id: "adlume-co-1778568424972",
+    url: "https://adlume.co/",
+    audit: {
+      primary_blocker: "Tracking needs proof.",
+      tasks: [{ title: "Validate conversion mapping", type: "prepare_tracking_checklist" }],
+    },
+  }, "co z trackingiem i GTM?");
+
+  assert.equal(message.includes("Tracking traktuję teraz jako temat kontrolny"), true);
+  assert.equal(message.includes("Budżetu, kampanii ani trackingu nie ruszam bez Twojego zielonego światła."), true);
 });
 
 test("operator thread details keep Slack main light and put audit detail into thread replies", () => {

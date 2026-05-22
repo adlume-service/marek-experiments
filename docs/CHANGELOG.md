@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-05-22 - Local: Slack voice safety-line gate
+
+- Added a contextual Slack voice gate so Lumy no longer appends the budget/campaign/tracking safety line to low-risk audit-thread answers such as headline, hero, copy, and communication examples.
+- Kept the same safety boundary for action-risk topics such as tracking, GTM, budget, campaign, approval, scaling, publish/write, and task/queue contexts.
+- Added regression coverage for the exact live-feedback case: a headline suggestion now stays focused on the answer, while a tracking/GTM question still keeps the safety boundary.
+- Verification: `node --test tests/slack-url.test.mjs` passed with `100/100` Slack tests; `npm run check` passed with `128/128` tests.
+- Local only: no Cloud Run deploy, Slack send, ad-account mutation, activation, budget change, GTM write, GTM publish, IAM change, Secret Manager change, or provider write was performed.
+
 ## 2026-05-22 - Production deploy: Slack thread replies and concrete audit answers
 
 - Deployed Slack thread-reply hotfix commits `74fd175` and `199ff6c` to Cloud Run revision `adlume-vision-mvp-00055-d7l`; it is serving `100%` traffic in `adlume-prod/europe-central2`.

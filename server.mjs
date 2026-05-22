@@ -4280,7 +4280,7 @@ export function fallbackSlackAuditQuestionReply(audit = {}, message = "") {
       ].join("\n") : "",
       "",
       "Dodałbym też jeden konkretny dowód zaufania blisko CTA: wynik, case, logo albo prostą linijkę typu „testowane na realnych kontach Google Ads i Meta Ads”. Bez tego user musi za bardzo wierzyć na słowo.",
-      lumySafetyLine(),
+      slackSafetyLineFor(message, { intent: "communication_example" }),
     ].filter(Boolean).join("\n");
   }
 
@@ -4290,7 +4290,7 @@ export function fallbackSlackAuditQuestionReply(audit = {}, message = "") {
       "Jeśli CTA brzmi jak ogólny audit, warto doprecyzować efekt: czy dostanie diagnozę, listę napraw, plan do Slacka, czy konkretny pierwszy krok.",
       asksExample ? "Przykład: zamiast samego „Get Your Free Audit” dałbym obok krótkie wyjaśnienie: „W 2-3 minuty sprawdzę stronę, tracking i konta reklamowe, a wynik dostaniesz w Slacku.”" : "",
       "To zmniejsza niepewność i lepiej pasuje do kierunku komunikator-first.",
-      lumySafetyLine(),
+      slackSafetyLineFor(message, { intent: "conversion_path" }),
     ].filter(Boolean).join("\n");
   }
 
@@ -4299,8 +4299,8 @@ export function fallbackSlackAuditQuestionReply(audit = {}, message = "") {
       "Tracking traktuję teraz jako temat kontrolny, nie jako miejsce do szybkiego klikania zmian.",
       "Najpierw trzeba potwierdzić, które zdarzenie naprawdę oznacza lead albo sprzedaż. Dopiero wtedy można sensownie mówić o CPA, ROAS albo skalowaniu.",
       "Na dziś najbezpieczniej przygotować checklistę pomiaru: źródło konwersji, event w Meta/Google, miejsce odpalenia na stronie i zgodność z realnym celem biznesowym.",
-      lumySafetyLine(),
-    ].join("\n");
+      slackSafetyLineFor(message, { intent: "tracking" }),
+    ].filter(Boolean).join("\n");
   }
 
   return [
@@ -4308,8 +4308,8 @@ export function fallbackSlackAuditQuestionReply(audit = {}, message = "") {
     `Dlaczego: ${bottleneck.business_impact}`,
     `Najbezpieczniejszy kolejny krok: ${polishSlackText(bottleneck.recommended_action)}`,
     "Mogę to rozwinąć na przykładzie strony, trackingowego checklistu albo konkretnego draftu copy.",
-    lumySafetyLine(),
-  ].join("\n");
+    slackSafetyLineFor(message, { bottleneck }),
+  ].filter(Boolean).join("\n");
 }
 
 function deterministicSlackAuditReplyPreferred(message = "") {
@@ -4332,6 +4332,7 @@ async function answerSlackAuditQuestion({ message, auditId = "" }) {
     reply = "";
   }
   if (!reply) reply = fallbackSlackAuditQuestionReply(audit, message);
+  reply = polishSlackVoiceReply(reply, message);
 
   const record = {
     created_at: nowIso(),
@@ -4861,8 +4862,41 @@ function normalizedSlackCommandText(value = "") {
     .toLowerCase();
 }
 
+const LUMY_SAFETY_LINE = "Budżetu, kampanii ani trackingu nie ruszam bez Twojego zielonego światła.";
+
 function lumySafetyLine() {
-  return "Budżetu, kampanii ani trackingu nie ruszam bez Twojego zielonego światła.";
+  return LUMY_SAFETY_LINE;
+}
+
+function slackNeedsSafetyLine(message = "", context = {}) {
+  const contextText = [
+    message,
+    context.intent,
+    context.topic,
+    context.action,
+    context.bottleneck?.family,
+    context.bottleneck?.issue,
+    context.bottleneck?.recommended_action,
+  ].filter(Boolean).join(" ");
+  const normalized = normalizedSlackCommandText(contextText);
+  return /(budzet|kampani|tracking|pomiar|mapowan|event|pixel|piksel|gtm|ga4|roas|cpa|stawka|stawki|bid|publish|publik|write|pauz|wlacz|wylacz|skalow|negative keyword|wyklucz|approval|approve|zatwierdz|zielone swiatlo)/i.test(normalized);
+}
+
+function slackSafetyLineFor(message = "", context = {}) {
+  return slackNeedsSafetyLine(message, context) ? lumySafetyLine() : "";
+}
+
+function removeLumySafetyLine(text = "") {
+  return String(text || "")
+    .split(/\r?\n/)
+    .filter((line) => line.trim() !== LUMY_SAFETY_LINE)
+    .join("\n")
+    .trim();
+}
+
+function polishSlackVoiceReply(text = "", message = "", context = {}) {
+  if (slackNeedsSafetyLine(message, context)) return String(text || "").trim();
+  return removeLumySafetyLine(text);
 }
 
 function lumyQueueLine() {
