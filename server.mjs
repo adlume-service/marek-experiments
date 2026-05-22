@@ -1219,6 +1219,102 @@ function metaEventMappingAnswer(audit = {}) {
   };
 }
 
+function conversionMappingAuditRecord(audit = {}, input = {}) {
+  const providerEvidence = audit.provider_evidence || input.providerEvidence || {};
+  const signals = audit.website?.signals || input.signals || {};
+  const selectedSources = audit.selected_sources || input.auditOptions?.selected_sources || [];
+  return {
+    ...audit,
+    selected_sources: selectedSources,
+    provider_evidence: providerEvidence,
+    website: {
+      ...(audit.website || {}),
+      signals,
+    },
+  };
+}
+
+export function buildConversionMappingStatus(audit = {}, input = {}) {
+  const record = conversionMappingAuditRecord(audit, input);
+  const selectedSources = new Set(record.selected_sources || []);
+  const meta = (record.provider_evidence?.items || []).find((item) => item.provider === "Meta Ads");
+  const google = (record.provider_evidence?.items || []).find((item) => item.provider === "Google Ads");
+  const inferred = inferPrimaryAdEvent(record);
+  const providerEvents = metaEventCandidates(record).map((item) => ({
+    name: item.label,
+    key: item.key,
+    count: item.value,
+  }));
+  const mappingBlocked = meta?.data_quality?.efficiency_claims === "blocked_until_mapping_validated";
+  const mappingAllowed = meta?.data_quality?.efficiency_claims === "allowed";
+  const metaSelected = selectedSources.has("Meta Ads") || Boolean(meta);
+  const googleSelected = selectedSources.has("Google Ads") || Boolean(google);
+  const websiteHints = record.website?.signals?.trackingHints || {};
+  const hasWebsiteMeasurementHint = Boolean(websiteHints.gtm || websiteHints.ga4 || websiteHints.metaPixel);
+  let status = "not_requested";
+  if (mappingAllowed && inferred.event) status = "validated";
+  else if (mappingBlocked) status = "needs_validation";
+  else if (metaSelected && !meta) status = "missing_meta_evidence";
+  else if (meta && inferred.event) status = "needs_validation";
+  else if (googleSelected && !google && !metaSelected) status = "missing_provider_evidence";
+  else if (metaSelected || googleSelected) status = "insufficient_evidence";
+
+  const missingProof = [];
+  if (metaSelected && !meta) missingProof.push("Readable Meta Ads event evidence.");
+  if (googleSelected && !google) missingProof.push("Readable Google Ads conversion action evidence.");
+  if (inferred.intent === "unknown") missingProof.push("Confirmed primary website conversion goal.");
+  if (mappingBlocked || (meta && status !== "validated")) {
+    missingProof.push("Confirmed mapping between provider event and real lead or sale.");
+  }
+  if (!hasWebsiteMeasurementHint) {
+    missingProof.push("Website/GTM/GA4 proof that the primary event fires in the expected place.");
+  }
+  if (!missingProof.length && status !== "validated") {
+    missingProof.push("Final human acceptance that this event can drive CPA/ROAS decisions.");
+  }
+
+  const blockedDecisions = status === "validated" ? [] : [
+    "CPA/ROAS conclusions",
+    "scale, pause, or budget moves",
+    "efficiency ranking between campaigns",
+  ];
+  const candidateEvent = inferred.event
+    ? {
+      provider: meta ? "Meta Ads" : inferred.hasMeta ? "Meta Ads" : "Website inference",
+      name: inferred.event,
+      confidence: inferred.confidence,
+      reasons: inferred.reasons,
+    }
+    : null;
+  const summary = status === "validated"
+    ? `Primary conversion mapping is accepted for ${candidateEvent?.name || "the selected event"}.`
+    : candidateEvent
+      ? `Candidate event is ${candidateEvent.name}, but it is not accepted as the business conversion yet.`
+      : "Primary conversion mapping is not ready for efficiency decisions.";
+
+  return {
+    status,
+    primary_conversion_intent: inferred.intent,
+    candidate_event: candidateEvent,
+    provider_events: providerEvents,
+    missing_proof: compactList(missingProof, 6),
+    blocked_decisions: blockedDecisions,
+    allowed_decisions: [
+      "read-only diagnosis",
+      "website/copy recommendations",
+      "tracking validation checklist",
+    ],
+    next_checklist: compactList([
+      "Name the primary business conversion: lead, signup, purchase, booking, or other.",
+      "Map that goal to one provider event or conversion action.",
+      "Verify where the event fires on the website or in GTM/GA4.",
+      "Compare provider conversions with the website/analytics source of truth.",
+      "Only then unlock CPA, ROAS, scale, pause, or budget recommendations.",
+    ], 5),
+    summary,
+  };
+}
+
 function answerEvidence(source, detail) {
   return { source, detail: shortSentence(detail, 220) };
 }
@@ -3963,6 +4059,13 @@ export function normalizeAuditOutput(output = {}, input = {}) {
     ? output.findings.map((finding, index) => normalizeAuditFinding(finding, index)).slice(0, 5)
     : defaultAuditFindings(normalized, input);
   normalized.audit_scorecard = buildAuditScorecard(input, normalized);
+  normalized.conversion_mapping_status = buildConversionMappingStatus({
+    audit: normalized,
+    provider_evidence: input.providerEvidence || {},
+    website: { signals: input.signals || {} },
+    selected_sources: input.auditOptions?.selected_sources || [],
+    url: input.finalUrl || input.url || "",
+  }, input);
   normalized.tasks = normalizeAuditTasks(tasksFromAuditScorecard(normalized.audit_scorecard, normalized), normalized);
   if (!normalized.what_does_not_work.length) normalized.what_does_not_work = normalized.findings.map((finding) => finding.claim).slice(0, 3);
   if (!normalized.missing_data.length) {
@@ -5029,6 +5132,9 @@ function polishSlackText(value = "", fallback = "") {
   if (lower.includes("validated meta ads conversion event mapping")) {
     return "Brakuje potwierdzonego mapowania eventu konwersji w Meta Ads.";
   }
+  if (lower.includes("confirmed mapping between provider event and real lead or sale")) {
+    return "potwierdzić, że event z platformy oznacza realny lead albo sprzedaż";
+  }
   if (lower.includes("search terms are available")) {
     return "Mam dostęp do zapytań w Google Ads, więc mogę sprawdzić jakość intencji.";
   }
@@ -5609,9 +5715,28 @@ function auditTopicThreadMessage(topic = {}, audit = {}) {
   ].join("\n");
 }
 
+function conversionMappingStatusSlackLines(audit = {}) {
+  const status = audit.audit?.conversion_mapping_status || buildConversionMappingStatus(audit);
+  const candidate = status.candidate_event;
+  const lines = [];
+  if (candidate?.name) {
+    lines.push(`- Status pomiaru: kandydat na główny event to ${candidate.name}, ale traktuję to jako ${candidate.confidence === "high" ? "mocną hipotezę" : "hipotezę do potwierdzenia"}.`);
+  } else if (status.status !== "validated") {
+    lines.push("- Status pomiaru: nie mam jeszcze jednego eventu, któremu mogę zaufać przy decyzjach budżetowych.");
+  }
+  if ((status.missing_proof || []).length) {
+    lines.push(`- Do potwierdzenia: ${sentenceSlackText(polishSlackText(status.missing_proof[0]), 170)}.`);
+  }
+  if ((status.blocked_decisions || []).length) {
+    lines.push("- Wstrzymuję wnioski o CPA/ROAS, skalowaniu i budżecie, dopóki ten event nie jest potwierdzony.");
+  }
+  return lines.slice(0, 3);
+}
+
 export function operatorThreadDetails(audit = {}) {
   const missingProof = auditMissingProofSlackLines(audit);
   const bottleneck = slackBottleneck(audit, audit.audit?.tasks || []);
+  const mappingLines = conversionMappingStatusSlackLines(audit);
   const topics = [
     {
       title: "Komunikacja i dowód zaufania",
@@ -5654,6 +5779,7 @@ export function operatorThreadDetails(audit = {}) {
     `- ${operatorInsightForBottleneck(bottleneck)}`,
     `- Dlaczego: ${bottleneck.business_impact}`,
     `- Następny bezpieczny krok: ${polishSlackText(bottleneck.recommended_action)}`,
+    ...mappingLines,
     missingProof.length ? "- Czego jeszcze nie wiem na pewno:" : "",
     ...missingProof.map((item) => `  - ${item}`),
     "- Nie oceniam jeszcze CPA/ROAS ani skalowania, dopóki mapowanie konwersji nie jest potwierdzone.",
@@ -7463,6 +7589,7 @@ export function buildPilotReview(auditRecord = {}, saved = {}, input = {}) {
   const scope = normalizePilotScope(input.scope || saved.scope || {}, auditRecord);
   const sourceCoverage = audit.source_coverage || [];
   const taskCount = Array.isArray(audit.tasks) ? audit.tasks.length : 0;
+  const conversionMappingStatus = audit.conversion_mapping_status?.status || "";
   const createdAt = saved.created_at || nowIso();
   const updatedAt = input.persist ? nowIso() : saved.updated_at || "";
   return {
@@ -7478,6 +7605,7 @@ export function buildPilotReview(auditRecord = {}, saved = {}, input = {}) {
       primary_blocker: audit.primary_blocker || "",
       task_count: taskCount,
       quality_status: quality.status,
+      conversion_mapping_status: conversionMappingStatus,
       source_count: sourceCoverage.length,
       selected_sources: compactList(auditRecord.selected_sources || [], 6),
     },

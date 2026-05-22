@@ -13,6 +13,10 @@ function sampleAuditRecord() {
       decision_needed: "Approve the read-only repair plan or mark the audit incomplete.",
       recommendations: ["Keep CPA/ROAS blocked until mapping is validated."],
       missing_data: ["Primary conversion event proof is missing."],
+      conversion_mapping_status: {
+        status: "needs_validation",
+        blocked_decisions: ["CPA/ROAS conclusions"],
+      },
       source_coverage: [
         { source: "Website", status: "observed", used_for: ["context"], limitations: [] },
         { source: "Meta Ads", status: "observed", used_for: ["spend"], limitations: ["blocked_until_mapping_validated"] },
@@ -51,6 +55,7 @@ test("builds draft pilot review from an audit quality bar", () => {
   assert.equal(review.scope.selected_sources.length, 2);
   assert.equal(review.summary.score, 72);
   assert.equal(review.quality.status, "pass");
+  assert.equal(review.summary.conversion_mapping_status, "needs_validation");
   assert.equal(review.feedback.complete, false);
   assert.equal(review.write_policy, "review_only_no_external_writes");
 });

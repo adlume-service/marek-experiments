@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-05-22 - Local: conversion mapping pilot quality gate
+
+- Added deterministic `conversion_mapping_status` to the audit contract so one-client pilot runs show the current event-mapping state, candidate event, missing proof, blocked efficiency decisions, and validation checklist.
+- Added the mapping status to pilot review summaries and pilot audit reports, so the next quality gate can judge whether Lumy is safe to discuss CPA/ROAS/scale.
+- Tightened Slack thread detail output with a short measurement-status line instead of relying only on raw missing fields.
+- Verification: `node --test tests/slack-url.test.mjs tests/pilot-review.test.mjs tests/pilot-audit-run.test.mjs` passed with `108/108` tests; `npm run check` passed with `130/130` tests.
+- Local only: no Cloud Run deploy, Slack send, provider write, GTM publish, tracking change, budget change, IAM change, or Secret Manager change was performed.
+
 ## 2026-05-22 - Production deploy: Slack voice gate and fast thread replies
 
 - Deployed Slack voice-gate commits `470937b` and `c2227b0` to Cloud Run revision `adlume-vision-mvp-00057-4pv`; it is serving `100%` traffic in `adlume-prod/europe-central2`.

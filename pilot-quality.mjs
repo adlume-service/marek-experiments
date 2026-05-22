@@ -28,6 +28,7 @@ function hasConversionMappingGuard(audit) {
     source_coverage: audit?.source_coverage || [],
     missing_data: audit?.missing_data || [],
     findings: audit?.findings || [],
+    conversion_mapping_status: audit?.conversion_mapping_status || {},
   }).toLowerCase();
   return haystack.includes("blocked_until_mapping_validated")
     || haystack.includes("conversion mapping")

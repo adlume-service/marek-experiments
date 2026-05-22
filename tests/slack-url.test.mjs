@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { addSlackConnectedSignal, approvalSlackMessage, auditPrompt, buildBottleneckSlackPayload, buildDecisionContext, buildGtmProposalRecord, buildGtmSlackOperatorPayload, buildWatchReport, connectorConnectedReturnUrl, currentWorkSlackMessage, detectAuditAnomalies, executeStoredGtmProposalCommand, extractFirstUrlFromText, extractUrlFromSlackText, fallbackSlackAuditQuestionReply, gtmSlackApprovalMessage, gtmSlackCommandResponse, handleSlackGtmCommand, implementationUrl, initialTaskBoardStatus, normalizeAuditId, normalizeAuditOptions, normalizeAuditOutput, normalizeContextPayload, normalizeSlackTextEvent, operatorSlackMessage, operatorThreadDetails, parseSlackApprovalCommand, parseSlackGtmCommand, parseSlackTaskCommand, parseSlackWhyCommand, pipedreamSlackTargetCandidates, safeLocalReturnPath, selectPrimaryBottleneck, slackEventShouldRunBeforeAck, slackMessageTarget, taskBoardStatus, taskBoardStatusAfterRun, taskExecutionAdapter, taskExecutionPayload, taskQueueSlackMessage, taskStatusAfterAction, testerIdFromCookieHeader, watchSlackMessage, whySlackMessage } from "../server.mjs";
+import { addSlackConnectedSignal, approvalSlackMessage, auditPrompt, buildBottleneckSlackPayload, buildConversionMappingStatus, buildDecisionContext, buildGtmProposalRecord, buildGtmSlackOperatorPayload, buildWatchReport, connectorConnectedReturnUrl, currentWorkSlackMessage, detectAuditAnomalies, executeStoredGtmProposalCommand, extractFirstUrlFromText, extractUrlFromSlackText, fallbackSlackAuditQuestionReply, gtmSlackApprovalMessage, gtmSlackCommandResponse, handleSlackGtmCommand, implementationUrl, initialTaskBoardStatus, normalizeAuditId, normalizeAuditOptions, normalizeAuditOutput, normalizeContextPayload, normalizeSlackTextEvent, operatorSlackMessage, operatorThreadDetails, parseSlackApprovalCommand, parseSlackGtmCommand, parseSlackTaskCommand, parseSlackWhyCommand, pipedreamSlackTargetCandidates, safeLocalReturnPath, selectPrimaryBottleneck, slackEventShouldRunBeforeAck, slackMessageTarget, taskBoardStatus, taskBoardStatusAfterRun, taskExecutionAdapter, taskExecutionPayload, taskQueueSlackMessage, taskStatusAfterAction, testerIdFromCookieHeader, watchSlackMessage, whySlackMessage } from "../server.mjs";
 import { buildGtmActionProposal } from "../providers/gtm-full-adapter.mjs";
 import { collectProviderEvidence, summarizeGa4Snapshot, summarizePaidAdsSnapshot } from "../providers/read-only-snapshots.mjs";
 import { adsProviderOrder, requestedAdsProvider } from "../providers/ads-provider.mjs";
@@ -488,11 +488,42 @@ test("normalizes audit output into scorecard-backed repair tasks", () => {
   assert.equal(output.tasks.every((task) => task.source && task.section && task.check_id), true);
   assert.equal(output.tasks.every((task) => task.outcome && task.done), true);
   assert.equal(output.tasks.some((task) => task.manual_review_required === true), true);
+  assert.equal(output.conversion_mapping_status.status, "needs_validation");
+  assert.equal(output.conversion_mapping_status.blocked_decisions.includes("CPA/ROAS conclusions"), true);
   const metaSection = output.audit_scorecard.sections.find((source) => source.label === "Meta Ads");
   const metaChecks = metaSection.groups.flatMap((group) => group.checks);
   assert.equal(metaChecks.find((check) => check.id === "meta_ads_event_mapping").manual_review_required, true);
   assert.equal(metaChecks.find((check) => check.id === "meta_ads_spend").manual_review_required, false);
   assert.equal(output.missing_data.length > 0, true);
+});
+
+test("conversion mapping status explains candidate event and blocked decisions", () => {
+  const status = buildConversionMappingStatus({
+    selected_sources: ["Meta Ads", "Google Ads"],
+    website: {
+      signals: {
+        ctas: ["Book a demo"],
+        forms: 1,
+        trackingHints: { gtm: true, ga4: true, metaPixel: true },
+      },
+    },
+    provider_evidence: {
+      items: [{
+        provider: "Meta Ads",
+        status: "partial",
+        data_quality: {
+          efficiency_claims: "blocked_until_mapping_validated",
+          conversion_breakdown: { leads: 4, purchases: 1 },
+        },
+      }],
+    },
+  });
+
+  assert.equal(status.status, "needs_validation");
+  assert.equal(status.primary_conversion_intent, "lead");
+  assert.equal(status.candidate_event.name, "Lead");
+  assert.equal(status.blocked_decisions.includes("scale, pause, or budget moves"), true);
+  assert.equal(status.next_checklist.some((item) => item.includes("Map that goal")), true);
 });
 
 test("source coverage does not treat campaign inventory as spend or conversion proof", () => {
@@ -1317,10 +1348,24 @@ test("operator thread details keep Slack main light and put audit detail into th
     url: "https://adlume.co/",
     provider_evidence: {
       missing_fields: ["Validated Meta Ads conversion event mapping."],
+      items: [{
+        provider: "Meta Ads",
+        status: "partial",
+        data_quality: {
+          efficiency_claims: "blocked_until_mapping_validated",
+          conversion_breakdown: { leads: 4, purchases: 1 },
+        },
+      }],
     },
     audit: {
       missing_data: ["Primary conversion still needs confirmation."],
       primary_blocker: "Conversion mapping needs proof.",
+      conversion_mapping_status: {
+        status: "needs_validation",
+        candidate_event: { provider: "Meta Ads", name: "Lead", confidence: "medium", reasons: ["website CTA/form suggests lead capture"] },
+        missing_proof: ["Confirmed mapping between provider event and real lead or sale."],
+        blocked_decisions: ["CPA/ROAS conclusions", "scale, pause, or budget moves"],
+      },
       tasks: [{ title: "Validate conversion mapping", type: "prepare_tracking_checklist" }],
       findings: [{
         id: "F_TRACKING",
@@ -1389,6 +1434,8 @@ test("operator thread details keep Slack main light and put audit detail into th
   assert.equal(combinedThread.includes("*Google Ads*"), true);
   assert.equal(combinedThread.includes("*Meta Ads*"), true);
   assert.equal(combinedThread.includes("*Co zrobiłbym najpierw*"), true);
+  assert.equal(combinedThread.includes("Status pomiaru: kandydat na główny event to Lead"), true);
+  assert.equal(combinedThread.includes("Do potwierdzenia: potwierdzić, że event z platformy oznacza realny lead albo sprzedaż."), true);
   assert.equal(combinedThread.includes("Trzeba jeszcze potwierdzić, która konwersja jest faktycznie leadem albo sprzedażą."), true);
   assert.equal(combinedThread.includes("Nie oceniam jeszcze CPA/ROAS ani skalowania"), true);
   assert.equal(combinedThread.includes("Customer proof is too generic"), false);

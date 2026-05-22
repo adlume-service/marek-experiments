@@ -90,6 +90,7 @@ export async function runPilotAudit(options = {}) {
     score: audit.audit?.audit_scorecard?.score ?? null,
     task_count: Array.isArray(audit.audit?.tasks) ? audit.audit.tasks.length : 0,
     primary_blocker: audit.audit?.primary_blocker || "",
+    conversion_mapping_status: audit.audit?.conversion_mapping_status || null,
     missing_data: audit.audit?.missing_data || [],
     quality,
     context_missing: context?.company_context?.questions?.filter((question) => question.status === "missing").map((question) => question.id) || [],
