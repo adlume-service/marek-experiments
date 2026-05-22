@@ -4261,7 +4261,7 @@ export function fallbackSlackAuditQuestionReply(audit = {}, message = "") {
   const asksCommunication = /(komunikac|copy|hero|naglow|headline|social proof|proof|dowod|zaufani|meta description|opis)/i.test(normalized);
   const asksConversion = /(konwers|cta|sciezk|formularz|lead|sprzedaz|landing)/i.test(normalized);
   const asksTracking = /(tracking|pomiar|konwersj|event|pixel|gtm|ga4|roas|cpa)/i.test(normalized);
-  const asksExample = /(przyklad|pokaz|jak bys|jak to|napisz|zaproponuj|rozwin)/i.test(normalized);
+  const asksExample = /(przyklad|pokaz|jak bys|jak to|napisz|zaproponuj|rozwin|sugerujesz|naglow|hero|headline)/i.test(normalized);
 
   if (asksCommunication) {
     return [
@@ -4270,10 +4270,13 @@ export function fallbackSlackAuditQuestionReply(audit = {}, message = "") {
       "Problem widzę taki: obietnica jest jeszcze za mało konkretna. Brzmi produktowo, ale nie tłumaczy szybko efektu dla osoby, która nie chce siedzieć w panelach reklamowych.",
       asksExample ? [
         "",
-        "Dałbym to bardziej w tym kierunku:",
+        "Wybrałbym taki nagłówek:",
         "„Lumy pilnuje Twoich reklam i mówi Ci w Slacku, co naprawdę wymaga decyzji.”",
-        "Niżej dopowiedzenie:",
+        "",
+        "A pod spodem dopowiedzenie:",
         "„Łączysz stronę, Google Ads i Meta Ads. Lumy sprawdza tracking, kampanie i ścieżkę konwersji, a potem wraca z krótkimi rekomendacjami zamiast kolejnym dashboardem.”",
+        "",
+        "Dlaczego tak: od razu sprzedaje outcome, miejsce pracy i poziom kontroli. Nie brzmi jak kolejny panel do analizowania.",
       ].join("\n") : "",
       "",
       "Dodałbym też jeden konkretny dowód zaufania blisko CTA: wynik, case, logo albo prostą linijkę typu „testowane na realnych kontach Google Ads i Meta Ads”. Bez tego user musi za bardzo wierzyć na słowo.",
@@ -4309,14 +4312,22 @@ export function fallbackSlackAuditQuestionReply(audit = {}, message = "") {
   ].join("\n");
 }
 
+function deterministicSlackAuditReplyPreferred(message = "") {
+  const normalized = normalizedSlackCommandText(message);
+  return /(komunikac|copy|hero|naglow|headline|social proof|proof|dowod|zaufani|meta description|opis|konwers|cta|sciezk|formularz|lead|sprzedaz|landing|tracking|pomiar|event|pixel|gtm|ga4|roas|cpa)/i.test(normalized);
+}
+
 async function answerSlackAuditQuestion({ message, auditId = "" }) {
   const audit = auditId ? await loadAuditRecord(auditId) : await loadLatestAuditRecord();
   let reply = "";
   let model = "heuristic-fallback";
+  if (deterministicSlackAuditReplyPreferred(message)) {
+    reply = fallbackSlackAuditQuestionReply(audit, message);
+  }
   try {
-    reply = await runLlmChat({ audit, message });
+    if (!reply) reply = await runLlmChat({ audit, message });
     const selected = configuredLlm();
-    if (reply && selected) model = `${selected.provider}:${selected.model}`;
+    if (reply && selected && model !== "heuristic-fallback") model = `${selected.provider}:${selected.model}`;
   } catch {
     reply = "";
   }

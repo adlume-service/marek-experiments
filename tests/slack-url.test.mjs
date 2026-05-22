@@ -1248,12 +1248,28 @@ test("Slack audit thread question fallback gives a concrete Polish artifact", ()
   }, "rozwiń komunikację i pokaż przykład");
 
   assert.equal(message.includes("W komunikacji zacząłbym od pierwszego ekranu"), true);
-  assert.equal(message.includes("Dałbym to bardziej w tym kierunku:"), true);
+  assert.equal(message.includes("Wybrałbym taki nagłówek:"), true);
   assert.equal(message.includes("Lumy pilnuje Twoich reklam"), true);
   assert.equal(message.includes("kolejnym dashboardem"), true);
   assert.equal(message.includes("Budżetu, kampanii ani trackingu nie ruszam bez Twojego zielonego światła."), true);
   assert.equal(message.includes("approve latest"), false);
   assert.equal(message.includes("Podeślij adres strony"), false);
+});
+
+test("Slack audit headline question gets a direct headline suggestion", () => {
+  const message = fallbackSlackAuditQuestionReply({
+    audit_id: "adlume-co-1778568424972",
+    url: "https://adlume.co/",
+    audit: {
+      primary_blocker: "Website message is not concrete enough.",
+      tasks: [{ title: "Rewrite hero message", type: "requires_manual_action" }],
+    },
+  }, "Okay, to jaki sugerujesz nagłówek na stronie?");
+
+  assert.equal(message.includes("Wybrałbym taki nagłówek:"), true);
+  assert.equal(message.includes("Lumy pilnuje Twoich reklam i mówi Ci w Slacku"), true);
+  assert.equal(message.includes("Dlaczego tak:"), true);
+  assert.equal(message.includes("kolejny panel"), true);
 });
 
 test("operator thread details keep Slack main light and put audit detail into thread replies", () => {
