@@ -3,11 +3,14 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { addSlackConnectedSignal, approvalSlackMessage, auditPrompt, buildDecisionContext, buildWatchReport, connectorConnectedReturnUrl, detectAuditAnomalies, extractFirstUrlFromText, extractUrlFromSlackText, implementationUrl, initialTaskBoardStatus, normalizeAuditId, normalizeAuditOptions, normalizeAuditOutput, normalizeContextPayload, operatorSlackMessage, parseSlackApprovalCommand, parseSlackTaskCommand, pipedreamSlackTargetCandidates, safeLocalReturnPath, slackMessageTarget, taskBoardStatus, taskBoardStatusAfterRun, taskExecutionAdapter, taskExecutionPayload, taskQueueSlackMessage, taskStatusAfterAction, testerIdFromCookieHeader, watchSlackMessage } from "../server.mjs";
+import { addSlackConnectedSignal, approvalSlackMessage, auditPrompt, buildBottleneckSlackPayload, buildDecisionContext, buildGtmProposalRecord, buildGtmSlackOperatorPayload, buildWatchReport, connectorConnectedReturnUrl, currentWorkSlackMessage, detectAuditAnomalies, executeStoredGtmProposalCommand, extractFirstUrlFromText, extractUrlFromSlackText, gtmSlackApprovalMessage, gtmSlackCommandResponse, handleSlackGtmCommand, implementationUrl, initialTaskBoardStatus, normalizeAuditId, normalizeAuditOptions, normalizeAuditOutput, normalizeContextPayload, operatorSlackMessage, operatorThreadDetails, parseSlackApprovalCommand, parseSlackGtmCommand, parseSlackTaskCommand, parseSlackWhyCommand, pipedreamSlackTargetCandidates, safeLocalReturnPath, selectPrimaryBottleneck, slackMessageTarget, taskBoardStatus, taskBoardStatusAfterRun, taskExecutionAdapter, taskExecutionPayload, taskQueueSlackMessage, taskStatusAfterAction, testerIdFromCookieHeader, watchSlackMessage, whySlackMessage } from "../server.mjs";
+import { buildGtmActionProposal } from "../providers/gtm-full-adapter.mjs";
 import { collectProviderEvidence, summarizeGa4Snapshot, summarizePaidAdsSnapshot } from "../providers/read-only-snapshots.mjs";
 import { adsProviderOrder, requestedAdsProvider } from "../providers/ads-provider.mjs";
+import { adweaveMetaStatus, createAdweaveMcpClient, fetchAdweaveMetaAdsSnapshot } from "../providers/adweave-meta-readonly.mjs";
 import { buildAdsProviderClients, createFlyweelBridgeClient, createFlyweelMcpHttpClient, flyweelBridgeStatus, hasFlyweelBridgeConfig } from "../providers/flyweel-bridge-client.mjs";
 import { buildFlyweelAdsQuery, fetchFlyweelPaidAdsSnapshots } from "../providers/flyweel-readonly.mjs";
+import { createPipeboardAdsMcpClient, fetchPipeboardGoogleAdsSnapshot, fetchPipeboardMetaAdsSnapshot, pipeboardGoogleStatus, pipeboardMetaStatus } from "../providers/pipeboard-ads-readonly.mjs";
 import { normalizeAdsIntegrationReadiness } from "../providers/integration-readiness.mjs";
 import { fetchGoogleAdsSnapshot, fetchMetaAdsSnapshot, hasGoogleAdsLiveConfig, hasMetaAdsLiveConfig } from "../providers/live-ads-readonly.mjs";
 import { buildMetaOAuthUrl, chooseMetaAdAccount, exchangeMetaCode, fetchMetaAdAccounts, hasMetaOAuthConfig, metaOAuthStatus } from "../providers/meta-oauth-client.mjs";
@@ -38,6 +41,10 @@ test("extracts OAuth URLs from plain text and markdown links", () => {
 
 test("parses Slack approval commands", () => {
   assert.deepEqual(parseSlackApprovalCommand("approve latest"), { audit_id: "", latest: true });
+  assert.deepEqual(parseSlackApprovalCommand("dawaj"), { audit_id: "", latest: true });
+  assert.deepEqual(parseSlackApprovalCommand("OK, działaj"), { audit_id: "", latest: true });
+  assert.deepEqual(parseSlackApprovalCommand("brzmi dobrze"), { audit_id: "", latest: true });
+  assert.deepEqual(parseSlackApprovalCommand("możesz działać"), { audit_id: "", latest: true });
   assert.deepEqual(parseSlackApprovalCommand("zaakceptuj plan adlume-co-1778568424972"), {
     audit_id: "adlume-co-1778568424972",
     latest: false,
@@ -51,8 +58,202 @@ test("parses Slack task commands before plan approval commands", () => {
   assert.deepEqual(parseSlackTaskCommand("block task T2"), { action: "block", task_ref: "T2" });
   assert.deepEqual(parseSlackTaskCommand("done 03"), { action: "done", task_ref: "03" });
   assert.deepEqual(parseSlackTaskCommand("status"), { action: "status" });
+  assert.deepEqual(parseSlackTaskCommand("co masz w kolejce?"), { action: "status" });
+  assert.deepEqual(parseSlackTaskCommand("co masz na tapecie?"), { action: "status" });
+  assert.deepEqual(parseSlackTaskCommand("nad czym teraz pracujesz?"), { action: "status" });
+  assert.deepEqual(parseSlackTaskCommand("pokaż drobnicę"), { action: "status" });
   assert.deepEqual(parseSlackTaskCommand("watch"), { action: "watch" });
+  assert.deepEqual(parseSlackTaskCommand("sprawdź jeszcze raz"), { action: "watch" });
+  assert.deepEqual(parseSlackTaskCommand("dawaj 01"), { action: "approve", task_ref: "01" });
   assert.equal(parseSlackTaskCommand("approve latest"), null);
+});
+
+test("parses generic Slack why commands before URL fallback", () => {
+  assert.deepEqual(parseSlackWhyCommand("why"), { action: "why", target: "latest" });
+  assert.deepEqual(parseSlackWhyCommand("dlaczego to ważne?"), { action: "why", target: "latest" });
+  assert.deepEqual(parseSlackWhyCommand("pokaż dowody"), { action: "why", target: "latest" });
+  assert.equal(parseSlackWhyCommand("watch"), null);
+});
+
+test("parses GTM Slack write and publish commands before generic approvals", () => {
+  assert.deepEqual(parseSlackGtmCommand("approve gtm write latest"), {
+    scope: "gtm",
+    action: "approve_write",
+    target: "latest",
+    approval_phrase: "TAK_GTM_WRITE",
+  });
+  assert.deepEqual(parseSlackGtmCommand("approve gtm delete latest"), {
+    scope: "gtm",
+    action: "approve_delete",
+    target: "latest",
+    approval_phrase: "TAK_GTM_DELETE",
+  });
+  assert.deepEqual(parseSlackGtmCommand("approve gtm publish 109"), {
+    scope: "gtm",
+    action: "approve_publish",
+    target: "109",
+    approval_phrase: "TAK_GTM_PUBLISH",
+  });
+  assert.equal(parseSlackGtmCommand("approve gtm publish latest").error, "Publish requires a concrete GTM container version id.");
+  assert.equal(parseSlackTaskCommand("approve gtm write latest")?.task_ref, "gtm");
+});
+
+test("GTM Slack payload keeps workspace write and live publish as separate approval gates", () => {
+  const proposal = buildGtmActionProposal({
+    resource: "tag",
+    operation: "create",
+    accountId: "6214771888",
+    containerId: "176152339",
+    workspaceId: "112",
+    createOrUpdateConfig: {
+      name: "AdLume Test",
+      type: "html",
+      paused: true,
+    },
+  });
+  const payload = buildGtmSlackOperatorPayload(proposal);
+  const message = gtmSlackApprovalMessage(proposal);
+
+  assert.equal(payload.surface, "marek_slack_only");
+  assert.equal(payload.approval_flow.write_allowed, true);
+  assert.equal(payload.approval_flow.publish_allowed, true);
+  assert.equal(payload.approval_flow.publish_is_separate_gate, true);
+  assert.equal(payload.action.command, "approve gtm write latest");
+  assert.equal(payload.approval_flow.steps.some((step) => step.confirmation === "TAK_GTM_PUBLISH"), true);
+  assert.equal(message.includes("Publish is not bundled"), true);
+  assert.equal(message.includes("No GTM change was made by this Slack message."), true);
+});
+
+test("GTM Slack publish approval requires a version and never executes from status reply", () => {
+  const response = gtmSlackCommandResponse(parseSlackGtmCommand("approve gtm publish 109"));
+  assert.equal(response.includes("TAK_GTM_PUBLISH"), true);
+  assert.equal(response.includes("No GTM change was made"), true);
+  assert.equal(gtmSlackCommandResponse(parseSlackGtmCommand("gtm status")).includes("Publish gate"), true);
+});
+
+test("stored GTM write proposal blocks Slack approval when executor bridge is missing", async () => {
+  const proposal = buildGtmActionProposal({
+    resource: "tag",
+    operation: "create",
+    accountId: "6214771888",
+    containerId: "176152339",
+    workspaceId: "112",
+    createOrUpdateConfig: {
+      name: "AdLume Smoke",
+      type: "html",
+      paused: true,
+    },
+  });
+  const record = buildGtmProposalRecord(proposal, {
+    resource: "tag",
+    operation: "create",
+    accountId: "6214771888",
+    containerId: "176152339",
+    workspaceId: "112",
+    createOrUpdateConfig: {
+      name: "AdLume Smoke",
+      type: "html",
+      paused: true,
+    },
+  });
+
+  const outcome = await executeStoredGtmProposalCommand(record, parseSlackGtmCommand("approve gtm write latest"));
+
+  assert.equal(outcome.ok, false);
+  assert.equal(outcome.status, "executor_not_configured");
+  assert.equal(outcome.result.executed, false);
+  assert.equal(outcome.result.required_executor, "stape_gtm_mcp runtime bridge or local MCP executor");
+});
+
+test("stored GTM write proposal executes only through injected guarded executor", async () => {
+  const input = {
+    resource: "tag",
+    operation: "create",
+    accountId: "6214771888",
+    containerId: "176152339",
+    workspaceId: "112",
+    createOrUpdateConfig: {
+      name: "AdLume Smoke",
+      type: "html",
+      paused: true,
+    },
+  };
+  const record = buildGtmProposalRecord(buildGtmActionProposal(input), input);
+  const outcome = await executeStoredGtmProposalCommand(record, parseSlackGtmCommand("approve gtm write latest"), {
+    executor: async (toolCall) => ({ ok: true, toolCall }),
+  });
+
+  assert.equal(outcome.ok, true);
+  assert.equal(outcome.status, "executed");
+  assert.equal(outcome.result.executed, true);
+  assert.equal(outcome.result.write_policy, "approved_write_executed_verify_required");
+  assert.equal(outcome.result.result.toolCall.tool, "gtm_tag");
+  assert.equal(outcome.result.result.toolCall.args.action, "create");
+});
+
+test("stored GTM publish approval is blocked unless latest proposal targets the same version", async () => {
+  const writeProposal = buildGtmActionProposal({
+    resource: "tag",
+    operation: "create",
+    accountId: "6214771888",
+    containerId: "176152339",
+    workspaceId: "112",
+    createOrUpdateConfig: { name: "AdLume Smoke", type: "html", paused: true },
+  });
+  const writeRecord = buildGtmProposalRecord(writeProposal, writeProposal.request);
+  const wrongKind = await executeStoredGtmProposalCommand(writeRecord, parseSlackGtmCommand("approve gtm publish 109"));
+  assert.equal(wrongKind.ok, false);
+  assert.equal(wrongKind.error, "Latest GTM proposal requires TAK_GTM_WRITE, but command supplied TAK_GTM_PUBLISH.");
+
+  const publishInput = {
+    resource: "version",
+    operation: "publish",
+    accountId: "6214771888",
+    containerId: "176152339",
+    containerVersionId: "109",
+    fingerprint: "abc123",
+  };
+  const publishRecord = buildGtmProposalRecord(buildGtmActionProposal(publishInput), publishInput);
+  const wrongVersion = await executeStoredGtmProposalCommand(publishRecord, parseSlackGtmCommand("approve gtm publish 110"));
+  assert.equal(wrongVersion.ok, false);
+  assert.equal(wrongVersion.error, "Publish command targets version 110, but latest proposal targets 109.");
+
+  const noExecutor = await executeStoredGtmProposalCommand(publishRecord, parseSlackGtmCommand("approve gtm publish 109"));
+  assert.equal(noExecutor.ok, false);
+  assert.equal(noExecutor.status, "executor_not_configured");
+  assert.equal(noExecutor.result.capability.publish_step, true);
+});
+
+test("GTM Slack command handler reads latest proposal and persists command outcome", async () => {
+  const input = {
+    resource: "tag",
+    operation: "create",
+    accountId: "6214771888",
+    containerId: "176152339",
+    workspaceId: "112",
+    createOrUpdateConfig: { name: "AdLume Smoke", type: "html", paused: true },
+  };
+  const record = buildGtmProposalRecord(buildGtmActionProposal(input), input);
+  const saved = [];
+  const options = {
+    loadLatestProposal: async () => record,
+    saveProposal: async (nextRecord) => {
+      saved.push(nextRecord);
+      return nextRecord;
+    },
+    executor: async (toolCall) => ({ ok: true, toolCall }),
+  };
+
+  const prepare = await handleSlackGtmCommand(parseSlackGtmCommand("gtm prepare latest"), options);
+  assert.equal(prepare.includes(record.proposal_id), true);
+  assert.equal(prepare.includes("approve gtm write latest"), true);
+
+  const approval = await handleSlackGtmCommand(parseSlackGtmCommand("approve gtm write latest"), options);
+  assert.equal(approval.includes("executed"), true);
+  assert.equal(saved.length, 1);
+  assert.equal(saved[0].status, "executed");
+  assert.equal(saved[0].last_result.status, "executed");
+  assert.equal(saved[0].last_command.approval_phrase, "TAK_GTM_WRITE");
 });
 
 test("builds implementation deep link with audit id", () => {
@@ -114,10 +315,12 @@ test("normalizes full audit selected sources", () => {
   assert.deepEqual(normalizeAuditOptions({
     mode: "full",
     selected_sources: ["GA4", "Slack", "Meta Ads", "Unknown", "GA4", ""],
+    provider_account_filters: { "Meta Ads": "Firmowy Rajd Rowerowy", Slack: "ignored" },
   }), {
     mode: "full",
     selected_sources: ["GA4", "Slack", "Meta Ads"],
     marketing_sources: ["GA4", "Meta Ads"],
+    provider_account_filters: { "Meta Ads": "Firmowy Rajd Rowerowy" },
     provider_data_status: "requested_not_connected",
   });
 });
@@ -130,6 +333,7 @@ test("falls back to site audit for invalid mode and sources", () => {
     mode: "site",
     selected_sources: [],
     marketing_sources: [],
+    provider_account_filters: {},
     provider_data_status: "not_requested",
   });
 });
@@ -207,6 +411,8 @@ test("normalizes audit output into scorecard-backed repair tasks", () => {
   assert.equal(output.source_coverage.some((source) => source.source === "Meta Ads" && source.limitations.some((item) => item.includes("CPA/ROAS"))), true);
   assert.equal(output.findings.some((finding) => finding.area === "conversion_mapping" && finding.confidence === "high"), true);
   assert.equal(output.tasks.length > 0 && output.tasks.length <= 5, true);
+  assert.equal(output.tasks.filter((task) => ["tracking", "conversion_mapping"].includes(task.finding_area)).length, 1);
+  assert.equal(output.tasks.some((task) => task.title === "Validate conversion chain"), true);
   assert.equal(output.tasks.some((task) => task.type === "send_slack_update"), false);
   assert.equal(output.tasks.every((task) => task.source && task.section && task.check_id), true);
   assert.equal(output.tasks.every((task) => task.outcome && task.done), true);
@@ -216,6 +422,38 @@ test("normalizes audit output into scorecard-backed repair tasks", () => {
   assert.equal(metaChecks.find((check) => check.id === "meta_ads_event_mapping").manual_review_required, true);
   assert.equal(metaChecks.find((check) => check.id === "meta_ads_spend").manual_review_required, false);
   assert.equal(output.missing_data.length > 0, true);
+});
+
+test("source coverage does not treat campaign inventory as spend or conversion proof", () => {
+  const output = normalizeAuditOutput({
+    executive_summary: "Audit ready.",
+    primary_blocker: "Meta has inventory but no recent performance metrics.",
+    decision_needed: "Review missing performance proof.",
+    confidence: "medium",
+  }, {
+    screenshot: { status: "captured" },
+    signals: {
+      trackingHints: {},
+      ctas: ["Book demo"],
+      headings: { h1: ["AdLume"], h2: [] },
+      links: [],
+    },
+    providerEvidence: {
+      status: "partial",
+      items: [{
+        provider: "Meta Ads",
+        status: "partial",
+        metrics: { spend: null, clicks: null, impressions: null, conversions: null },
+        top_campaigns: [{ label: "Prospecting" }],
+        missing_fields: ["metrics.spend_or_clicks_or_impressions", "metrics.conversions_or_results"],
+        data_quality: { efficiency_claims: "blocked_until_mapping_validated", objective_summary: [] },
+      }],
+    },
+  });
+
+  const metaCoverage = output.source_coverage.find((source) => source.source === "Meta Ads");
+  assert.deepEqual(metaCoverage.used_for, ["campaign context"]);
+  assert.equal(metaCoverage.limitations.includes("metrics.spend_or_clicks_or_impressions"), true);
 });
 
 test("audit task catalog imports Adloom task counts and manual-review display rule", async () => {
@@ -706,6 +944,121 @@ test("detects local anomaly flags from provider and tracking evidence", () => {
   assert.equal(flags.some((flag) => flag.title.includes("CTA exists")), true);
 });
 
+test("bottleneck selector chooses wasted spend over a lower-priority first task", () => {
+  const audit = {
+    audit_id: "demo-audit",
+    url: "https://example.com",
+    audit: {
+      findings: [{
+        id: "F_SPEND",
+        area: "paid_performance",
+        severity: "high",
+        confidence: "high",
+        claim: "Irrelevant search terms are wasting budget.",
+        next: "Exclude the obvious irrelevant search terms.",
+        evidence: [{ source: "Google Ads", status: "observed", detail: "Search term report contains irrelevant queries." }],
+      }],
+      tasks: [{
+        id: "T_TRACKING",
+        title: "Validate conversion mapping",
+        type: "prepare_tracking_checklist",
+        risk: "low",
+        actions: ["Confirm the primary conversion event."],
+      }],
+    },
+  };
+
+  const bottleneck = selectPrimaryBottleneck(audit);
+  assert.equal(bottleneck.family, "wasted_spend");
+  assert.equal(bottleneck.issue, "Irrelevant search terms are wasting budget.");
+  assert.equal(bottleneck.priority, "high");
+
+  const payload = buildBottleneckSlackPayload(audit);
+  assert.equal(payload.client_message.includes("Irrelevant search terms are wasting budget."), true);
+  assert.equal(payload.client_message.includes("Napisz `approve latest`"), false);
+  assert.equal(payload.operator_payload.trigger_type, "wasted_spend");
+  assert.equal(payload.operator_payload.approval_required, true);
+});
+
+test("bottleneck selector returns stable account when no candidate exists", () => {
+  const bottleneck = selectPrimaryBottleneck({
+    audit_id: "stable-audit",
+    url: "https://example.com",
+    audit: { findings: [], tasks: [] },
+  });
+
+  assert.equal(bottleneck.family, "stable_account");
+  assert.equal(bottleneck.approval_required, false);
+  assert.equal(watchSlackMessage({ checks: [] }).includes("Nie widzę teraz pożaru."), true);
+});
+
+test("operator plan-ready Slack message uses selected bottleneck, not first task order", () => {
+  const message = operatorSlackMessage("plan_ready", {
+    audit: {
+      audit_id: "demo-audit",
+      url: "https://example.com",
+      audit: {
+        findings: [{
+          id: "F_SPEND",
+          area: "paid_performance",
+          severity: "high",
+          confidence: "high",
+          claim: "Irrelevant search terms are wasting budget.",
+          next: "Exclude the obvious irrelevant search terms.",
+          evidence: [{ source: "Google Ads", status: "observed", detail: "Search terms are available." }],
+        }],
+        tasks: [{
+          id: "T_TRACKING",
+          title: "Validate conversion mapping",
+          type: "prepare_tracking_checklist",
+          risk: "low",
+        }],
+      },
+    },
+    req: { headers: { host: "demo.example", "x-forwarded-proto": "https" } },
+  });
+
+  assert.equal(message.includes("Mam kilka wniosków odnośnie kampanii."), true);
+  assert.equal(message.includes("Validate conversion mapping"), false);
+  assert.equal(message.includes("Napisz `approve latest`"), false);
+  assert.equal(message.includes("Mam też rekomendacje i plan naprawczy ;)"), true);
+  assert.equal(message.includes("No changes were made"), false);
+});
+
+test("generic Slack why message explains evidence, missing proof, and safety", () => {
+  const message = whySlackMessage({
+    audit_id: "demo-audit",
+    url: "https://example.com",
+    provider_evidence: {
+      missing_fields: ["Validated Meta Ads conversion event mapping."],
+    },
+    audit: {
+      missing_data: ["Primary conversion still needs confirmation."],
+      findings: [{
+        id: "F_SPEND",
+        area: "paid_performance",
+        severity: "high",
+        confidence: "high",
+        claim: "Irrelevant search terms are wasting budget.",
+        next: "Exclude the obvious irrelevant search terms.",
+        evidence: [{ source: "Google Ads", status: "observed", detail: "Search terms are available." }],
+      }],
+      tasks: [{ id: "T_TRACKING", title: "Validate conversion mapping", type: "prepare_tracking_checklist" }],
+    },
+  });
+
+  assert.equal(message.includes("Jasne, pokażę bebeszki."), true);
+  assert.equal(message.includes("Dlaczego ten temat pierwszy: Irrelevant search terms are wasting budget."), true);
+  assert.equal(message.includes("Na czym to opieram:"), true);
+  assert.equal(message.includes("- Google Ads (observed): Search terms are available."), true);
+  assert.equal(message.includes("Czego jeszcze nie udaję, że wiem:"), true);
+  assert.equal(message.includes("Primary conversion still needs confirmation."), true);
+  assert.equal(message.includes("Validated Meta Ads conversion event mapping."), true);
+  assert.equal(message.includes("Najbezpieczniejszy następny krok: Exclude the obvious irrelevant search terms."), true);
+  assert.equal(message.includes("Budżetu, kampanii ani trackingu nie ruszam bez Twojego zielonego światła."), true);
+  assert.equal(message.includes("No changes were made"), false);
+});
+
 test("approval Slack report stays short and business-first", () => {
   const message = approvalSlackMessage({
     audit_id: "adlume-co-1778568424972",
@@ -742,21 +1095,23 @@ test("approval Slack report stays short and business-first", () => {
     },
   ]);
 
-  assert.equal(message.includes("Approved. I am working on the first fix now."), true);
-  assert.equal(message.includes("Focus: Validate Meta Ads conversion event mapping"), true);
-  assert.equal(message.includes("Why it matters: We cannot reliably see which ads create real leads or sales"), true);
-  assert.equal(message.includes("Next: I will prepare the measurement fix first"), true);
-  assert.equal(message.includes("I will not change ads or tracking without approval."), true);
+  assert.equal(message.includes("Git, biorę pierwszy krok."), true);
+  assert.equal(message.includes("Na tapecie: Nie ufam jeszcze decyzjom na bazie konwersji."), true);
+  assert.equal(message.includes("Dlaczego to ważne: Nie widzimy jeszcze pewnie"), true);
+  assert.equal(message.includes("Dalej: Najpierw przygotuję naprawę pomiaru"), true);
+  assert.equal(message.includes("Budżetu, kampanii ani trackingu nie ruszam bez Twojego zielonego światła."), true);
   assert.equal(message.includes("Evidence:"), false);
   assert.equal(message.includes("Queued:"), false);
-  assert.equal(message.includes("https://demo.example/?audit_id=adlume-co-1778568424972#implementation"), true);
+  assert.equal(message.includes("Pełny zapis w panelu: https://demo.example/?audit_id=adlume-co-1778568424972#implementation"), true);
 });
 
 test("operator Slack messages cover connected, ready, approved, and needs-action states", () => {
   const connected = operatorSlackMessage("slack_connected");
-  assert.equal(connected.includes("Lumy is connected to Slack."), true);
-  assert.equal(connected.includes("short updates only when there is something worth acting on"), true);
-  assert.equal(connected.includes("I will not change ads or tracking without approval."), true);
+  assert.equal(connected.includes("Cześć, jestem Lumy, Twój wirtualny performance manager."), true);
+  assert.equal(connected.includes("Przejmuję temat reklam"), true);
+  assert.equal(connected.includes("Będę pisać krótko"), true);
+  assert.equal(connected.includes("śmiało dawaj znać"), true);
+  assert.equal(connected.includes("Budżetu, kampanii ani trackingu nie ruszam bez Twojego zielonego światła."), true);
 
   const planReady = operatorSlackMessage("plan_ready", {
     audit: {
@@ -769,11 +1124,13 @@ test("operator Slack messages cover connected, ready, approved, and needs-action
     },
     req: { headers: { host: "demo.example", "x-forwarded-proto": "https" } },
   });
-  assert.equal(planReady.includes("I checked https://adlume.co/."), true);
-  assert.equal(planReady.includes("Main issue: Validate conversion mapping"), true);
-  assert.equal(planReady.includes("Why it matters: We cannot reliably see which ads create real leads or sales"), true);
-  assert.equal(planReady.includes("Approve: reply `approve latest`."), true);
-  assert.equal(planReady.includes("Details: https://demo.example/?audit_id=adlume-co-1778568424972#result"), true);
+  assert.equal(planReady.includes("Sprawdziłem https://adlume.co/."), true);
+  assert.equal(planReady.includes("Mam kilka wniosków odnośnie trackingu."), true);
+  assert.equal(planReady.includes("Mam też rekomendacje i plan naprawczy ;)"), true);
+  assert.equal(planReady.includes("Napisz `approve latest`"), false);
+  assert.equal(planReady.includes("co masz w kolejce?"), false);
+  assert.equal(planReady.includes("No changes were made"), false);
+  assert.equal(planReady.includes("Details:"), false);
 
   const needsAction = operatorSlackMessage("needs_action", {
     report: {
@@ -783,9 +1140,9 @@ test("operator Slack messages cover connected, ready, approved, and needs-action
       checks: [{ title: "Task queue needs a decision", next: "Approve, block, or mark the next task done." }],
     },
   });
-  assert.equal(needsAction.includes("Quick update: I found one thing worth attention."), true);
-  assert.equal(needsAction.includes("Issue: Task queue needs a decision"), true);
-  assert.equal(needsAction.includes("No changes were made without approval."), true);
+  assert.equal(needsAction.includes("Mam jedną rzecz, którą warto teraz ogarnąć: Task queue needs a decision"), true);
+  assert.equal(needsAction.includes("Budżetu, kampanii ani trackingu nie ruszam bez Twojego zielonego światła."), true);
+  assert.equal(needsAction.includes("No changes were made"), false);
 });
 
 test("task queue Slack message gives a compact status", () => {
@@ -796,11 +1153,119 @@ test("task queue Slack message gives a compact status", () => {
       { id: "T2", title: "Send Slack update", operator_status: "done" },
     ],
   });
-  assert.equal(message.includes("Current status:"), true);
-  assert.equal(message.includes("Working on: 01 Confirm tracking"), true);
-  assert.equal(message.includes("Needs approval: 1"), true);
-  assert.equal(message.includes("Done: 1"), true);
-  assert.equal(message.includes("approve task 01"), true);
+  assert.equal(message.includes("Jasne, pokazuję kolejkę."), true);
+  assert.equal(message.includes("Dzielę to na kubełki"), true);
+  assert.equal(message.includes("Na tapecie: 01 Confirm tracking"), true);
+  assert.equal(message.includes("Czeka na Twoje zielone światło: 1"), true);
+  assert.equal(message.includes("Zrobione: 1"), true);
+  assert.equal(message.includes("Najbliższe punkty:"), true);
+  assert.equal(message.includes("dawaj 01"), true);
+  assert.equal(message.includes("Budżetu, kampanii ani trackingu nie ruszam bez Twojego zielonego światła."), true);
+});
+
+test("current work Slack message answers tapecie questions before plan approval", () => {
+  const message = currentWorkSlackMessage({
+    audit_id: "adlume-co-1778568424972",
+    url: "https://adlume.co/",
+    audit: {
+      primary_blocker: "Conversion mapping needs proof.",
+      tasks: [
+        { title: "Validate conversion mapping", type: "prepare_tracking_checklist" },
+        { title: "Write budget go/no-go note", type: "requires_manual_action" },
+      ],
+    },
+  });
+
+  assert.equal(message.includes("Na tapecie mam teraz: Nie ufam jeszcze decyzjom na bazie konwersji."), true);
+  assert.equal(message.includes("Najbezpieczniejszy następny krok:"), true);
+  assert.equal(message.includes("W tle mam 2 większe punkty z audytu"), true);
+  assert.equal(message.includes("Budżetu, kampanii ani trackingu nie ruszam bez Twojego zielonego światła."), true);
+  assert.equal(message.includes("Task action failed"), false);
+});
+
+test("operator thread details keep Slack main light and put audit detail into thread replies", () => {
+  const audit = {
+    audit_id: "adlume-co-1778568424972",
+    url: "https://adlume.co/",
+    provider_evidence: {
+      missing_fields: ["Validated Meta Ads conversion event mapping."],
+    },
+    audit: {
+      missing_data: ["Primary conversion still needs confirmation."],
+      primary_blocker: "Conversion mapping needs proof.",
+      tasks: [{ title: "Validate conversion mapping", type: "prepare_tracking_checklist" }],
+      findings: [{
+        id: "F_TRACKING",
+        area: "conversion_mapping",
+        severity: "high",
+        confidence: "medium",
+        claim: "Conversion mapping needs proof.",
+        next: "Confirm which event is the real lead or sale before making budget calls.",
+        evidence: [{ source: "Meta Ads", status: "partial", detail: "Purchase events are visible, but business meaning is not confirmed." }],
+      }],
+      audit_scorecard: {
+        sections: [
+          {
+            id: "website",
+            label: "Website",
+            groups: [
+              {
+                id: "proof",
+                title: "Social proof",
+                checks: [{ id: "website_social_proof", status: "review", area: "proof", title: "Customer proof is too generic near the main CTA.", next: "Add concrete outcomes or logos near the decision point." }],
+              },
+              {
+                id: "conversion_path",
+                title: "Conversion path",
+                checks: [{ id: "website_cta_path", status: "review", area: "conversion", title: "The CTA path needs a clearer next step.", next: "Make the primary action and expected outcome explicit." }],
+              },
+            ],
+          },
+          {
+            id: "meta_ads",
+            label: "Meta Ads",
+            groups: [
+              {
+                id: "conversion_mapping",
+                title: "Conversion mapping",
+                checks: [{ id: "meta_conversion_mapping", status: "fail", area: "conversion_mapping", title: "Meta conversions are not validated as business outcomes.", next: "Confirm the primary event before CPA or ROAS decisions." }],
+              },
+            ],
+          },
+          {
+            id: "google_ads",
+            label: "Google Ads",
+            groups: [
+              {
+                id: "paid_performance",
+                title: "Campaign evidence",
+                checks: [{ id: "google_ads_search_terms", status: "review", area: "paid_performance", title: "Search terms need review before budget movement.", next: "Review waste and intent before changing bids or budgets." }],
+              },
+            ],
+          },
+        ],
+      },
+    },
+  };
+
+  const main = operatorSlackMessage("plan_ready", { audit });
+  const thread = operatorThreadDetails(audit);
+  const combinedThread = thread.join("\n\n");
+
+  assert.equal(main.includes("Komunikacja / social proof"), false);
+  assert.equal(thread.length, 6);
+  assert.equal(combinedThread.includes("*Komunikacja / social proof*"), true);
+  assert.equal(combinedThread.includes("Customer proof is too generic"), true);
+  assert.equal(combinedThread.includes("*Ścieżka konwersji*"), true);
+  assert.equal(combinedThread.includes("*Tracking*"), true);
+  assert.equal(combinedThread.includes("*Google Ads*"), true);
+  assert.equal(combinedThread.includes("*Meta Ads*"), true);
+  assert.equal(combinedThread.includes("*Co zrobiłbym najpierw*"), true);
+  assert.equal(combinedThread.includes("Primary conversion still needs confirmation."), true);
+  assert.equal(combinedThread.includes("Nie robię jeszcze CPA/ROAS/scale claimów"), true);
+  assert.equal(combinedThread.includes("Budżetu, kampanii ani trackingu nie ruszam bez Twojego zielonego światła."), true);
+  assert.equal(combinedThread.includes("approve latest"), false);
+  assert.equal(combinedThread.includes("No changes were made"), false);
 });
 
 test("safe task execution payload exposes a reviewable artifact without external writes", () => {
@@ -983,7 +1448,8 @@ test("watch report combines anomalies, context gaps, and task state", () => {
   assert.equal(report.status, "review");
   assert.equal(report.checks.some((check) => check.source === "tasks"), true);
   assert.equal(report.checks.some((check) => check.source === "context"), true);
-  assert.equal(watchSlackMessage(report).includes("No changes were made without approval."), true);
+  assert.equal(watchSlackMessage(report).includes("Budżetu, kampanii ani trackingu nie ruszam bez Twojego zielonego światła."), true);
+  assert.equal(watchSlackMessage(report).includes("No changes were made"), false);
 });
 
 test("summarizes a GA4 manual snapshot into read-only claims", () => {
@@ -1152,11 +1618,15 @@ test("marks selected providers as requested but not connected when snapshot path
 test("selects provider strategy without coupling audit code to one vendor", () => {
   assert.equal(requestedAdsProvider({ LUMY_ADS_PROVIDER: "flyweel" }), "flyweel");
   assert.equal(requestedAdsProvider({ LUMY_ADS_PROVIDER: "pipedream" }), "pipedream");
+  assert.equal(requestedAdsProvider({ LUMY_ADS_PROVIDER: "pipeboard" }), "pipeboard");
+  assert.equal(requestedAdsProvider({ LUMY_ADS_PROVIDER: "adweave" }), "adweave");
   assert.deepEqual(adsProviderOrder({ LUMY_ADS_PROVIDER: "pipedream" }), ["pipedream"]);
+  assert.deepEqual(adsProviderOrder({ LUMY_ADS_PROVIDER: "pipeboard" }), ["pipeboard"]);
+  assert.deepEqual(adsProviderOrder({ LUMY_ADS_PROVIDER: "adweave" }), ["adweave"]);
   assert.deepEqual(adsProviderOrder({ LUMY_ADS_PROVIDER: "flyweel" }), ["flyweel"]);
   assert.deepEqual(adsProviderOrder({ LUMY_ADS_PROVIDER: "direct" }), ["direct"]);
   assert.deepEqual(adsProviderOrder({ LUMY_ADS_PROVIDER: "snapshot" }), ["snapshot"]);
-  assert.deepEqual(adsProviderOrder({ LUMY_ADS_PROVIDER: "unknown" }), ["pipedream", "flyweel", "direct", "snapshot"]);
+  assert.deepEqual(adsProviderOrder({ LUMY_ADS_PROVIDER: "unknown" }), ["pipeboard", "pipedream", "adweave", "flyweel", "direct", "snapshot"]);
 });
 
 test("Pipedream Google Ads proxy evidence is scoped to the current tester", async () => {
@@ -1255,6 +1725,674 @@ test("Pipedream Meta Ads proxy evidence stays disabled until read scope is valid
   assert.equal(evidence.items[0].provider, "Meta Ads");
   assert.equal(evidence.items[0].adapter, "pipedream_connect_proxy_readonly");
   assert.match(evidence.items[0].missing_fields[0], /ads_read scope/);
+});
+
+test("Pipeboard MCP client initializes, calls only Meta read tools, and blocks mutating tools", async () => {
+  const calls = [];
+  const fakeFetch = async (url, options = {}) => {
+    const body = JSON.parse(options.body);
+    calls.push({ url: String(url), options, body });
+    assert.equal(options.headers.authorization, "Bearer pipeboard-secret");
+    if (body.method === "initialize") {
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: (key) => key === "mcp-session-id" ? "session_pipeboard" : null },
+        text: async () => JSON.stringify({ jsonrpc: "2.0", id: body.id, result: { protocolVersion: "2025-06-18" } }),
+      };
+    }
+    if (body.method === "tools/list") {
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: () => null },
+        text: async () => JSON.stringify({ jsonrpc: "2.0", id: body.id, result: { tools: [{ name: "get_ad_accounts" }, { name: "create_campaign" }] } }),
+      };
+    }
+    assert.equal(body.method, "tools/call");
+    assert.equal(body.params.name, "get_ad_accounts");
+    return {
+      ok: true,
+      status: 200,
+      headers: { get: () => null },
+      text: async () => JSON.stringify({
+        jsonrpc: "2.0",
+        id: body.id,
+        result: {
+          structuredContent: {
+            result: JSON.stringify({ data: [{ id: "act_370635011704123", name: "Firmowy Rajd Rowerowy" }] }),
+          },
+        },
+      }),
+    };
+  };
+
+  const env = {
+    LUMY_PIPEBOARD_META_MCP_URL: "https://meta-ads.mcp.pipeboard.example/",
+    LUMY_PIPEBOARD_MCP_API_TOKEN: "pipeboard-secret",
+  };
+  assert.deepEqual(pipeboardMetaStatus(env), {
+    configured: true,
+    mode: "remote_mcp_http",
+    endpoint: "https://meta-ads.mcp.pipeboard.example/",
+    host: "meta-ads.mcp.pipeboard.example",
+    auth_configured: true,
+    account_id_configured: false,
+    read_tools: [
+      "bulk_get_insights",
+      "get_account_info",
+      "get_ad_accounts",
+      "get_ads",
+      "get_adsets",
+      "get_campaigns",
+      "get_insights",
+    ],
+  });
+
+  const client = createPipeboardAdsMcpClient(env, fakeFetch, "meta");
+  const tools = await client.listTools();
+  const accounts = await client.getAdAccounts({ limit: 10 });
+  assert.equal(tools.tools.length, 2);
+  assert.equal(accounts.data[0].id, "act_370635011704123");
+  assert.equal(calls[2].options.headers["mcp-session-id"], "session_pipeboard");
+  await assert.rejects(() => client.callTool("create_campaign", {}), /not allowlisted/);
+  assert.equal(calls.length, 3);
+});
+
+test("Pipeboard Google client initializes, calls only Google read tools, and blocks mutating tools", async () => {
+  const calls = [];
+  const fakeFetch = async (url, options = {}) => {
+    const body = JSON.parse(options.body);
+    calls.push({ url: String(url), options, body });
+    assert.equal(options.headers.authorization, "Bearer pipeboard-secret");
+    if (body.method === "initialize") {
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: (key) => key === "mcp-session-id" ? "session_google_pipeboard" : null },
+        text: async () => JSON.stringify({ jsonrpc: "2.0", id: body.id, result: { protocolVersion: "2025-06-18" } }),
+      };
+    }
+    if (body.method === "tools/list") {
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: () => null },
+        text: async () => JSON.stringify({
+          jsonrpc: "2.0",
+          id: body.id,
+          result: { tools: [{ name: "list_google_ads_customers" }, { name: "execute_google_ads_gaql_query" }, { name: "create_google_ads_campaign" }] },
+        }),
+      };
+    }
+    assert.equal(body.method, "tools/call");
+    if (body.params.name === "list_google_ads_customers") {
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: () => null },
+        text: async () => JSON.stringify({
+          jsonrpc: "2.0",
+          id: body.id,
+          result: { structuredContent: { result: JSON.stringify({ resourceNames: ["customers/1234567890"] }) } },
+        }),
+      };
+    }
+    assert.equal(body.params.name, "execute_google_ads_gaql_query");
+    return {
+      ok: true,
+      status: 200,
+      headers: { get: () => null },
+      text: async () => JSON.stringify({
+        jsonrpc: "2.0",
+        id: body.id,
+        result: {
+          structuredContent: {
+            result: JSON.stringify({
+              results: [{
+                campaign: { id: "1", name: "Search Brand" },
+                metrics: { costMicros: "250000000", clicks: "100", impressions: "5000", conversions: 5 },
+              }],
+            }),
+          },
+        },
+      }),
+    };
+  };
+
+  const env = {
+    LUMY_PIPEBOARD_GOOGLE_MCP_URL: "https://google-ads.mcp.pipeboard.example/",
+    LUMY_PIPEBOARD_MCP_API_TOKEN: "pipeboard-secret",
+  };
+  assert.equal(pipeboardGoogleStatus(env).configured, true);
+  assert.equal(pipeboardGoogleStatus(env).read_tools.includes("execute_google_ads_gaql_query"), true);
+
+  const client = createPipeboardAdsMcpClient(env, fakeFetch, "google");
+  const tools = await client.listTools();
+  const customers = await client.listGoogleCustomers({ limit: 10 });
+  const rows = await client.executeGoogleAdsGaqlQuery({ customer_id: "1234567890", query: "SELECT campaign.id FROM campaign" });
+  assert.equal(tools.tools.length, 3);
+  assert.equal(customers.resourceNames[0], "customers/1234567890");
+  assert.equal(rows.results[0].campaign.name, "Search Brand");
+  assert.equal(calls[2].options.headers["mcp-session-id"], "session_google_pipeboard");
+  await assert.rejects(() => client.callTool("create_google_ads_campaign", {}), /not allowlisted/);
+  assert.equal(calls.length, 4);
+});
+
+test("maps Pipeboard Meta MCP evidence into provider evidence with conversion guard", async () => {
+  const calls = [];
+  const pipeboard = {
+    getAdAccounts: async () => ({ data: [{ id: "act_370635011704123", name: "Firmowy Rajd Rowerowy", currency: "PLN" }] }),
+    getBulkInsights: async (payload) => {
+      calls.push(payload);
+      assert.deepEqual(payload.account_ids, ["act_370635011704123"]);
+      if (payload.level === "account") {
+        return {
+          summary: { successful: 1 },
+          results: [{
+            account_id: "act_370635011704123",
+            account_name: "Firmowy Rajd Rowerowy",
+            insights: {
+              date_start: "2026-05-15",
+              date_stop: "2026-05-21",
+              spend: "1140.84",
+              impressions: "91880",
+              clicks: "1388",
+              purchase_conversions: "5",
+              purchase_conversion_value: "4576.59",
+              actions: [
+                { action_type: "purchase", value: "5" },
+                { action_type: "add_to_cart", value: "21" },
+                { action_type: "initiate_checkout", value: "13" },
+              ],
+              action_values: [{ action_type: "purchase", value: "4576.59" }],
+            },
+          }],
+        };
+      }
+      return {
+        summary: { total_campaigns: 2 },
+        results: [{
+          account_id: "act_370635011704123",
+          insights: [{
+            campaign_id: "120241325980510344",
+            campaign_name: "NBF Sales - Consolidated",
+            spend: "844.31",
+            impressions: "69294",
+            clicks: "1177",
+          }, {
+            campaign_id: "120242067416870344",
+            campaign_name: "MD / PUR / FRRuuu",
+            spend: "296.53",
+            impressions: "22586",
+            clicks: "211",
+          }],
+        }],
+      };
+    },
+    getCampaigns: async () => ({
+      data: [
+        { id: "120242067416870344", name: "MD / PUR / FRRuuu", objective: "OUTCOME_SALES", status: "ACTIVE" },
+        { id: "120241325980510344", name: "NBF Sales - Consolidated", objective: "OUTCOME_SALES", status: "ACTIVE" },
+      ],
+    }),
+  };
+
+  const snapshot = await fetchPipeboardMetaAdsSnapshot({
+    LUMY_PIPEBOARD_META_TIME_RANGE: "last_7d",
+  }, { pipeboard });
+  assert.equal(snapshot.metrics.spend, 1140.84);
+  assert.equal(snapshot.metrics.results, 5);
+  assert.equal(snapshot.metrics.purchases, 5);
+  assert.equal(snapshot.metrics.add_to_cart, 21);
+  assert.equal(snapshot.date_range.start_date, "2026-05-15");
+  assert.equal(snapshot.top_campaigns[0].campaign, "NBF Sales - Consolidated");
+  assert.equal(calls.length, 2);
+
+  const evidence = await collectProviderEvidence({
+    mode: "full",
+    marketing_sources: ["Meta Ads"],
+    provider_clients: { pipeboard },
+  }, {
+    LUMY_ADS_PROVIDER: "pipeboard",
+    LUMY_PIPEBOARD_META_TIME_RANGE: "last_7d",
+  });
+
+  assert.equal(evidence.status, "partial");
+  assert.deepEqual(evidence.available_sources, ["Meta Ads"]);
+  assert.equal(evidence.items[0].adapter, "pipeboard_mcp_meta_ads_readonly");
+  assert.equal(evidence.items[0].source_type, "managed_mcp");
+  assert.equal(evidence.items[0].metrics.spend, 1140.84);
+  assert.equal(evidence.items[0].metrics.purchases, 5);
+  assert.equal(evidence.items[0].data_quality.efficiency_claims, "blocked_until_mapping_validated");
+});
+
+test("maps Pipeboard Google MCP evidence into provider evidence before Pipedream fallback", async () => {
+  const calls = [];
+  const pipeboardGoogle = {
+    listGoogleCustomers: async () => ({ resourceNames: ["customers/1234567890"] }),
+    executeGoogleAdsGaqlQuery: async (payload) => {
+      calls.push(payload);
+      assert.equal(payload.customer_id, "1234567890");
+      assert.match(payload.query, /FROM campaign/);
+      return {
+        results: [{
+          campaign: { id: "1", name: "Search Brand" },
+          metrics: {
+            costMicros: "250000000",
+            clicks: "100",
+            impressions: "5000",
+            conversions: 5,
+          },
+        }],
+      };
+    },
+  };
+
+  const snapshot = await fetchPipeboardGoogleAdsSnapshot({}, { pipeboard_google: pipeboardGoogle });
+  assert.equal(snapshot.customer_id, "1234567890");
+  assert.equal(snapshot.metrics.spend, 250);
+  assert.equal(snapshot.metrics.conversions, 5);
+  assert.equal(snapshot.top_campaigns[0].campaign, "Search Brand");
+
+  const evidence = await collectProviderEvidence({
+    mode: "full",
+    marketing_sources: ["Google Ads"],
+    provider_clients: {
+      pipeboard_google: pipeboardGoogle,
+      pipedream: {
+        listAccounts: async () => {
+          throw new Error("Pipedream Google should not run when Pipeboard Google is ready");
+        },
+        proxyRequest: async () => {
+          throw new Error("Pipedream Google proxy should not run when Pipeboard Google is ready");
+        },
+      },
+      pipedream_external_user_id: "tester_google",
+    },
+    self_service_connect: true,
+  }, {
+    LUMY_ADS_PROVIDER: "auto",
+    LUMY_CONNECT_AUTH_PROVIDER: "pipedream",
+    LUMY_PIPEDREAM_GOOGLE_APP_SLUG: "google_ads",
+  });
+
+  assert.equal(evidence.status, "partial");
+  assert.deepEqual(evidence.available_sources, ["Google Ads"]);
+  assert.equal(evidence.items[0].adapter, "pipeboard_mcp_google_ads_readonly");
+  assert.equal(evidence.items[0].source_type, "managed_mcp");
+  assert.equal(evidence.items[0].metrics.spend, 250);
+  assert.equal(evidence.items[0].data_quality.efficiency_claims, "allowed");
+  assert.equal(calls.length, 2);
+});
+
+test("auto mode lets Pipeboard handle Meta before AdWeave or Flyweel when Pipedream Meta reads are disabled", async () => {
+  const pipeboard = {
+    getAdAccounts: async () => ({ data: [{ id: "act_123", name: "Pipeboard Meta", currency: "PLN" }] }),
+    getBulkInsights: async (payload) => {
+      if (payload.level === "account") {
+        return {
+          results: [{
+            account_id: "act_123",
+            insights: {
+              date_start: "2026-05-15",
+              date_stop: "2026-05-21",
+              spend: "222",
+              clicks: "44",
+              impressions: "2200",
+              actions: [{ action_type: "purchase", value: "2" }],
+            },
+          }],
+        };
+      }
+      return { results: [{ insights: [{ campaign_name: "Pipeboard Test", spend: "222", clicks: "44", impressions: "2200" }] }] };
+    },
+    getCampaigns: async () => ({ data: [] }),
+  };
+
+  const evidence = await collectProviderEvidence({
+    mode: "full",
+    marketing_sources: ["Meta Ads"],
+    provider_clients: {
+      pipedream: {
+        listAccounts: async () => {
+          throw new Error("Pipedream Meta should not be listed when reads are disabled and Pipeboard is ready");
+        },
+        proxyRequest: async () => {
+          throw new Error("Pipedream Meta proxy should not be called when Pipeboard is ready");
+        },
+      },
+      pipedream_external_user_id: "tester_meta",
+      pipeboard,
+      adweave: {
+        getAdAccounts: async () => {
+          throw new Error("AdWeave should not run after Pipeboard returned Meta evidence");
+        },
+      },
+      flyweel: {
+        queryMetrics: async () => {
+          throw new Error("Flyweel should not run after Pipeboard returned Meta evidence");
+        },
+      },
+    },
+    self_service_connect: true,
+  }, {
+    LUMY_ADS_PROVIDER: "auto",
+    LUMY_CONNECT_AUTH_PROVIDER: "pipedream",
+    LUMY_PIPEDREAM_META_APP_SLUG: "facebook_graph_api",
+    LUMY_PIPEDREAM_META_ADS_READS_ENABLED: "false",
+  });
+
+  assert.equal(evidence.status, "partial");
+  assert.deepEqual(evidence.available_sources, ["Meta Ads"]);
+  assert.equal(evidence.items[0].adapter, "pipeboard_mcp_meta_ads_readonly");
+  assert.equal(evidence.items[0].metrics.spend, 222);
+});
+
+test("Pipedream Google failure does not mark Meta missing when Pipeboard is ready", async () => {
+  const pipeboard = {
+    getAdAccounts: async () => ({ data: [{ id: "act_123", name: "Pipeboard Meta", currency: "PLN" }] }),
+    getBulkInsights: async (payload) => {
+      if (payload.level === "account") {
+        return {
+          results: [{
+            account_id: "act_123",
+            insights: {
+              date_start: "2026-05-15",
+              date_stop: "2026-05-21",
+              spend: "100",
+              clicks: "10",
+              impressions: "1000",
+              purchase_conversions: "1",
+            },
+          }],
+        };
+      }
+      return { results: [{ insights: [{ campaign_name: "Pipeboard Test", spend: "100", clicks: "10", impressions: "1000" }] }] };
+    },
+    getCampaigns: async () => ({ data: [] }),
+  };
+
+  const evidence = await collectProviderEvidence({
+    mode: "full",
+    marketing_sources: ["Google Ads", "Meta Ads"],
+    provider_clients: {
+      pipedream: {
+        listAccounts: async () => {
+          throw new Error("google Pipedream account is not connected for this tester");
+        },
+        proxyRequest: async () => {
+          throw new Error("should not proxy without account");
+        },
+      },
+      pipedream_external_user_id: "tester_meta",
+      pipeboard,
+    },
+    self_service_connect: true,
+  }, {
+    LUMY_ADS_PROVIDER: "auto",
+    LUMY_CONNECT_AUTH_PROVIDER: "pipedream",
+    LUMY_PIPEDREAM_GOOGLE_APP_SLUG: "google_ads",
+    LUMY_PIPEDREAM_META_APP_SLUG: "facebook_graph_api",
+    LUMY_PIPEDREAM_META_ADS_READS_ENABLED: "false",
+  });
+
+  const metaItems = evidence.items.filter((item) => item.provider === "Meta Ads");
+  assert.equal(metaItems.length, 1);
+  assert.equal(metaItems[0].adapter, "pipeboard_mcp_meta_ads_readonly");
+  assert.equal(metaItems[0].metrics.spend, 100);
+  assert.equal(evidence.items.some((item) => item.provider === "Google Ads" && item.status === "requested_not_connected"), true);
+});
+
+test("forced Pipeboard does not silently fall back to another provider", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "adlume-forced-pipeboard-"));
+  const metaPath = path.join(dir, "meta.json");
+  await writeFile(metaPath, JSON.stringify({
+    ad_account_id: "act_123",
+    currency: "PLN",
+    date_range: { start_date: "2026-05-01", end_date: "2026-05-10" },
+    metrics: { spend: 400, clicks: 300, impressions: 18000, results: 10 },
+    top_campaigns: [{ campaign: "Prospecting", spend: 250, results: 7 }],
+  }));
+
+  const evidence = await collectProviderEvidence({
+    mode: "full",
+    marketing_sources: ["Meta Ads"],
+  }, {
+    LUMY_ADS_PROVIDER: "pipeboard",
+    LUMY_META_ADS_SNAPSHOT_PATH: metaPath,
+  });
+
+  assert.equal(evidence.status, "requested_not_connected");
+  assert.deepEqual(evidence.available_sources, []);
+  assert.equal(evidence.items[0].adapter, "pipeboard_mcp_meta_ads_readonly");
+  assert.equal(evidence.missing_fields.some((field) => field.includes("Pipeboard MCP client is not available")), true);
+});
+
+test("AdWeave MCP client initializes, calls only read tools, and blocks mutating tools", async () => {
+  const calls = [];
+  const fakeFetch = async (url, options = {}) => {
+    const body = JSON.parse(options.body);
+    calls.push({ url: String(url), options, body });
+    assert.equal(options.headers.authorization, "Bearer adweave-secret");
+    if (body.method === "initialize") {
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: (key) => key === "mcp-session-id" ? "session_123" : null },
+        text: async () => JSON.stringify({ jsonrpc: "2.0", id: body.id, result: { protocolVersion: "2025-06-18" } }),
+      };
+    }
+    if (body.method === "tools/list") {
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: () => null },
+        text: async () => JSON.stringify({ jsonrpc: "2.0", id: body.id, result: { tools: [{ name: "tool_get_ad_accounts" }, { name: "tool_create_campaign" }] } }),
+      };
+    }
+    assert.equal(body.method, "tools/call");
+    assert.equal(body.params.name, "tool_get_ad_accounts");
+    return {
+      ok: true,
+      status: 200,
+      headers: { get: () => null },
+      text: async () => JSON.stringify({
+        jsonrpc: "2.0",
+        id: body.id,
+        result: {
+          structuredContent: {
+            result: JSON.stringify({ data: [{ id: "act_123", name: "AdLume" }] }),
+          },
+        },
+      }),
+    };
+  };
+
+  const env = {
+    LUMY_ADWEAVE_MCP_URL: "https://mcp.adweave.example/meta-ads-mcp",
+    LUMY_ADWEAVE_MCP_API_TOKEN: "adweave-secret",
+  };
+  assert.deepEqual(adweaveMetaStatus(env), {
+    configured: true,
+    mode: "remote_mcp_http",
+    endpoint: "https://mcp.adweave.example/meta-ads-mcp",
+    host: "mcp.adweave.example",
+    auth_configured: true,
+    account_id_configured: false,
+    read_tools: [
+      "tool_get_account_info",
+      "tool_get_ad_accounts",
+      "tool_get_ads",
+      "tool_get_adsets",
+      "tool_get_campaigns",
+      "tool_get_insights",
+    ],
+  });
+
+  const client = createAdweaveMcpClient(env, fakeFetch);
+  const tools = await client.listTools();
+  const accounts = await client.getAdAccounts({ limit: 10 });
+  assert.equal(tools.tools.length, 2);
+  assert.equal(accounts.data[0].id, "act_123");
+  assert.equal(calls[2].options.headers["mcp-session-id"], "session_123");
+  await assert.rejects(() => client.callTool("tool_create_campaign", {}), /not allowlisted/);
+  assert.equal(calls.length, 3);
+});
+
+test("maps AdWeave Meta MCP evidence into provider evidence with conversion guard", async () => {
+  const adweave = {
+    getAdAccounts: async () => ({ data: [{ id: "act_123", name: "AdLume Meta", currency: "PLN" }] }),
+    getInsights: async (payload) => {
+      assert.equal(payload.object_id, "act_123");
+      return {
+        data: [{
+          campaign_id: "cmp_1",
+          campaign_name: "Prospecting",
+          spend: "320",
+          clicks: "160",
+          impressions: "12000",
+          actions: [{ action_type: "lead", value: "8" }],
+        }],
+      };
+    },
+    getCampaigns: async () => ({ data: [{ id: "cmp_1", name: "Prospecting", objective: "OUTCOME_LEADS" }] }),
+  };
+
+  const snapshot = await fetchAdweaveMetaAdsSnapshot({
+    LUMY_ADWEAVE_META_TIME_RANGE: "last_14d",
+  }, { adweave });
+  assert.equal(snapshot.metrics.spend, 320);
+  assert.equal(snapshot.metrics.results, 8);
+  assert.equal(snapshot.top_campaigns[0].campaign, "Prospecting");
+
+  const evidence = await collectProviderEvidence({
+    mode: "full",
+    marketing_sources: ["Meta Ads"],
+    provider_clients: { adweave },
+  }, {
+    LUMY_ADS_PROVIDER: "adweave",
+    LUMY_ADWEAVE_META_TIME_RANGE: "last_14d",
+  });
+
+  assert.equal(evidence.status, "partial");
+  assert.deepEqual(evidence.available_sources, ["Meta Ads"]);
+  assert.equal(evidence.items[0].adapter, "adweave_mcp_meta_ads_readonly");
+  assert.equal(evidence.items[0].source_type, "managed_mcp");
+  assert.equal(evidence.items[0].metrics.spend, 320);
+  assert.equal(evidence.items[0].data_quality.efficiency_claims, "blocked_until_mapping_validated");
+});
+
+test("AdWeave Meta snapshot falls back to historical insights when recent range is empty", async () => {
+  const requestedRanges = [];
+  const adweave = {
+    getAdAccounts: async () => ({ data: [{ id: "act_123", name: "AdLume Meta", currency: "PLN" }] }),
+    getInsights: async (payload) => {
+      requestedRanges.push(payload.time_range);
+      if (payload.time_range === "last_14d") return { data: [] };
+      return {
+        data: [{
+          campaign_name: "Historical Prospecting",
+          spend: "120",
+          clicks: "60",
+          impressions: "6000",
+          actions: [{ action_type: "lead", value: "4" }],
+        }],
+      };
+    },
+    getCampaigns: async () => ({ data: [{ id: "cmp_1", name: "Historical Prospecting", objective: "OUTCOME_LEADS" }] }),
+  };
+
+  const snapshot = await fetchAdweaveMetaAdsSnapshot({
+    LUMY_ADWEAVE_META_TIME_RANGE: "last_14d",
+    LUMY_ADWEAVE_META_FALLBACK_TIME_RANGES: "last_month",
+  }, { adweave });
+  assert.deepEqual(requestedRanges, ["last_14d", "last_month"]);
+  assert.equal(snapshot.date_range.preset, "last_month");
+  assert.equal(snapshot.insights.fallback_used, true);
+  assert.equal(snapshot.metrics.spend, 120);
+
+  const evidence = summarizePaidAdsSnapshot("Meta Ads", snapshot, {
+    sourceLabel: "Meta Ads via AdWeave MCP",
+    conversionNeedsValidation: true,
+  });
+  assert.equal(evidence.status, "partial");
+  assert.equal(evidence.missing_fields.includes("meta_ads.recent_insights_empty_used_fallback_time_range"), true);
+  assert.equal(evidence.data_quality.notes.some((note) => note.includes("last_14d") && note.includes("last_month")), true);
+});
+
+test("auto mode lets AdWeave handle Meta when Pipedream Meta reads are disabled", async () => {
+  const adweave = {
+    getAdAccounts: async () => ({ data: [{ id: "act_123", name: "AdLume Meta", currency: "PLN" }] }),
+    getInsights: async () => ({
+      data: [{
+        campaign_name: "AdWeave Test",
+        spend: "99",
+        clicks: "30",
+        impressions: "1500",
+        actions: [{ action_type: "lead", value: "3" }],
+      }],
+    }),
+    getCampaigns: async () => ({ data: [] }),
+  };
+
+  const evidence = await collectProviderEvidence({
+    mode: "full",
+    marketing_sources: ["Meta Ads"],
+    provider_clients: {
+      pipedream: {
+        listAccounts: async () => {
+          throw new Error("Pipedream Meta should not be listed when reads are disabled and AdWeave is ready");
+        },
+        proxyRequest: async () => {
+          throw new Error("Pipedream Meta proxy should not be called when AdWeave is ready");
+        },
+      },
+      pipedream_external_user_id: "tester_meta",
+      adweave,
+      flyweel: {
+        queryMetrics: async () => {
+          throw new Error("Flyweel should not run after AdWeave returned Meta evidence");
+        },
+      },
+    },
+    self_service_connect: true,
+  }, {
+    LUMY_ADS_PROVIDER: "auto",
+    LUMY_CONNECT_AUTH_PROVIDER: "pipedream",
+    LUMY_PIPEDREAM_META_APP_SLUG: "facebook_graph_api",
+    LUMY_PIPEDREAM_META_ADS_READS_ENABLED: "false",
+  });
+
+  assert.equal(evidence.status, "partial");
+  assert.deepEqual(evidence.available_sources, ["Meta Ads"]);
+  assert.equal(evidence.items[0].adapter, "adweave_mcp_meta_ads_readonly");
+  assert.equal(evidence.items[0].metrics.spend, 99);
+});
+
+test("forced AdWeave does not silently fall back to another provider", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "adlume-forced-adweave-"));
+  const metaPath = path.join(dir, "meta.json");
+  await writeFile(metaPath, JSON.stringify({
+    ad_account_id: "act_123",
+    currency: "PLN",
+    date_range: { start_date: "2026-05-01", end_date: "2026-05-10" },
+    metrics: { spend: 400, clicks: 300, impressions: 18000, results: 10 },
+    top_campaigns: [{ campaign: "Prospecting", spend: 250, results: 7 }],
+  }));
+
+  const evidence = await collectProviderEvidence({
+    mode: "full",
+    marketing_sources: ["Meta Ads"],
+  }, {
+    LUMY_ADS_PROVIDER: "adweave",
+    LUMY_META_ADS_SNAPSHOT_PATH: metaPath,
+  });
+
+  assert.equal(evidence.status, "requested_not_connected");
+  assert.deepEqual(evidence.available_sources, []);
+  assert.equal(evidence.items[0].adapter, "adweave_mcp_meta_ads_readonly");
+  assert.equal(evidence.missing_fields.some((field) => field.includes("AdWeave MCP client is not available")), true);
 });
 
 test("auto mode lets Flyweel handle Meta when Pipedream Meta reads are disabled", async () => {
@@ -1488,6 +2626,7 @@ test("maps Flyweel MCP metrics into provider evidence", async () => {
     flyweel: {
       queryMetrics: async (payload) => {
         assert.equal(payload.queries[0].dataSource, "ads");
+        assert.equal(payload.queries[0].dimensions.includes("account"), true);
         assert.equal(payload.queries[0].dimensions.includes("campaign"), true);
         return {
           results: [{
@@ -1534,6 +2673,8 @@ test("maps Flyweel MCP metrics into provider evidence", async () => {
   }, client);
   assert.equal(snapshots["Meta Ads"].metrics.spend, 400);
   assert.equal(snapshots["Meta Ads"].metrics.purchases, 8);
+  assert.equal(snapshots["Meta Ads"].account_scope.status, "single_account");
+  assert.equal(snapshots["Meta Ads"].account_name, "AdLume");
   assert.equal(snapshots["Meta Ads"].objective_summary[0].objective, "OUTCOME_SALES");
   assert.equal(snapshots["Google Ads"].top_campaigns[0].campaign, "Search Brand");
 
@@ -1555,6 +2696,64 @@ test("maps Flyweel MCP metrics into provider evidence", async () => {
   assert.equal(metaItem.data_quality.efficiency_claims, "blocked_until_mapping_validated");
   assert.equal(metaItem.data_quality.conversion_breakdown.purchases, 8);
   assert.equal(evidence.missing_fields.some((field) => field.includes("meta_ads.conversion_mapping_validation")), true);
+});
+
+test("Flyweel Meta evidence flags mixed accounts and can filter by account", async () => {
+  const client = {
+    flyweel: {
+      queryMetrics: async () => ({
+        results: [{
+          success: true,
+          data: {
+            data: [
+              {
+                channel: "Meta",
+                account: "Firmowy Rajd Rowerowy",
+                campaign: "NBF Sales",
+                currency: "PLN",
+                spend: 200,
+                clicks: 100,
+                impressions: 1000,
+                conversions: 2,
+                purchases: 2,
+              },
+              {
+                channel: "Meta",
+                account: "AdLume",
+                campaign: "Signup",
+                currency: "PLN",
+                spend: 50,
+                clicks: 20,
+                impressions: 500,
+                conversions: 1,
+                registration: 1,
+              },
+            ],
+          },
+        }],
+      }),
+    },
+  };
+
+  const mixedEvidence = await collectProviderEvidence({
+    mode: "full",
+    marketing_sources: ["Meta Ads"],
+    provider_clients: client,
+  }, {
+    LUMY_ADS_PROVIDER: "flyweel",
+    LUMY_FLYWEEL_DATE_PRESET: "last_14_days",
+  });
+  const mixedMeta = mixedEvidence.items.find((item) => item.provider === "Meta Ads");
+  assert.equal(mixedMeta.data_quality.account_scope.status, "mixed_accounts");
+  assert.equal(mixedMeta.data_quality.account_scope.account_count, 2);
+  assert.equal(mixedEvidence.missing_fields.some((field) => field.includes("meta_ads.account_scope_validation")), true);
+
+  const filteredSnapshots = await fetchFlyweelPaidAdsSnapshots(["Meta Ads"], {
+    LUMY_META_FLYWEEL_ACCOUNT_FILTER: "Firmowy Rajd Rowerowy",
+  }, client);
+  assert.equal(filteredSnapshots["Meta Ads"].metrics.spend, 200);
+  assert.equal(filteredSnapshots["Meta Ads"].account_scope.status, "filtered");
+  assert.equal(filteredSnapshots["Meta Ads"].account_scope.account_count, 1);
 });
 
 test("forced Flyweel does not silently fall back to another provider", async () => {
@@ -1586,7 +2785,8 @@ test("builds Flyweel query with campaign-level dimensions", () => {
   assert.equal(query.dateRange.preset, "last_30_days");
   assert.equal(query.metrics.includes("spend"), true);
   assert.equal(query.metrics.includes("purchases"), true);
-  assert.equal(query.dimensions.length <= 4, true);
+  assert.equal(query.dimensions.length <= 5, true);
+  assert.equal(query.dimensions.includes("account"), true);
   assert.equal(query.dimensions.includes("campaign"), true);
   assert.equal(query.dimensions.includes("channel"), true);
   assert.equal(query.dimensions.includes("objective"), true);

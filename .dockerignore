@@ -5,8 +5,14 @@
 .gcloud-config/
 node_modules/
 demo/state/latest_audit.json
+demo/state/latest_approval.json
+demo/state/latest_gtm_proposal.json
+demo/state/pipeboard_full_audit_*.json
 demo/state/*.jsonl
 demo/state/audits/
+demo/state/approvals/
+demo/state/contexts/
+demo/state/gtm_proposals/
 demo/state/tasks/
 demo/state/screenshots/
 __pycache__/

@@ -1,53 +1,38 @@
 # Start Here - AdLume Vision MVP
 
-> Date: 2026-05-20.
-> Current phase: v2 Agency Operator handoff. Functional Taskboard v1 exists, but the active build direction is now proactive operator + approval-to-execution.
-> Current source of truth: `AGENCY_OPERATOR_MVP_HANDOFF_2026-05-20.md` and `LUMY_SLACK_OPERATING_MODEL_2026-05-20.md`.
-
-## Read This First
-
-The old read-only demo is not the target product anymore.
-
-Active target:
-
-- Lumy monitors existing Google Ads / Meta Ads accounts.
-- Lumy diagnoses tracking, setup, structure, creative, spend, and recurring optimization tasks.
-- Lumy recommends concrete actions and asks Marek for approval before external writes.
-- Lumy communicates decisions to nontechnical end customers in plain business language.
-- Slack/email is the main communication surface; the dashboard is only setup, integrations, editable context, and change history.
-- Provider writes are allowed only through Action Registry, approval, verification, and log. Missing provider capability becomes assisted/manual fallback.
-
-Use these files first:
-
-1. `AGENCY_OPERATOR_MVP_HANDOFF_2026-05-20.md`
-2. `LUMY_SLACK_OPERATING_MODEL_2026-05-20.md`
-3. `docs/ROADMAP.md`
-4. `DEV_TICKET_SET_MAY_MVP.md`
-5. `docs/api-inventory.md`
-6. `data/task-taxonomy.json`
+> Date: 2026-05-22.
+> Current phase: one-client pilot hardening; Pipeboard-first ads evidence and Slack-first operator messages.
 
 ## Snapshot
 
-This is a working Node MVP, not only the original HTML mockup. The current deployed app is the implementation base for v2, not the final product model.
+This is now a working Node MVP, not only the original HTML mockup.
+
+North Star:
+
+- User enters a website, connects accounts, and lands in a simple dashboard for setup, integrations, editable context, permissions, and history.
+- Daily work happens in the user's communicator, starting with Slack.
+- Lumy analyzes website/offer, tracking, Google Ads, and Meta Ads, then starts a concise operator conversation with one clear insight or decision at a time.
+- Proactive does not mean noisy: Lumy should ping only when something matters; otherwise it should roll non-urgent checks into a summary.
 
 Done:
 
-- Cloud Run backend is live behind the private demo gate on revision `adlume-vision-mvp-00038-6hx`.
-- Production uses native Lumy Slack OAuth, Pipedream Connect for Google Ads, and Flyweel for Meta Ads.
-- Each browser gets a `lumy_tester_id`; Pipedream calls use that as the tester-scoped `external_user_id`.
-- Google Ads read-only evidence is wired through Pipedream Connect Proxy for the current tester account. If the tester has not connected Google Ads, the audit stays explicit about missing data instead of falling back to Flyweel.
+- Cloud Run backend is live behind the private demo gate on revision `adlume-vision-mvp-00047-tzh`.
+- Production uses native Lumy Slack OAuth and Pipeboard MCP for Google Ads + Meta Ads read-only evidence.
+- Final paid-ads connector direction is Pipeboard for both Google Ads and Meta Ads. Production readiness reports Google Ads account `6714478717` / `BF+FRR (Compani)` and Meta Ads account `act_370635011704123` / `Firmowy Rajd Rowerowy` through `pipeboard_mcp`.
+- Pipedream remains legacy/transitional for the older Google Ads tester flow; it is not the next MVP direction unless explicitly re-approved as a fallback.
+- Lumy Slack operator messages now use the Marek-style voice, small-task queue transparency, and generic `why` / `dlaczego` / `pokaż dowody` evidence control.
 - Slack OAuth + Events API are configured for the Lumy app. Slack OAuth state and installations are stored per tester/workspace, so testers should see Lumy in Slack instead of Pipedream.
 - Lumy can be invoked in Slack DM with `audit https://adlume.co`.
-- The dashboard can run a real website audit from a URL.
+- The dashboard can run a real website audit from a URL, but the target product loop is communicator-first.
 - The audit fetches public website data, extracts page signals, attempts a Playwright screenshot, uses OpenAI when configured, and falls back to deterministic analysis if needed.
-- The deployed result view is still audit-first, but the local MVP direction freezes that as implementation history. The intended customer surface after setup is Slack/email plus a compact admin panel.
+- The current result view is audit-first: compact 1-100 scorecard, per-source scores, expandable source checks, floating `Ask Lumy`, and one `Go to plan` CTA. This is useful internal scaffolding, not the final daily user surface.
 - A compact first-screen setup section is visible under the URL input with only the MVP sources: Website, Google Ads, Meta Ads, and Slack.
 - The first screen has two audit CTAs: `Run site audit` always runs the website scan, while `Run full audit` unlocks from real readable Google/Meta status.
-- Flyweel remote MCP remains configured as a legacy/data fallback. The live connector UX no longer treats Flyweel as the target onboarding path.
-- The old audit result has one primary next CTA: `Go to plan`. The next build should move findings, approvals, and updates into the Slack-first loop from `LUMY_SLACK_OPERATING_MODEL_2026-05-20.md`. No ad-account write is triggered without separate approval.
-- The result workspace has `Audit`, `Plan`, `Integrations`, and `Context`. `Audit` remains the first post-run view, while `Context` stores client-editable facts about offer, persona, USP, conversion, pricing, market, channels, budget, campaign focus, tracking, proof, and approval constraints.
-- Approved plans still have backend task state, but the client-facing panel should not expose a daily taskboard. Slack/email should carry the short message, approval, execution status, and history handoff.
-- Functional Taskboard v1 exists in deployed history, but it is no longer the active customer UX direction.
+- AdWeave, Flyweel, and Pipedream remain fallback/legacy code paths. The live MVP direction should not revive them without a specific reason and approval.
+- The audit result has one primary next CTA: `Go to plan`. The `Plan` workspace has one approval gate; approval creates local task artifacts and attempts one Slack status message automatically. No ad-account write is triggered by this approval.
+- The result workspace has `Audit`, `Plan`, `Integrations`, and `Context`. In the target product, only setup/integrations/context/history should remain user-facing.
+- Approved plans now have a per-task queue. This is useful operator scaffolding, but not the desired customer-facing daily workflow.
+- Functional Taskboard v1 is deployed: `To do`, `In progress`, `Needs action`, and `Done` columns are backed by persisted `board_status`, `/api/tasks/run`, lightweight cards, and task detail modal context. Do not expand this into the main product surface.
 - `/api/watch/run` is deployed as a read-only operator check that combines anomalies, context gaps, task queue state, and Slack readiness.
 - The roadmap screen is now a simple repair plan with expandable action steps.
 - Approved plans create task/decision artifacts and post one Slack status automatically; Slack-post failures become `needs_attention`.
@@ -58,18 +43,20 @@ Not done:
 
 - Local read-only manual snapshot adapters exist for Google Ads, Meta Ads, and GA4. They require sanitized JSON files and do not use OAuth or write tools.
 - Local live read-only Google Ads and Meta Ads API adapters exist, but real credentials are not configured yet.
-- No tester-owned Google Ads account has been validated through the live Pipedream read path yet. Native Lumy Slack self-service is deployed and ready for live tester validation.
-- Meta Flyweel CPA/ROAS advice is guarded: spend/traffic/campaign/objective/event-breakdown evidence can be used as context, but efficiency claims stay blocked until event mapping is validated and `LUMY_META_FLYWEEL_CONVERSIONS_VALIDATED=true`.
+- Google Ads and Meta Ads evidence are deployed through Pipeboard for the production pilot audit; conversion/event mapping still needs validation before efficiency recommendations.
+- Meta Pipeboard CPA/ROAS advice is guarded: spend/traffic/campaign/objective/event-breakdown evidence can be used as context, but efficiency claims stay blocked until event mapping is validated.
 - No external write action to ad/tracking accounts is enabled.
 - Public billing and multi-client workspace model do not exist.
-- Live self-service OAuth is deployed, but real tester account connection and Google Ads read validation still need to be run.
-- Meta Ads should use Flyweel for the MVP tester path. Pipedream only exposes `facebook_graph_api` for Meta, which asks testers for app credentials, so it stays disabled.
+- Slack is currently disconnected in production health/status checks; the next approved external action is reconnecting the test workspace and sending one concise operator update.
+- Audit #1 on 2026-05-22 (`adlume-co-1779439033567`) was a technical quality gate before the Google Pipeboard deploy: score `31`, quality `pass`, Meta partial, Google missing, no Slack send and no external writes.
+- Post-deploy full-audit smoke on 2026-05-22 (`adlume-co-1779442006768`) passed with score `32`, quality `pass`, Google + Meta through Pipeboard, `notify_slack=false`, and no external-write task.
+- The next product proof is not a better dashboard review; it is a short Slack conversation with Lumy that feels useful and not overwhelming.
 ## Live Service
 
 - Service: `adlume-vision-mvp`
 - URL: `https://adlume-vision-mvp-tf5xtxpx3a-lm.a.run.app`
-- Latest verified live revision: `adlume-vision-mvp-00038-6hx`
-- Smoke status: public demo gate `401`, `GET /api/health` `200`, authenticated root `200`, Firestore backend, OpenAI `gpt-4.1-mini`, Slack OAuth configured but currently disconnected, and no Cloud Run `ERROR` logs in the post-deploy window.
+- Latest verified live revision: `adlume-vision-mvp-00047-tzh`
+- Smoke status: public demo gate protected, authenticated dashboard `200`, Firestore backend, OpenAI `gpt-4.1-mini`, Slack OAuth configured but currently disconnected, Google Ads and Meta Ads readable through Pipeboard MCP, generic Slack `why` control deployed, no Cloud Run `ERROR` logs.
 
 ## Production Deploy
 

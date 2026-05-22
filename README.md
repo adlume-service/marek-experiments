@@ -11,22 +11,24 @@ Current handoff source of truth:
 
 Product direction as of 2026-05-20:
 
-- Lumy is a proactive AI performance marketing operator for existing Google Ads / Meta Ads accounts.
-- Slack/email is the primary communication surface; dashboard is only setup, integrations, editable context, and change history.
+- Lumy is a proactive AI performance marketing operator for a business that starts from a website URL and connected Google Ads / Meta Ads accounts.
+- Slack is the first primary communication surface; later this can expand to the user's chosen communicator. The dashboard is only setup, integrations, editable context, permissions, and history.
+- The expected user flow is: enter website -> connect accounts -> review/manage context in a simple dashboard -> talk with Lumy in Slack while Lumy proactively monitors website, tracking, Google Ads, and Meta Ads.
+- Lumy should compress analysis into a small number of meaningful messages. One proactive message should contain one insight, one business impact, one next action, and no dashboard dump.
 - Every external change requires Marek approval in the pilot.
 - Client-facing messages must explain business impact in plain language, not performance jargon.
 - Provider writes are allowed only through Action Registry, approval, verification, and log. If an adapter cannot execute a change, Lumy must provide assisted/manual fallback.
 - Task taxonomy for Google/Meta audit and recurring checks lives in `data/task-taxonomy.json`.
 
-This is no longer only a clickable mockup. The current MVP flow does real local work:
+This is no longer only a clickable mockup. The current MVP already does real local work:
 
 1. User enters any website URL.
 2. Lumy fetches the page, follows redirects, extracts HTML/source signals and CTA copy.
 3. Lumy attempts a Playwright screenshot. If the local runtime blocks Chromium, it writes a visible fallback screenshot artifact.
 4. Lumy generates an audit with OpenAI when `OPENAI_API_KEY` is configured, Anthropic when `ANTHROPIC_API_KEY` is configured, otherwise a deterministic fallback.
 5. The audit is saved to `demo/state/audits/` and `demo/state/latest_audit.json`.
-6. User can ask Lumy questions about the current audit in the chat.
-7. User approves from Slack/email or the operator flow. Lumy writes approval/history artifacts and only then attempts execution or assisted/manual fallback.
+6. User can ask Lumy questions about the current audit in the chat, but the target product loop is Slack-first.
+7. User approves from Slack or the operator flow. Lumy writes approval/history artifacts and only then attempts execution or assisted/manual fallback.
 
 ## Run
 
@@ -80,7 +82,7 @@ ANTHROPIC_API_KEY=...
 ANTHROPIC_MODEL=claude-3-5-haiku-20241022
 ```
 
-## Optional Slack
+## Slack First
 
 Slack has a product-style OAuth connect path:
 
@@ -112,6 +114,8 @@ audit https://example.com
 
 The bot will run the same website audit and reply with the primary blocker plus the local dashboard link.
 
+The dashboard link is a details/history fallback, not the place where daily work should happen.
+
 ## Cloud Run
 
 For a real product-like demo, use Cloud Run + Slack OAuth + Slack Events API:
@@ -130,11 +134,19 @@ The local private-tester flow also exposes user-facing readiness in `/api/integr
 
 Current provider state:
 
-- Google Ads and Meta Ads can be read through Flyweel MCP when `LUMY_FLYWEEL_MCP_URL` + `LUMY_FLYWEEL_API_KEY` are configured.
-- `Run full audit` unlocks from real readable Google/Meta status when `/api/integrations/status` reports a connected account source.
+- Production is verified on Cloud Run revision `adlume-vision-mvp-00046-6cd`.
+- Google Ads and Meta Ads read-only evidence now use Pipeboard MCP: Google account `6714478717` / `BF+FRR (Compani)` and Meta account `act_370635011704123` / `Firmowy Rajd Rowerowy`.
+- Final ads connector direction is Pipeboard for both Meta Ads and Google Ads. Production full-audit smoke `adlume-co-1779442006768` verified both sources with `notify_slack=false`, score `32`, quality `pass`, and no external-write task.
+- Pipedream remains legacy/transitional for the older Google Ads tester flow, not the default next path.
+- AdWeave and Flyweel remain fallback code paths, not the default next path for MVP work.
+- `Run full audit` unlocks from real readable provider status when `/api/integrations/status` reports a connected account source.
 - Local manual snapshots exist for Google Ads, Meta Ads, and GA4.
-- GTM is still a supporting proof source candidate; the read adapter is not implemented yet.
+- Low-cost execution stack: guarded GTM adapter plus provider-specific ads adapters behind the Action Registry; official Meta MCP remains preferred in principle, but backend auth is blocked for Lumy until Meta supports a backend-safe OAuth path.
+- GTM read-only inventory was verified locally on the Compani web/server containers on 2026-05-21. The runtime now exposes a full GTM adapter for tags, triggers, variables, workspace sync/preview, container version creation, and publish/remove boundaries through `/api/providers/gtm/actions`.
+- GTM is not limited to read-only in the product model. It is `full_propose_dry_run_execute_guarded`: Lumy can prepare full MCP tool calls and store the latest proposal for Marek Slack approval, but actual writes require `TAK_GTM_WRITE`, deletes require `TAK_GTM_DELETE`, and publish requires `TAK_GTM_PUBLISH` plus a configured executor bridge.
+- Stape GA4 and official Meta MCP endpoints are verified as auth-gated, but their account tool inventories are not configured in the current session. Official Google Ads MCP is a read-only candidate and is not locally installed/exposed yet.
 - Meta CPA/ROAS advice stays blocked until the business conversion event mapping is validated.
+- `/api/providers/actions` exposes the local Action Registry capability matrix. It does not execute provider actions.
 
 Local Flyweel runtime helper:
 

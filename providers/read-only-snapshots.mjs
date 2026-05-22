@@ -1,6 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { adsProviderOrder, adsProviderStatus, isForcedAdsProvider } from "./ads-provider.mjs";
+import { fetchAdweavePaidAdsSnapshots, hasAdweaveClient } from "./adweave-meta-readonly.mjs";
 import { fetchFlyweelPaidAdsSnapshots, hasFlyweelClient } from "./flyweel-readonly.mjs";
+import { fetchPipeboardPaidAdsSnapshots, hasPipeboardClient, hasPipeboardGoogleClient } from "./pipeboard-ads-readonly.mjs";
 import { fetchPipedreamPaidAdsSnapshots, hasPipedreamAdsClient } from "./pipedream-ads-readonly.mjs";
 import {
   fetchGoogleAdsSnapshot,
@@ -15,6 +17,7 @@ const SOURCE_CONFIG = {
     adapter: "google_ads_manual_snapshot",
     liveAdapter: "google_ads_api_readonly",
     flyweelAdapter: "flyweel_mcp_ads_readonly",
+    pipeboardAdapter: "pipeboard_mcp_google_ads_readonly",
     pipedreamAdapter: "pipedream_connect_proxy_readonly",
     scopes: ["https://www.googleapis.com/auth/adwords"],
     scopeNote: "Google Ads API uses a broad adwords OAuth scope plus developer token; live access needs approval.",
@@ -23,6 +26,8 @@ const SOURCE_CONFIG = {
     envPath: "LUMY_META_ADS_SNAPSHOT_PATH",
     adapter: "meta_ads_manual_snapshot",
     liveAdapter: "meta_marketing_api_readonly",
+    adweaveAdapter: "adweave_mcp_meta_ads_readonly",
+    pipeboardAdapter: "pipeboard_mcp_meta_ads_readonly",
     flyweelAdapter: "flyweel_mcp_ads_readonly",
     pipedreamAdapter: "pipedream_connect_proxy_readonly",
     scopes: ["ads_read", "read_insights"],
@@ -108,12 +113,14 @@ function periodText(startDate, endDate, preset = "") {
 export function summarizePaidAdsSnapshot(provider, snapshot = {}, options = {}) {
   const config = SOURCE_CONFIG[provider];
   const metrics = snapshot.metrics || {};
+  const insights = snapshot.insights && typeof snapshot.insights === "object" ? snapshot.insights : {};
   const { startDate, endDate, preset } = readDateRange(snapshot);
   const sourceLabel = cleanString(options.sourceLabel, `${provider} manual snapshot`);
   const conversionNeedsValidation = Boolean(options.conversionNeedsValidation);
   const conversionConfidence = cleanString(options.conversionConfidence, conversionNeedsValidation ? "low" : "medium");
   const conversionBreakdown = cleanBreakdown(snapshot.conversion_breakdown || metrics.conversion_breakdown);
   const objectives = objectiveSummary(snapshot.objective_summary);
+  const accountScope = snapshot.account_scope && typeof snapshot.account_scope === "object" ? snapshot.account_scope : null;
   const accountId = cleanString(snapshot.account_id || snapshot.customer_id || snapshot.ad_account_id || snapshot.account);
   const currency = cleanString(snapshot.currency || metrics.currency);
   const spend = firstNumber(metrics, ["spend", "cost", "cost_micros"]);
@@ -143,6 +150,8 @@ export function summarizePaidAdsSnapshot(provider, snapshot = {}, options = {}) 
   if (spend === null && impressions === null && clicks === null) missingFields.push("metrics.spend_or_clicks_or_impressions");
   if (conversions === null) missingFields.push("metrics.conversions_or_results");
   if (conversionNeedsValidation && conversions !== null) missingFields.push("meta_ads.conversion_mapping_validation");
+  if (provider === "Meta Ads" && accountScope?.status === "mixed_accounts") missingFields.push("meta_ads.account_scope_validation");
+  if (provider === "Meta Ads" && insights.fallback_used) missingFields.push("meta_ads.recent_insights_empty_used_fallback_time_range");
   if (!campaigns.length) missingFields.push("top_campaigns");
 
   const claims = [];
@@ -210,12 +219,16 @@ export function summarizePaidAdsSnapshot(provider, snapshot = {}, options = {}) 
     },
     data_quality: {
       conversion_mapping: conversionNeedsValidation ? "needs_validation" : "not_flagged",
+      account_scope: accountScope,
       objective_summary: objectives,
       conversion_breakdown: conversionBreakdown,
       efficiency_claims: conversionNeedsValidation ? "blocked_until_mapping_validated" : "allowed",
       notes: conversionNeedsValidation ? [
         cleanString(options.conversionValidationNote, "Validate which business event provider conversions represent before using CPA/ROAS for budget decisions."),
-      ] : [],
+        insights.fallback_used
+          ? `No rows were returned for ${cleanString(insights.requested_time_range, "the requested range")}; Lumy used ${cleanString(insights.resolved_time_range, "a fallback range")} as historical context.`
+          : "",
+      ].filter(Boolean) : [],
     },
     top_campaigns: campaigns,
     exported_at: cleanString(snapshot.exported_at) || null,
@@ -350,6 +363,30 @@ function pipedreamMissingProvider(provider, reason) {
   };
 }
 
+function adweaveMissingProvider(provider, reason) {
+  const config = SOURCE_CONFIG[provider] || {};
+  return {
+    ...missingProvider(provider, reason),
+    adapter: config.adweaveAdapter || "adweave_mcp_meta_ads_readonly",
+    source_type: "managed_mcp",
+    scope_note: "AdWeave owns OAuth; Lumy uses an MCP read-only allowlist and blocks mutating tools.",
+  };
+}
+
+function pipeboardMissingProvider(provider, reason) {
+  const config = SOURCE_CONFIG[provider] || {};
+  return {
+    ...missingProvider(provider, reason),
+    adapter: config.pipeboardAdapter || "pipeboard_mcp_meta_ads_readonly",
+    source_type: "managed_mcp",
+    scope_note: "Pipeboard owns OAuth; Lumy uses an MCP read-only allowlist and blocks mutating tools.",
+  };
+}
+
+function hasAvailableProviderItem(items = [], provider) {
+  return items.some((item) => item.provider === provider && ["available", "partial"].includes(item.status));
+}
+
 function combineStatus(items) {
   if (!items.length) return "not_requested";
   if (items.every((item) => item.status === "available")) return "available";
@@ -362,16 +399,24 @@ export async function collectProviderEvidence(auditOptions = {}, env = process.e
   const items = [];
   const handled = new Set();
   const strategy = adsProviderStatus(env);
+  const order = adsProviderOrder(env);
   const providerClients = auditOptions.provider_clients || {};
   const selfServiceConnect = auditOptions.self_service_connect === true
     || cleanString(env.LUMY_CONNECT_AUTH_PROVIDER || env.LUMY_ADS_AUTH_PROVIDER).toLowerCase() === "pipedream";
   const directReadyProviders = new Set(
-    requested.filter((provider) => adsProviderOrder(env).includes("direct") && hasLiveConfig(provider, env))
+    requested.filter((provider) => order.includes("direct") && hasLiveConfig(provider, env))
   );
-  const flyweelReadyForMeta = adsProviderOrder(env).includes("flyweel") && hasFlyweelClient(providerClients);
+  const pipeboardReadyForMeta = order.includes("pipeboard") && hasPipeboardClient(providerClients);
+  const pipeboardReadyForGoogle = order.includes("pipeboard") && hasPipeboardGoogleClient(providerClients);
+  const adweaveReadyForMeta = order.includes("adweave") && hasAdweaveClient(providerClients);
+  const flyweelReadyForMeta = order.includes("flyweel") && hasFlyweelClient(providerClients);
 
-  if (adsProviderOrder(env).includes("pipedream")) {
-    const pipedreamRequested = requested.filter(isPaidAdsProvider).filter((provider) => !directReadyProviders.has(provider));
+  if (order.includes("pipedream")) {
+    const pipedreamRequested = requested
+      .filter(isPaidAdsProvider)
+      .filter((provider) => !directReadyProviders.has(provider))
+      .filter((provider) => !(provider === "Google Ads" && pipeboardReadyForGoogle))
+      .filter((provider) => !(provider === "Meta Ads" && pipeboardReadyForMeta));
     if (pipedreamRequested.length && hasPipedreamAdsClient(providerClients)) {
       try {
         const snapshots = await fetchPipedreamPaidAdsSnapshots(pipedreamRequested, env, providerClients);
@@ -390,19 +435,30 @@ export async function collectProviderEvidence(auditOptions = {}, env = process.e
               read_only: true,
             });
           } else if (provider === "Meta Ads") {
-            if (!flyweelReadyForMeta) {
+            if (!pipeboardReadyForMeta && !adweaveReadyForMeta && !flyweelReadyForMeta) {
               items.push(pipedreamMissingProvider(provider, "Pipedream Meta Ads read adapter is disabled until ads_read scope is validated"));
             }
           } else if (isForcedAdsProvider(env) || selfServiceConnect) {
             items.push(missingProvider(provider, `Pipedream Connect did not return data for ${provider}`));
           }
-          if (snapshots[provider] || isForcedAdsProvider(env) || selfServiceConnect || (provider === "Meta Ads" && !flyweelReadyForMeta)) handled.add(provider);
-        }
-      } catch (error) {
-        if (isForcedAdsProvider(env) || selfServiceConnect) {
-          for (const provider of pipedreamRequested) {
-            const config = SOURCE_CONFIG[provider];
-            items.push({
+          const pipedreamShouldHandle = snapshots[provider]
+            || isForcedAdsProvider(env)
+            || (selfServiceConnect && provider !== "Meta Ads")
+            || (provider === "Meta Ads" && !pipeboardReadyForMeta && !adweaveReadyForMeta && !flyweelReadyForMeta);
+          if (pipedreamShouldHandle) handled.add(provider);
+      }
+    } catch (error) {
+      if (isForcedAdsProvider(env) || selfServiceConnect) {
+        for (const provider of pipedreamRequested) {
+          if (
+            provider === "Meta Ads"
+            && !isForcedAdsProvider(env)
+            && (pipeboardReadyForMeta || adweaveReadyForMeta || flyweelReadyForMeta)
+          ) {
+            continue;
+          }
+          const config = SOURCE_CONFIG[provider];
+          items.push({
               provider,
               adapter: config.pipedreamAdapter,
               source_type: "managed_oauth_proxy",
@@ -425,8 +481,125 @@ export async function collectProviderEvidence(auditOptions = {}, env = process.e
     }
   }
 
-  if (adsProviderOrder(env).includes("flyweel")) {
-    const flyweelRequested = requested.filter(isPaidAdsProvider).filter((provider) => !directReadyProviders.has(provider));
+  if (order.includes("pipeboard")) {
+    const pipeboardRequested = requested
+      .filter(isPaidAdsProvider)
+      .filter((provider) => !directReadyProviders.has(provider))
+      .filter((provider) => !hasAvailableProviderItem(items, provider))
+      .filter((provider) => {
+        if (provider === "Google Ads") return pipeboardReadyForGoogle || isForcedAdsProvider(env);
+        if (provider === "Meta Ads") return pipeboardReadyForMeta || isForcedAdsProvider(env);
+        return false;
+      });
+    if (pipeboardRequested.length && (pipeboardReadyForMeta || pipeboardReadyForGoogle)) {
+      try {
+        const snapshots = await fetchPipeboardPaidAdsSnapshots(pipeboardRequested, env, providerClients);
+        for (const provider of pipeboardRequested) {
+          const config = SOURCE_CONFIG[provider];
+          if (snapshots[provider]) {
+            items.push({
+              ...summarizePaidAdsSnapshot(provider, snapshots[provider], {
+                sourceLabel: `${provider} via Pipeboard MCP`,
+                conversionNeedsValidation: provider === "Meta Ads",
+                conversionConfidence: provider === "Meta Ads" ? "low" : "medium",
+                conversionValidationNote: "Pipeboard returned conversion metrics, but the business event behind conversions must be validated before CPA/ROAS budget advice.",
+              }),
+              adapter: config.pipeboardAdapter,
+              source_type: "managed_mcp",
+              read_only: true,
+            });
+          } else if (isForcedAdsProvider(env)) {
+            items.push(pipeboardMissingProvider(provider, "Pipeboard MCP did not return data for this provider"));
+          }
+          if (snapshots[provider] || isForcedAdsProvider(env)) handled.add(provider);
+        }
+      } catch (error) {
+        if (isForcedAdsProvider(env) || !adweaveReadyForMeta && !flyweelReadyForMeta) {
+          for (const provider of pipeboardRequested) {
+            const config = SOURCE_CONFIG[provider];
+            items.push({
+              provider,
+              adapter: config.pipeboardAdapter,
+              source_type: "managed_mcp",
+              status: "invalid",
+              read_only: true,
+              scopes: config.scopes,
+              scope_note: "Pipeboard owns OAuth; Lumy uses an MCP read-only allowlist and blocks mutating tools.",
+              claims: [],
+              missing_fields: [`Pipeboard MCP read failed: ${String(error.message || error).slice(0, 180)}`],
+            });
+            handled.add(provider);
+          }
+        }
+      }
+    } else if (pipeboardRequested.length && isForcedAdsProvider(env)) {
+      for (const provider of pipeboardRequested) {
+        items.push(pipeboardMissingProvider(provider, "Pipeboard MCP client is not available in this runtime"));
+        handled.add(provider);
+      }
+    }
+  }
+
+  if (order.includes("adweave")) {
+    const adweaveRequested = requested
+      .filter((provider) => provider === "Meta Ads")
+      .filter((provider) => !directReadyProviders.has(provider))
+      .filter((provider) => !hasAvailableProviderItem(items, provider));
+    if (adweaveRequested.length && hasAdweaveClient(providerClients)) {
+      try {
+        const snapshots = await fetchAdweavePaidAdsSnapshots(adweaveRequested, env, providerClients);
+        for (const provider of adweaveRequested) {
+          const config = SOURCE_CONFIG[provider];
+          if (snapshots[provider]) {
+            items.push({
+              ...summarizePaidAdsSnapshot(provider, snapshots[provider], {
+                sourceLabel: `${provider} via AdWeave MCP`,
+                conversionNeedsValidation: true,
+                conversionConfidence: "low",
+                conversionValidationNote: "AdWeave returned Meta conversion metrics, but the business event behind conversions must be validated before CPA/ROAS budget advice.",
+              }),
+              adapter: config.adweaveAdapter,
+              source_type: "managed_mcp",
+              read_only: true,
+            });
+          } else if (isForcedAdsProvider(env)) {
+            items.push(adweaveMissingProvider(provider, "AdWeave MCP did not return data for this provider"));
+          }
+          if (snapshots[provider] || isForcedAdsProvider(env)) handled.add(provider);
+        }
+      } catch (error) {
+        if (isForcedAdsProvider(env) || !flyweelReadyForMeta) {
+          for (const provider of adweaveRequested) {
+            const config = SOURCE_CONFIG[provider];
+            items.push({
+              provider,
+              adapter: config.adweaveAdapter,
+              source_type: "managed_mcp",
+              status: "invalid",
+              read_only: true,
+              scopes: config.scopes,
+              scope_note: "AdWeave owns OAuth; Lumy uses an MCP read-only allowlist and blocks mutating tools.",
+              claims: [],
+              missing_fields: [`AdWeave MCP read failed: ${String(error.message || error).slice(0, 180)}`],
+            });
+            handled.add(provider);
+          }
+        }
+      }
+    } else if (adweaveRequested.length && isForcedAdsProvider(env)) {
+      for (const provider of adweaveRequested) {
+        items.push(adweaveMissingProvider(provider, "AdWeave MCP client is not available in this runtime"));
+        handled.add(provider);
+      }
+    }
+  }
+
+  if (order.includes("flyweel")) {
+    const flyweelRequested = requested
+      .filter(isPaidAdsProvider)
+      .filter((provider) => !directReadyProviders.has(provider))
+      .filter((provider) => !handled.has(provider) || provider === "Meta Ads")
+      .filter((provider) => !hasAvailableProviderItem(items, provider));
     if (flyweelRequested.length && hasFlyweelClient(providerClients)) {
       try {
         const snapshots = await fetchFlyweelPaidAdsSnapshots(flyweelRequested, env, providerClients);
@@ -484,7 +657,7 @@ export async function collectProviderEvidence(auditOptions = {}, env = process.e
       items.push(missingProvider(provider, `${provider} read adapter is not implemented yet`));
       continue;
     }
-    if (adsProviderOrder(env).includes("direct") && hasLiveConfig(provider, env)) {
+    if (order.includes("direct") && hasLiveConfig(provider, env)) {
       try {
         const liveItem = await loadLiveSnapshot(provider, env, fetchImpl);
         items.push({
@@ -509,7 +682,7 @@ export async function collectProviderEvidence(auditOptions = {}, env = process.e
         continue;
       }
     }
-    if (!adsProviderOrder(env).includes("snapshot")) {
+    if (!order.includes("snapshot")) {
       items.push(missingProvider(provider, `${strategy.requested} provider is selected and no data was returned for ${provider}`));
       continue;
     }

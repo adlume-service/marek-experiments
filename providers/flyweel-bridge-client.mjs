@@ -1,3 +1,6 @@
+import { createAdweaveMcpClient } from "./adweave-meta-readonly.mjs";
+import { createPipeboardAdsMcpClient } from "./pipeboard-ads-readonly.mjs";
+
 function cleanString(value, fallback = "") {
   const cleaned = String(value || "").trim();
   return cleaned || fallback;
@@ -176,5 +179,13 @@ export function createFlyweelBridgeClient(env = process.env, fetchImpl = globalT
 
 export function buildAdsProviderClients(env = process.env, fetchImpl = globalThis.fetch) {
   const flyweel = createFlyweelBridgeClient(env, fetchImpl);
-  return flyweel ? { flyweel } : {};
+  const pipeboard = createPipeboardAdsMcpClient(env, fetchImpl, "meta");
+  const pipeboardGoogle = createPipeboardAdsMcpClient(env, fetchImpl, "google");
+  const adweave = createAdweaveMcpClient(env, fetchImpl);
+  return {
+    ...(flyweel ? { flyweel } : {}),
+    ...(pipeboard ? { pipeboard } : {}),
+    ...(pipeboardGoogle ? { pipeboard_google: pipeboardGoogle } : {}),
+    ...(adweave ? { adweave } : {}),
+  };
 }

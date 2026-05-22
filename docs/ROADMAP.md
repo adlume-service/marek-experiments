@@ -1,148 +1,14 @@
 # ROADMAP - AdLume Vision MVP
 
-> Status: superseded execution roadmap plus current v2 direction, 2026-05-20.
+> Status: active execution roadmap, 2026-05-22.
 > Owner: Marek + CTO.
 > Live service: `adlume-vision-mvp` in `adlume-prod` / `europe-central2`.
 > Product name in demo: `Lumy Operator MVP`.
-> Current source of truth: `../AGENCY_OPERATOR_MVP_HANDOFF_2026-05-20.md` plus `../LUMY_SLACK_OPERATING_MODEL_2026-05-20.md`.
-
-## Current Direction - 2026-05-20
-
-The active product direction is no longer "audit -> fix selection -> local taskboard".
-
-The active product direction is:
-
-> Lumy is a proactive AI performance marketing operator for existing ad accounts. It monitors, diagnoses, recommends concrete changes, explains them in simple business language to the end customer, and executes or guides implementation after Marek approval.
-
-### Session synthesis - dashboard scope freeze
-
-After the 2026-05-20 product session with Marek, Dawid, and Lukasz, the dashboard direction is considered `good enough` for the MVP mock. The web app is not the product's daily operating surface. It is a setup and safety panel.
-
-The end customer is assumed to be a busy owner, marketer, or ad hoc person responsible for performance marketing. They do not want to learn another dashboard, review dense scorecards, or manage hundreds of technical tasks. They want to feel that marketing is being handled, receive short useful updates, and only make simple approval decisions when needed.
-
-The dashboard must therefore stay deliberately small:
-
-- `Workspace`: first post-setup screen with two calls to action: verify context and connect integrations.
-- `Integrations`: only the tools needed for Lumy to work: website, Slack/email, Google Ads, Meta Ads, GA4, GTM, and later client-specific sources.
-- `Context`: editable business context used by Lumy before writing Slack/email updates or preparing changes. It should use the richer old context model: offer, persona, USP, conversion, event mapping, pricing, market, channels, budget, campaign focus, tracking, proof, and constraints.
-- `History`: safety log of what Lumy changed, where, when, and under whose approval.
-
-The dashboard must not show operational work by default:
-
-- no audit scorecard as the main experience,
-- no `Fix this` queue,
-- no taskboard,
-- no cockpit,
-- no chat as the primary interface,
-- no billing/settings filler in the MVP mock,
-- no dense source drill-down for the end customer.
-
-If the dashboard is touched again, the bar is: remove confusion, reduce visible surface, or fix a real usability bug. New operational capability should go to Slack/email first.
-
-### Next strategic block - Slack operating model
-
-The next product work is not more dashboard polish. The next work is defining how Lumy should behave in Slack/email.
-
-Slack/email is the daily product experience. Lumy should feel like a performance marketing operator that proactively watches the account, reports only what matters, and asks for approval in a way a nontechnical end customer understands.
-
-The next session should define:
-
-- when Lumy should ping the user,
-- what counts as important enough to interrupt,
-- how Lumy should explain tracking, campaign, landing page, search term, budget, and creative issues without jargon,
-- how one Slack message should map to a proposed action, approval, execution, verification, and history log,
-- how Lumy should avoid overwhelming the user when an audit finds many issues,
-- when Lumy should ask for approval and when it should only inform,
-- how Marek's MVP approval layer maps to future fully autonomous execution,
-- what the recurring check cadence should be for daily, every-72h, weekly, and monthly checks,
-- what message formats Dawid and Lukasz should implement first.
-
-Working hypothesis:
-
-> Lumy should communicate one important business issue at a time, explain why it matters, state what it will do next, ask for one simple approval when needed, and then report the result. Detailed evidence and logs stay in the dashboard.
-
-Slack/email behavior is now specified in `../LUMY_SLACK_OPERATING_MODEL_2026-05-20.md`. That file is the implementation contract for the next build step: message builder, approval parser, action proposal record, history log, mock Slack loop, and then real audit/context/task-taxonomy integration.
-
-Important 2026-05-20 clarification:
-
-> The first Slack/email update must be selected by a bottleneck selection layer, not by a hardcoded "tracking blocker" scenario.
-
-Lumy should rank candidate findings across tracking, wasted spend, campaign structure, landing page, creative, missing context, and stable-account status. Tracking wins only when the evidence says tracking is the highest-confidence blocker. If tracking is healthy, Lumy should identify the next real bottleneck instead of forcing a tracking narrative.
-
-### Frozen product decisions
-
-- Primary customer motion: `AdLume Agency` for end customers, especially SMBs without strong in-house performance capacity.
-- First pilot target: Compani if ready, but the MVP must work for any ready client with accounts and access.
-- First operating mode: Marek approves every external change.
-- Main interface: Slack/email for client and operator communication. Lumy should send short, proactive updates there and avoid making the client learn a dashboard.
-- First web touchpoint remains setup: website URL plus source connections. Dashboard/panel after setup is secondary, compact, glassmorphic, and non-operational: Workspace, Integrations, Context, and History. Workspace should push users to verify context and connect tools; Context is editable and rich; History is the safety log of Lumy changes. It stays in AdLume dark UI, is not the daily client surface, and must not show scorecards, fixes, action queues, or cockpit-style work.
-- Audit is first-run/periodic health check, not a web-panel experience. Findings, recommendations, and approvals should be communicated through Slack/email; the panel remains admin-only. After the first fixes, the recurring experience is "Lumy pings me when something matters".
-- Core loop: takeover audit + recurring operator checks + approval-to-execution.
-- First message logic: cross-source bottleneck detection, then one selected business issue, then one next action. No fixed first scenario.
-- Recurring task taxonomy source: `data/task-taxonomy.json`, exported from `/Users/marekdabrowski/Downloads/Task list with weight.xlsx`.
-- Required client bridge: every technical action needs a plain-language business explanation for a nontechnical end customer.
-- Writes are no longer a non-goal. They are allowed only through Action Registry, preview/diff where possible, explicit approval, verification, and log.
-
-### Implementation assumptions
-
-- GTM writes are likely feasible through the available GTM/STAPE-style MCP path: tags, triggers, variables, workspaces, versions, and publish flow.
-- Google Ads writes require provider research. Candidate paths: direct Google Ads API, Pipedream Connect Proxy, Composio Google Ads, or another MCP.
-- Meta Ads writes require provider research. Candidate paths: direct Meta Marketing API, Composio MetaAds, or another MCP/CLI.
-- If an action cannot be executed automatically, the MVP must support assisted/manual execution instead of pretending it is automated.
-- Creative production is on the roadmap: first as analysis/copy/brief generation, later as asset generation and publishing.
-
-### Active goal
-
-By the end of the 2-3 week MVP push, have a working operator/autopilot that can run on Compani or another ready client:
-
-- connect/read core sources: Google Ads, Meta Ads, GA4, GTM, website/domain, Slack/email,
-- produce prioritized operator findings from real data,
-- generate operator approval briefs and end-customer explanations,
-- schedule recurring checks from the task taxonomy,
-- execute at least a small set of approved actions automatically or with assisted/manual fallback,
-- log what was approved, executed, verified, blocked, or deferred.
-
-### MVP done when
-
-- GitHub repo points Dawid and Lukasz to one current handoff.
-- Old read-only-only docs are clearly marked as historical.
-- The app can be run locally without secrets in the repo.
-- First screen keeps the URL input and connection cards. Account panel exists as a passive admin surface after setup: workspace setup, integrations, context, and safety history. It does not show operational findings, scores, fix buttons, billing/settings filler, or taskboards.
-- Dashboard mock is no longer the active product risk. The active product risk is Slack/email communication quality: useful, concise, nontechnical, proactive, and approval-safe.
-- At least several task classes have full flow: finding -> recommendation -> client message -> Marek approval -> execute/assisted/manual -> verification/log.
-- Provider spike documents which Google/Meta/GTM/GA4 actions are `auto_execute`, `assisted_execute`, or `manual_execute`.
-
-### Immediate next implementation sequence
-
-1. Freeze the current dashboard mock unless a real usability issue appears.
-2. Use `LUMY_SLACK_OPERATING_MODEL_2026-05-20.md` as the source of truth for Slack/email behavior.
-3. Implement bottleneck selection before writing message templates:
-   - rank candidate findings by `severity x confidence x business_impact x fixability x safety`,
-   - choose exactly one primary bottleneck for the first Slack/email update,
-   - support `stable_account` when no urgent blocker exists.
-4. Map task taxonomy categories to message types:
-   - tracking broken,
-   - conversion mapping unclear,
-   - search terms to exclude,
-   - spend without business result,
-   - campaign structure issue,
-   - landing page issue,
-   - creative issue,
-   - recurring weekly summary.
-5. Define the approval payload: what the user sees, what Marek sees in MVP, what gets executed, what gets logged.
-6. Implement the first Slack-first loop on mock data:
-   - generate one client-mode message and one operator-mode payload,
-   - support `approve latest`, `reject latest`, `edit latest: ...`, `why`, `status`, `schedule weekly`, and `pause schedule`,
-   - write approval/execution/history records,
-   - then connect it to real audit/context data.
-7. Only after Slack behavior feels right, continue provider write research and automatic execution adapters.
-
-Everything below this section documents the previous private-demo/read-only roadmap and remains useful implementation context, not the active product definition.
 
 ## Realia
 
 - Cloud Run is live and verified: `https://adlume-vision-mvp-tf5xtxpx3a-lm.a.run.app`.
-- Current revision verified: `adlume-vision-mvp-00038-6hx`.
+- Current revision verified: `adlume-vision-mvp-00049-g5t`.
 - Storage: Firestore namespace `adlume_vision_mvp`.
 - AI: OpenAI `gpt-4.1-mini` through GCP Secret Manager.
 - Real work already happens:
@@ -153,25 +19,28 @@ Everything below this section documents the previous private-demo/read-only road
   - chat about the audit,
   - approve loop,
   - task artifacts in Firestore.
-- Local connector direction is now hybrid self-service: Slack uses native Lumy OAuth per tester/workspace, Google Ads uses Pipedream Connect with a per-tester `lumy_tester_id`, and Meta Ads uses Flyweel for the MVP tester path.
-- Local Google Ads read-only evidence now uses Pipedream Connect Proxy for the current tester account; missing tester accounts do not fall back to Flyweel in self-service mode.
-- Production now runs the hybrid connector state on revision `adlume-vision-mvp-00038-6hx`.
-- Google Ads read-only evidence is wired through Pipedream Connect Proxy after the current tester connects an account; Flyweel remains configured as legacy/data fallback, not the target onboarding UX.
-- Production private-tester readiness exists at `/api/integrations/status`: Website is always ready; Slack reports `slack_oauth`, Google Ads reports `pipedream`, and Meta Ads reports `flyweel`.
-- Current production smoke after native Slack deploy: authenticated status returned `slack_auth_provider=slack_oauth`, `ads_auth_provider=pipedream`, Google Ads `auth_provider=pipedream`, and Meta Ads `auth_provider=flyweel`.
+- Product North Star: user enters a website, connects accounts, lands in a simple dashboard for setup, integrations, editable context, permissions, and history only. Daily work happens in the user's chosen communicator, starting with Slack.
+- Lumy should analyze the connected business in this order: website and offer, tracking/measurement, Google Ads, Meta Ads, then cross-source bottleneck selection. The user should not receive one message per check; Lumy compresses the analysis into the few issues that matter.
+- Proactive communication must be useful but low-volume: one main insight, one business impact, one next action, and no dashboard dump. If nothing important changed, a weekly summary is enough.
+- Final ads connector direction is Pipeboard for both Google Ads and Meta Ads. Google Ads and Meta Ads are wired through Pipeboard MCP for the current MVP tester path. Production full-audit smoke on revision `adlume-vision-mvp-00046-6cd` verified both sources as readable.
+- Pipedream remains legacy/transitional code for older Google Ads tester flow only. It is not the final MVP direction unless explicitly re-approved.
+- Production now runs the Pipeboard Google + Meta connector state on revision `adlume-vision-mvp-00046-6cd`.
+- Production private-tester readiness exists at `/api/integrations/status`: Website is always ready; Slack reports `slack_oauth` but disconnected; Google Ads and Meta Ads report `pipeboard_mcp`.
+- Current production smoke after Pipeboard deploy: authenticated status returned Google Ads `auth_provider=pipeboard`, `source=pipeboard_mcp`, selected account `6714478717` / `BF+FRR (Compani)`; Meta Ads `auth_provider=pipeboard`, `source=pipeboard_mcp`, selected account `act_370635011704123` / `Firmowy Rajd Rowerowy`.
 - Plan approval is now the handoff point: one `Approve plan` click creates task artifacts and attempts a Slack status update. Ad-account writes remain separate approval-gated actions.
-- Flyweel MCP is the first ads-provider path behind a swappable adapter. Local bridge fallback still exists, but production now uses direct remote MCP HTTP with a Secret Manager API key.
+- Ads providers stay behind a swappable adapter boundary. Pipeboard is the current target path; AdWeave, Flyweel, Pipedream, direct API, and snapshots are fallback/legacy lanes.
 - Minimal first-screen pass is deployed to Cloud Run, visually accepted by Marek, and mobile-checked locally on 2026-05-11. It separates `Run site audit` from integration-gated `Run full audit`.
 - Audit result is now audit-first with a sidebar workspace: `Audit` opens by default, while `Plan`, `Integrations`, and editable `Context` stay one click away.
 - Editable company context and anomaly flags are deployed at `/api/context`.
 - Per-task approval/status updates and the read-only watch loop are deployed at `/api/tasks/update` and `/api/watch/run`.
 - Functional Taskboard v1 is deployed on revision `adlume-vision-mvp-00038-6hx`: `board_status` persists `to_do`, `in_progress`, `needs_action`, and `done`; `/api/tasks/run` lets Lumy start and finish local work; cards stay lightweight and details open in a modal.
+- Local low-cost execution layer is implemented behind one Action Registry: GTM has a guarded full adapter, Pipeboard Meta Ads MCP is wired locally and in production for read-only Meta evidence, and live writes remain approval-gated.
 - Local A-Z smoke exists at `npm run smoke:a-z`: it verifies audit -> plan approval -> task artifacts -> first task approval -> watch -> plan restore without external writes.
 - `Audit Contract v0` is deployed. `Audit Contract v1` is the current local development contract: every normalized audit has a 1-100 source scorecard, stable check IDs, and repair tasks mapped directly from failed/review checks.
 - The audit UI is now a compact scorecard: one overall 1-100 score, source scores for `Website`, `Meta Ads`, `Google Ads`, and `Analytics`, and drill-down tabs with expandable pass/review/fail checks. The score measures how safe it is for Lumy to recommend or prepare action, not "marketing quality" in the abstract.
 - The `Plan` workspace now previews the repair plan before approval: score summary, first blocker, ordered expandable steps, and then the approval gate that creates tasks and sends Slack status.
 - Roadmap is now a simple repair plan with expandable steps, not a dense workstream dashboard.
-- Pipedream Connect is the preferred auth/tester-reset path for private testers because it supports per-user Connect Links and account deletion. Google Ads read-only is wired locally; Meta OAuth uses `facebook_graph_api`, while Meta read evidence stays disabled until `ads_read` / `read_insights` are validated.
+- Native Lumy Slack OAuth is the communication path. Pipeboard is the final paid-ads evidence path for both Google Ads and Meta Ads; Pipedream should not be the next implementation step unless Pipeboard fails and Marek explicitly chooses the fallback.
 - Private demo gate is deployed to Cloud Run.
 
 ## Goal Plan
@@ -192,6 +61,106 @@ Functional Taskboard v1 is deployed to production on revision `adlume-vision-mvp
 after PR handoff and cloud approval. The next sequence is the one-client pilot against
 real provider-backed evidence. No Slack send, provider mutation, tester reset, or
 ad-account write was performed during the deploy smoke.
+
+### Status - 2026-05-21
+
+Local execution-provider work is replayed on top of the latest `origin/main`
+AdLume docs. The current local code keeps one Action Registry in front of
+provider-specific MCPs, exposes guarded GTM proposals/execution gates, and adds an
+AdWeave read-only MCP smoke that listed 66 Meta Ads tools after Marek connected
+the account. This is local only: no deploy, Slack send, production secret write,
+ad-account mutation, GTM publish, or live spend change was performed.
+
+Follow-up local patch on 2026-05-21 wires AdWeave into the existing paid-ads
+provider layer as a read-only Meta Ads backend path. Auto order is now
+Pipedream -> AdWeave -> Flyweel -> direct -> snapshot; mutating AdWeave tools
+remain blocked by a local allowlist. Live AdWeave account readability still
+depends on AdWeave's Meta OAuth connection state.
+
+Second production deploy on 2026-05-21 enabled AdWeave Meta Ads runtime on
+revision `adlume-vision-mvp-00043-9gf`. Secret Manager version `4` is valid and
+active; bad versions `1`, `2`, and `3` are disabled. Production readiness now
+shows Meta Ads readable through `adweave_mcp` for Compani
+`act_1063237829107593`. Create/update/activate/budget actions remain blocked
+outside separate approval gates.
+
+Read-only Compani pilot `compani-pl-1779386616480` on 2026-05-21 confirmed the
+runtime path is safe but exposed a product-quality gap: AdWeave had no recent
+`last_14d`/`last_30d` insight rows for the selected account, while `last_month`
+did return spend, traffic, and action rows. A local patch now falls back to the
+historical range with an explicit partial-data note, keeps CPA/ROAS blocked until
+conversion mapping is validated, prevents campaign inventory from being labeled
+as performance proof, and collapses overlapping tracking fixes into one
+`Validate conversion chain` bottleneck. This patch is local and not deployed yet.
+
+### Status - 2026-05-22
+
+Pipeboard is now the production Google Ads + Meta Ads read-only runtime on revision
+`adlume-vision-mvp-00046-6cd`. Secret `adlume-vision-pipeboard-mcp-api-token`
+version `1` is active and scoped to the Cloud Run runtime service account.
+Production readiness shows Google Ads readable through `pipeboard_mcp` for
+`6714478717` / `BF+FRR (Compani)` and Meta Ads readable through `pipeboard_mcp`
+for `act_370635011704123` / `Firmowy Rajd Rowerowy`. Direction correction after
+Marek feedback is now deployed: Google Ads and Meta Ads both use Pipeboard first.
+The remaining gaps are Slack test-workspace reconnection, Slack-first message
+quality review, and conversion mapping validation, not a Google Pipedream
+connection. Provider writes, Slack sends, GTM publish,
+activation, and budget changes remain blocked behind separate approval gates.
+
+Read-only pilot audit #1 `adlume-co-1779439033567` was run on production after
+explicit OK. Scope: `https://adlume.co`, selected sources Google Ads + Meta Ads,
+`notify_slack=false`. Result: score `31`, `2` tasks, quality bar `pass`, no
+critical failures. Source coverage: Website `available`; Google Ads
+`requested_not_connected`; Meta Ads `partial`; GTM/GA4 `not_visible`. Missing
+proof at run time: Google Pipeboard live snapshot proof, Meta conversion-mapping
+validation, and browser screenshot capture. Watch status: `needs_attention`.
+This run was a technical quality gate, not a decision-ready operator insight.
+No Slack send, provider write, GTM publish, activation, or budget change was
+performed.
+
+Post-deploy full-audit smoke `adlume-co-1779442006768` was run on revision
+`adlume-vision-mvp-00046-6cd` with `notify_slack=false`. Result: score `32`,
+`2` tasks, quality bar `pass`, Google Ads + Meta Ads readable through Pipeboard,
+and no external-write task. Missing proof after deploy: conversion mapping
+validation and browser screenshot capture.
+
+Communication patch deployed later on 2026-05-22 to revision
+`adlume-vision-mvp-00047-tzh`. It adds Marek-style Slack voice, small-task queue
+transparency, and generic `why` / `dlaczego` / `pokaż dowody` evidence control.
+Post-deploy smoke verified public gate `401`, authenticated dashboard `200`,
+public `/api/health` `200`, provider status `200`, integrations status `200`,
+and no Cloud Logging `ERROR` entries.
+
+Second communication patch deployed on 2026-05-22 to revision
+`adlume-vision-mvp-00048-mq7`. It humanizes the Slack onboarding and first-audit
+messages so Lumy opens like a virtual performance manager and no longer leads
+customer-facing proactive messages with `approve latest`, `why`, or
+`co masz w kolejce?` command syntax. Natural replies such as `dawaj`,
+`OK, działaj`, `brzmi dobrze`, and `możesz działać` now map to the same approval
+control when intent is clear. Post-deploy smoke verified public gate `401`,
+authenticated dashboard `200`, `/api/health` `200`, provider status `200`,
+integrations status `200`, revision `Ready`, `100%` traffic, and no Cloud Logging
+`ERROR` entries. No Slack send, provider write, GTM publish, activation, or budget
+change was performed.
+
+Current-work Slack reply hotfix deployed later on 2026-05-22 to revision
+`adlume-vision-mvp-00049-g5t`. It teaches Lumy natural questions such as
+`co masz na tapecie?` and `nad czym pracujesz?`; if no approved task queue exists
+yet, Lumy answers from the latest audit instead of throwing a task-status failure.
+Controlled signed Slack Events smoke on the approved tester workspace returned
+`200 ok` for `co masz na tapecie?` and `czemu?`. Approval smoke was intentionally
+not run because it would create live approval state.
+
+Slack thread-details deploy later on 2026-05-22 shipped to revision
+`adlume-vision-mvp-00050-7jm`. The production Slack-first message now keeps the
+main audit update light and moves detailed recommendations into one thread:
+communication/social proof, conversion path, tracking, Google Ads, Meta Ads, and
+first safe move. Controlled full-audit Slack test `adlume-co-1779453714839` for
+`https://adlume.co/` sent `6/6` thread replies with no failed Slack posts.
+Signed Slack Events smoke again returned `200 ok` for `co masz na tapecie?` and
+`czemu?`. Approval smoke remains intentionally untested because it creates live
+approval state; no ad-account write, GTM publish, budget change, IAM change, or
+Secret Manager change was performed.
 
 ### Goal
 
@@ -270,9 +239,10 @@ Supporting metrics:
 Scope:
 
 - default pilot client: `AdLume`, as defined in `ONE_CLIENT_MVP_SPEC.md`,
-- current Flyweel-readable Google Ads / Meta Ads evidence,
-- website audit, scorecard, plan preview, task queue, watch loop,
-- Slack notification only after the test workspace is reconnected and approved.
+- current Pipeboard-readable Meta Ads evidence and local Google Ads Pipeboard adapter work,
+- website, tracking, Google Ads, and Meta Ads read-only analysis,
+- dashboard only for setup, integrations, editable context, permissions, and history,
+- Slack-first proactive operator loop only after the test workspace is reconnected and approved.
 
 Non-goals:
 
@@ -280,7 +250,9 @@ Non-goals:
 - no billing,
 - no multi-client workspace,
 - no provider write tools,
-- no Pipedream credential setup unless separately approved,
+- no taskboard/dashboard-first operating model,
+- no one-message-per-check notification flood,
+- no Pipedream credential setup or Google Pipedream work unless separately approved as a fallback,
 - no public-facing promise changes.
 
 Sources of truth:
@@ -312,7 +284,7 @@ Stop conditions:
 Done when:
 
 - 3 audits are completed and logged,
-- the 5-question post-audit review is captured for each run,
+- each run produces one Slack-first operator message that is useful enough to review,
 - the decision memo says `continue`, `narrow`, or `pause`.
 
 ## FAZA 0 - private demo hardening
@@ -486,12 +458,15 @@ Local source-of-truth archive notes a historical Flyweel issue where Meta conver
 - [x] Surface draft-only task artifacts in the implementation UI.
 - [x] Reduce clicks for safe draft-only tasks: approve task closes prepared draft tasks in one click.
 - [x] Add local execution adapter boundary for `draft_only`, `connector_required`, `external_write_required`, and `manual_action` tasks.
-- [ ] Confirm exact AdLume ad account/date range for the pilot runs.
-- [ ] Reconnect Slack once if the pilot needs approval notifications outside the dashboard.
-- [ ] Run audit #1 and score it against `USER_QUALITY_BAR_MAY_MVP.md`.
+- [x] Wire local Google Ads Pipeboard read-only adapter behind provider evidence - fake-payload tests pass; no live Google read, deploy, or Slack send.
+- [ ] Confirm exact trusted ad account/date range for the pilot runs. Current production candidate is Pipeboard Meta `act_370635011704123` / `Firmowy Rajd Rowerowy`; previous Compani/AdWeave path is not the default next path unless explicitly re-approved.
+- [ ] Validate a trusted live Google Ads snapshot through Pipeboard after explicit approval.
+- [ ] Reconnect Slack once for the approved test workspace, because Slack is the MVP communication surface.
+- [x] Run audit #1 and score it against `USER_QUALITY_BAR_MAY_MVP.md` - 2026-05-22, audit `adlume-co-1779439033567`, score `31`, quality `pass`, no critical failures.
+- [ ] Replace the pilot success shape from dashboard/task review to one concise Slack-first operator conversation.
 - [ ] Run audit #2 after only the smallest necessary fix or input correction.
 - [ ] Run audit #3 only if the first 2 runs produce no critical hallucination.
-- [ ] Capture the 5-question post-audit feedback after each audit.
+- [ ] Review the Slack-first operator message after each audit for `useful`, `generic`, `wrong`, `missing data`, or `risky`.
 - [ ] Decide what was useful, generic, wrong, or risky.
 - [ ] Produce a decision memo: continue / narrow / pause.
 
@@ -524,12 +499,12 @@ Still open for the next phase:
 
 Resume in this order:
 
-1. Confirm the exact AdLume account/date range for the one-client pilot.
-2. If Slack notifications are part of the test, reconnect Slack once in the test workspace before approval-message testing.
-3. Run audit #1 read-only and grade it against `USER_QUALITY_BAR_MAY_MVP.md`.
-4. Capture the 5-question feedback and classify every issue as `useful`, `generic`, `wrong`, `missing data`, or `risky`.
-5. Only then decide whether the next move is Meta event-mapping validation, GTM read-only proof, Pipedream credentials, or product-copy tightening.
+1. Treat audit #1 as a technical quality gate, not an ask for Marek feedback. Score `31` means Lumy lacks proof, not that Marek has a decision to make.
+2. Validate Google Ads through the local Pipeboard read-only adapter against a trusted live account, then deploy only after explicit approval. Do not continue the Google Pipedream lane unless Pipeboard fails and Marek explicitly approves the fallback.
+3. Reconnect the approved Slack test workspace and generate one Slack-first operator update from the latest audit/watch state. Send it only after explicit Slack-send approval.
+4. Message quality gate: one insight, one business impact, one next action, no score-dumping, no task-name dumping, no CPA/ROAS/scale claims until conversion mapping is validated.
+5. After the Slack message is useful, ask for a usefulness review and classify it as `useful`, `generic`, `wrong`, `missing data`, or `risky`.
 
-Hard rule: do not add provider write tools, enable Meta CPA/ROAS claims, set
-`LUMY_META_FLYWEEL_CONVERSIONS_VALIDATED=true`, deploy a new Cloud Run revision,
-or send Slack/email outside the test workspace without a separate approval gate.
+Hard rule: do not add provider write tools, enable Meta CPA/ROAS claims, mark
+conversion mapping as validated, deploy a new Cloud Run revision, or send
+Slack/email outside the test workspace without a separate approval gate.

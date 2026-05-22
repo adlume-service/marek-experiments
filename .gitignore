@@ -9,6 +9,7 @@ __pycache__/
 demo/state/latest_audit.json
 demo/state/latest_approval.json
 demo/state/latest_pilot_review.json
+demo/state/pipeboard_full_audit_*.json
 demo/state/*.jsonl
 demo/state/audits/
 demo/state/approvals/

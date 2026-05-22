@@ -6,11 +6,15 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import crypto from "node:crypto";
 import { collectProviderEvidence } from "./providers/read-only-snapshots.mjs";
+import { adweaveAccountId, adweaveMetaStatus, hasAdweaveConfig, rowsFromAdweavePayload, selectAdweaveMetaAccount } from "./providers/adweave-meta-readonly.mjs";
 import { adsProviderStatus } from "./providers/ads-provider.mjs";
+import { listProviderExecutionActions, providerExecutionStackStatus } from "./providers/execution-action-registry.mjs";
 import { buildAdsProviderClients, createFlyweelBridgeClient, flyweelBridgeStatus } from "./providers/flyweel-bridge-client.mjs";
+import { executeGtmAction, gtmFullAdapterStatus, listGtmFullCapabilities } from "./providers/gtm-full-adapter.mjs";
 import { normalizeAdsIntegrationReadiness } from "./providers/integration-readiness.mjs";
 import { hasGoogleAdsLiveConfig, hasMetaAdsLiveConfig } from "./providers/live-ads-readonly.mjs";
 import { buildMetaOAuthUrl, chooseMetaAdAccount, exchangeMetaCode, fetchMetaAdAccounts, fetchMetaUser, hasMetaOAuthConfig, metaOAuthStatus } from "./providers/meta-oauth-client.mjs";
+import { hasPipeboardConfig, pipeboardAccountId, pipeboardEndpointFor, pipeboardGoogleStatus, pipeboardMetaStatus, pipeboardTokenFor, redactPipeboardEndpoint, rowsFromPipeboardPayload, selectPipeboardMetaAccount } from "./providers/pipeboard-ads-readonly.mjs";
 import { createPipedreamConnectClient, hasPipedreamConnectConfig, pipedreamAppSlugForProvider, pipedreamConnectStatus, pipedreamExternalUserId } from "./providers/pipedream-connect-client.mjs";
 import { PILOT_FEEDBACK_QUESTIONS, gradePilotAudit } from "./pilot-quality.mjs";
 
@@ -40,6 +44,7 @@ const STATE_DIR = path.join(ROOT, "demo", "state");
 const AUDIT_DIR = path.join(STATE_DIR, "audits");
 const TASK_DIR = path.join(STATE_DIR, "tasks");
 const APPROVAL_DIR = path.join(STATE_DIR, "approvals");
+const GTM_PROPOSAL_DIR = path.join(STATE_DIR, "gtm_proposals");
 const CONTEXT_DIR = path.join(STATE_DIR, "contexts");
 const PILOT_REVIEW_DIR = path.join(STATE_DIR, "pilot_reviews");
 const SCREENSHOT_DIR = path.join(STATE_DIR, "screenshots");
@@ -65,6 +70,7 @@ const AUDIT_MODES = new Set(["site", "full"]);
 const AUDIT_SOURCES = new Set(["GA4", "GTM", "Google Ads", "Meta Ads", "Slack", "Teams", "Mail"]);
 const MARKETING_AUDIT_SOURCES = new Set(["GA4", "GTM", "Google Ads", "Meta Ads"]);
 const TASK_ACTIONS = new Set(["approve", "start", "block", "done", "reset"]);
+const GTM_SLACK_COMMAND_ACTIONS = new Set(["prepare", "approve_write", "approve_delete", "approve_publish", "reject", "why", "status"]);
 const TASK_BOARD_STATUSES = new Set(["to_do", "in_progress", "needs_action", "done"]);
 const AUDIT_CONTRACT_VERSION = "audit_contract_v1";
 const AUDIT_SCORECARD_VERSION = "audit_scorecard_v1";
@@ -94,7 +100,7 @@ const WEBSITE_FETCH_TIMEOUT_MS = Number(process.env.WEBSITE_FETCH_TIMEOUT_MS || 
 const WEBSITE_SCRIPT_ENRICHMENT_TIMEOUT_MS = Number(process.env.WEBSITE_SCRIPT_ENRICHMENT_TIMEOUT_MS || 5000);
 const WEBSITE_SCRIPT_FETCH_TIMEOUT_MS = Number(process.env.WEBSITE_SCRIPT_FETCH_TIMEOUT_MS || 1500);
 const SCREENSHOT_TIMEOUT_MS = Number(process.env.SCREENSHOT_TIMEOUT_MS || 10000);
-const PROVIDER_EVIDENCE_TIMEOUT_MS = Number(process.env.PROVIDER_EVIDENCE_TIMEOUT_MS || 10000);
+const PROVIDER_EVIDENCE_TIMEOUT_MS = Number(process.env.PROVIDER_EVIDENCE_TIMEOUT_MS || 20000);
 const AUDIT_LLM_TIMEOUT_MS = Number(process.env.AUDIT_LLM_TIMEOUT_MS || 15000);
 const ENABLE_BROWSER_SCREENSHOT = process.env.ENABLE_BROWSER_SCREENSHOT === "true";
 const DEMO_ACCESS_TOKEN = (process.env.DEMO_ACCESS_TOKEN || "").trim();
@@ -500,12 +506,27 @@ export function normalizeAuditOptions(input = {}) {
       .filter((source) => AUDIT_SOURCES.has(source)))]
     : [];
   const marketingSources = selectedSources.filter((source) => MARKETING_AUDIT_SOURCES.has(source));
+  const providerAccountFilters = {};
+  if (input.provider_account_filters && typeof input.provider_account_filters === "object" && !Array.isArray(input.provider_account_filters)) {
+    for (const source of marketingSources) {
+      const value = String(input.provider_account_filters[source] || "").trim();
+      if (value) providerAccountFilters[source] = value.slice(0, 120);
+    }
+  }
   return {
     mode,
     selected_sources: selectedSources,
     marketing_sources: marketingSources,
+    provider_account_filters: providerAccountFilters,
     provider_data_status: mode === "full" ? "requested_not_connected" : "not_requested",
   };
+}
+
+function applyProviderAccountFiltersToEnv(env = {}, filters = {}) {
+  const output = { ...env };
+  if (filters["Meta Ads"]) output.LUMY_META_FLYWEEL_ACCOUNT_FILTER = filters["Meta Ads"];
+  if (filters["Google Ads"]) output.LUMY_GOOGLE_FLYWEEL_ACCOUNT_FILTER = filters["Google Ads"];
+  return output;
 }
 
 function llmHealth() {
@@ -667,6 +688,102 @@ async function loadLatestApprovalRecord() {
   }
 }
 
+function gtmProposalHash(proposal = {}) {
+  const source = JSON.stringify({
+    request: proposal.request || {},
+    tool_call: proposal.diff?.proposed_tool_call || {},
+    approval_phrase: proposal.capability?.approval_phrase || "",
+    generated_at: proposal.generated_at || "",
+  });
+  return crypto.createHash("sha1").update(source).digest("hex").slice(0, 12);
+}
+
+export function buildGtmProposalRecord(proposal = {}, input = {}) {
+  const savedAt = nowIso();
+  const request = proposal.request || {};
+  const proposalId = [
+    "gtm",
+    request.operation || "action",
+    request.entityId || request.workspaceId || "latest",
+    gtmProposalHash(proposal),
+  ].map((part) => String(part || "").replace(/[^a-zA-Z0-9_-]+/g, "-")).join("_").slice(0, 120);
+  return {
+    proposal_id: proposalId,
+    saved_at: savedAt,
+    updated_at: savedAt,
+    status: proposal.status || "proposal_ready",
+    source: input.source || input.requested_by || "operator",
+    target: {
+      accountId: request.accountId || input.accountId || "",
+      containerId: request.containerId || input.containerId || "",
+      workspaceId: request.workspaceId || input.workspaceId || "",
+      entityId: request.entityId || input.entityId || input.containerVersionId || "",
+      resource: request.resource || input.resource || "",
+      operation: request.operation || input.operation || input.action || "",
+    },
+    approval: {
+      required: Boolean(proposal.capability?.approval_required),
+      phrase: proposal.capability?.approval_phrase || "",
+      risk_tier: proposal.capability?.risk_tier || "",
+      publish_step: Boolean(proposal.capability?.publish_step),
+    },
+    request_input: {
+      ...input,
+      execute: false,
+      approval_phrase: "",
+      confirm: "",
+      confirmation: "",
+    },
+    proposal,
+    slack_operator_payload: buildGtmSlackOperatorPayload(proposal),
+  };
+}
+
+async function saveGtmProposalRecord(record = {}) {
+  if (!record.proposal_id) throw httpError(400, "GTM proposal id is required.");
+  const updated = { ...record, updated_at: nowIso() };
+  if (useFirestore()) {
+    await firestoreDoc("gtm_proposals", updated.proposal_id).set({
+      ...updated,
+      stored_at: serverTimestamp(),
+    }, { merge: true });
+    await firestoreDoc("meta", "latest_gtm_proposal").set({
+      proposal_id: updated.proposal_id,
+      updated_at: serverTimestamp(),
+    }, { merge: true });
+    return updated;
+  }
+  await mkdir(GTM_PROPOSAL_DIR, { recursive: true });
+  await writeFile(path.join(GTM_PROPOSAL_DIR, `${updated.proposal_id}.json`), JSON.stringify(updated, null, 2));
+  await writeFile(path.join(STATE_DIR, "latest_gtm_proposal.json"), JSON.stringify(updated, null, 2));
+  return updated;
+}
+
+async function loadGtmProposalRecord(proposalId) {
+  const normalized = String(proposalId || "").trim();
+  if (!/^[A-Za-z0-9_-]{3,140}$/.test(normalized)) throw httpError(400, "GTM proposal id is invalid.");
+  if (useFirestore()) {
+    const snapshot = await firestoreDoc("gtm_proposals", normalized).get();
+    if (!snapshot.exists) throw httpError(404, "GTM proposal not found.");
+    return snapshot.data();
+  }
+  return JSON.parse(await readFile(path.join(GTM_PROPOSAL_DIR, `${normalized}.json`), "utf8"));
+}
+
+async function loadLatestGtmProposalRecord() {
+  if (useFirestore()) {
+    const latest = await firestoreDoc("meta", "latest_gtm_proposal").get();
+    const proposalId = latest.data()?.proposal_id;
+    if (!proposalId) throw httpError(404, "No latest GTM proposal found.");
+    return loadGtmProposalRecord(proposalId);
+  }
+  try {
+    return JSON.parse(await readFile(path.join(STATE_DIR, "latest_gtm_proposal.json"), "utf8"));
+  } catch {
+    throw httpError(404, "No latest GTM proposal found.");
+  }
+}
+
 async function savePilotReviewRecord(record) {
   if (useFirestore()) {
     await firestoreDoc("pilot_reviews", record.audit_id).set({
@@ -714,6 +831,17 @@ function providerContextDetail(item = {}) {
   if (firstClaim) return firstClaim.slice(0, 180);
   if (item.missing_fields?.length) return item.missing_fields[0];
   return `${item.status || "unknown"} evidence`;
+}
+
+function providerUsedFor(item = {}) {
+  if (!item || !["available", "partial"].includes(item.status)) return [];
+  const metrics = item.metrics || {};
+  const used = [];
+  if (hasMetricValue(metrics.spend)) used.push("spend");
+  if (hasMetricValue(metrics.clicks) || hasMetricValue(metrics.impressions)) used.push("traffic");
+  if ((item.top_campaigns || []).length || (item.data_quality?.objective_summary || []).length) used.push("campaign context");
+  if (hasMetricValue(metrics.conversions) || hasMetricValue(metrics.leads) || hasMetricValue(metrics.purchases) || hasMetricValue(metrics.actions)) used.push("reported events");
+  return used;
 }
 
 function contextSourceSummary(audit = {}) {
@@ -1503,9 +1631,48 @@ function activeConnectorAuthProvider(req, provider) {
     ).trim().toLowerCase();
     if (["direct", "meta_oauth", "oauth"].includes(requestedMeta)) return "meta_oauth";
     if (requestedMeta === "pipedream") return "pipedream";
+    if (requestedMeta === "pipeboard") return "pipeboard";
+    if (requestedMeta === "adweave") return "adweave";
     if (requestedMeta === "flyweel") return "flyweel";
+    if (hasPipeboardConfig(process.env)) return "pipeboard";
+    if (hasAdweaveConfig(process.env)) return "adweave";
     if (flyweelBridgeStatus(process.env).configured) return "flyweel";
     if (hasMetaOAuthConfig(process.env)) return "meta_oauth";
+  }
+  if (provider === "google") {
+    const explicitGoogle = String(requestUrl?.searchParams.get("auth_provider") || "").trim().toLowerCase();
+    if (explicitGoogle === "pipeboard") return "pipeboard";
+    if (explicitGoogle === "pipedream") return "pipedream";
+    if (
+      explicitGoogle === "flyweel"
+      && process.env.LUMY_ALLOW_FLYWEEL_CONNECT_FALLBACK === "true"
+    ) return "flyweel";
+
+    const requestedGoogle = String(
+      process.env.LUMY_GOOGLE_CONNECT_AUTH_PROVIDER
+      || process.env.LUMY_GOOGLE_AUTH_PROVIDER
+      || "",
+    ).trim().toLowerCase();
+    if (requestedGoogle === "pipeboard") return "pipeboard";
+    if (requestedGoogle === "pipedream") return "pipedream";
+    if (
+      requestedGoogle === "flyweel"
+      && process.env.LUMY_ALLOW_FLYWEEL_CONNECT_FALLBACK === "true"
+    ) return "flyweel";
+
+    if (pipeboardGoogleStatus(process.env).configured) return "pipeboard";
+
+    const requestedGlobal = String(
+      process.env.LUMY_CONNECT_AUTH_PROVIDER
+      || process.env.LUMY_ADS_AUTH_PROVIDER
+      || "",
+    ).trim().toLowerCase();
+    if (requestedGlobal === "pipeboard") return "pipeboard";
+    if (
+      requestedGlobal === "flyweel"
+      && process.env.LUMY_ALLOW_FLYWEEL_CONNECT_FALLBACK === "true"
+    ) return "flyweel";
+    return "pipedream";
   }
   const requested = String(
     requestUrl?.searchParams.get("auth_provider")
@@ -1664,6 +1831,215 @@ async function metaFlyweelConnectorReadiness() {
   };
 }
 
+async function metaPipeboardConnectorReadiness() {
+  const status = pipeboardMetaStatus(process.env);
+  const missing = [];
+  let runtimeError = "";
+  let accounts = [];
+  let toolsListed = false;
+
+  if (!status.configured) missing.push("pipeboard_runtime");
+
+  const client = buildAdsProviderClients(process.env).pipeboard;
+  if (status.configured && !client) missing.push("pipeboard_client");
+
+  if (client?.listTools && client?.getAdAccounts) {
+    try {
+      const toolsResult = await client.listTools();
+      const toolNames = Array.isArray(toolsResult?.tools) ? toolsResult.tools.map((tool) => tool.name).filter(Boolean) : [];
+      toolsListed = toolNames.includes("get_ad_accounts") && toolNames.includes("bulk_get_insights");
+      if (!toolsListed) missing.push("pipeboard_read_tools");
+      const accountPayload = await client.getAdAccounts({
+        limit: Number(process.env.LUMY_PIPEBOARD_META_ACCOUNT_LIMIT || process.env.LUMY_META_ADS_ACCOUNT_LIMIT || 50),
+      });
+      accounts = rowsFromPipeboardPayload(accountPayload, ["accounts", "ad_accounts", "data", "results"]);
+    } catch (error) {
+      runtimeError = String(error.message || error).slice(0, 180);
+      missing.push(/oauth|token|auth|unauthorized|forbidden/i.test(runtimeError) ? "pipeboard_meta_auth" : "pipeboard_status");
+    }
+  }
+
+  const selected = selectPipeboardMetaAccount(accounts, process.env);
+  const connected = Boolean(selected && pipeboardAccountId(selected));
+  const readable = Boolean(connected && toolsListed && !runtimeError);
+  if (status.configured && !connected && !runtimeError) missing.push("pipeboard_meta_account");
+
+  return {
+    key: "meta_ads",
+    provider: "meta",
+    label: "Meta Ads",
+    connected,
+    readable,
+    auth_connected: connected,
+    oauth_configured: status.configured,
+    account_count: accounts.length,
+    account_id: selected ? pipeboardAccountId(selected) : null,
+    account_name: selected?.name || selected?.account_name || null,
+    external_id: selected ? pipeboardAccountId(selected) : null,
+    selected_account_count: connected ? 1 : 0,
+    total_accounts: accounts.length,
+    status_label: !status.configured
+      ? "Pipeboard setup needed"
+      : runtimeError
+        ? "Reconnect Meta in Pipeboard"
+        : readable
+          ? "Ready"
+          : "Connect Meta in Pipeboard",
+    action_label: readable ? "Ready for full audit" : "Reconnect in Pipeboard",
+    missing,
+    source: "pipeboard_mcp",
+    auth_provider: "pipeboard",
+    runtime_error: runtimeError || null,
+    write_policy: "read_only_mcp_no_external_writes",
+  };
+}
+
+function pipeboardGoogleCustomerId(customer = {}) {
+  if (typeof customer === "string") return String(customer || "").trim().replace(/^customers\//i, "").replace(/-/g, "");
+  return String(
+    customer.id
+      || customer.customer_id
+      || customer.customerId
+      || customer.resource_name
+      || customer.resourceName
+      || customer.name
+      || ""
+  ).trim().replace(/^customers\//i, "").replace(/-/g, "");
+}
+
+function selectPipeboardGoogleCustomerForStatus(customers = []) {
+  const requested = pipeboardGoogleCustomerId(process.env.LUMY_PIPEBOARD_GOOGLE_ADS_CUSTOMER_ID || process.env.LUMY_GOOGLE_ADS_CUSTOMER_ID);
+  if (requested) return customers.find((customer) => pipeboardGoogleCustomerId(customer) === requested) || requested;
+  return customers.find((customer) => pipeboardGoogleCustomerId(customer)) || null;
+}
+
+async function googlePipeboardConnectorReadiness() {
+  const status = pipeboardGoogleStatus(process.env);
+  const missing = [];
+  let runtimeError = "";
+  let customers = [];
+  let toolsListed = false;
+
+  if (!status.configured) missing.push("pipeboard_google_runtime");
+
+  const client = buildAdsProviderClients(process.env).pipeboard_google;
+  if (status.configured && !client) missing.push("pipeboard_google_client");
+
+  if (client?.listTools && client?.listGoogleCustomers) {
+    try {
+      const toolsResult = await client.listTools();
+      const toolNames = Array.isArray(toolsResult?.tools) ? toolsResult.tools.map((tool) => tool.name).filter(Boolean) : [];
+      toolsListed = toolNames.includes("list_google_ads_customers") && toolNames.includes("execute_google_ads_gaql_query");
+      if (!toolsListed) missing.push("pipeboard_google_read_tools");
+      const customerPayload = await client.listGoogleCustomers({
+        limit: Number(process.env.LUMY_PIPEBOARD_GOOGLE_ADS_CUSTOMER_LIMIT || process.env.LUMY_GOOGLE_ADS_CUSTOMER_LIMIT || 50),
+      });
+      customers = rowsFromPipeboardPayload(customerPayload, ["customers", "customer_ids", "resourceNames", "resource_names", "data", "results"]);
+    } catch (error) {
+      runtimeError = String(error.message || error).slice(0, 180);
+      missing.push(/oauth|token|auth|unauthorized|forbidden/i.test(runtimeError) ? "pipeboard_google_auth" : "pipeboard_google_status");
+    }
+  }
+
+  const selected = selectPipeboardGoogleCustomerForStatus(customers);
+  const customerId = pipeboardGoogleCustomerId(selected);
+  const connected = Boolean(customerId);
+  const readable = Boolean(connected && toolsListed && !runtimeError);
+  if (status.configured && !connected && !runtimeError) missing.push("pipeboard_google_customer");
+
+  return {
+    key: "google_ads",
+    provider: "google",
+    label: "Google Ads",
+    connected,
+    readable,
+    auth_connected: connected,
+    oauth_configured: status.configured,
+    account_count: customers.length,
+    account_id: customerId || null,
+    account_name: typeof selected === "object" ? (selected.descriptive_name || selected.name || selected.customer_name || null) : null,
+    external_id: customerId || null,
+    selected_account_count: connected ? 1 : 0,
+    total_accounts: customers.length,
+    status_label: !status.configured
+      ? "Pipeboard setup needed"
+      : runtimeError
+        ? "Reconnect Google Ads in Pipeboard"
+        : readable
+          ? "Ready"
+          : "Connect Google Ads in Pipeboard",
+    action_label: readable ? "Ready for full audit" : "Reconnect in Pipeboard",
+    missing,
+    source: "pipeboard_mcp",
+    auth_provider: "pipeboard",
+    runtime_error: runtimeError || null,
+    write_policy: "read_only_mcp_no_external_writes",
+  };
+}
+
+async function metaAdweaveConnectorReadiness() {
+  const status = adweaveMetaStatus(process.env);
+  const missing = [];
+  let runtimeError = "";
+  let accounts = [];
+  let toolsListed = false;
+
+  if (!status.configured) missing.push("adweave_runtime");
+
+  const client = buildAdsProviderClients(process.env).adweave;
+  if (status.configured && !client) missing.push("adweave_client");
+
+  if (client?.listTools && client?.getAdAccounts) {
+    try {
+      const toolsResult = await client.listTools();
+      const toolNames = Array.isArray(toolsResult?.tools) ? toolsResult.tools.map((tool) => tool.name).filter(Boolean) : [];
+      toolsListed = toolNames.includes("tool_get_ad_accounts") && toolNames.includes("tool_get_insights");
+      if (!toolsListed) missing.push("adweave_read_tools");
+      const accountPayload = await client.getAdAccounts({
+        limit: Number(process.env.LUMY_ADWEAVE_META_ACCOUNT_LIMIT || process.env.LUMY_META_ADS_ACCOUNT_LIMIT || 50),
+      });
+      accounts = rowsFromAdweavePayload(accountPayload, ["accounts", "ad_accounts", "data"]);
+    } catch (error) {
+      runtimeError = String(error.message || error).slice(0, 180);
+      missing.push(/bad signature|oauth|token|auth/i.test(runtimeError) ? "adweave_meta_auth" : "adweave_status");
+    }
+  }
+
+  const selected = selectAdweaveMetaAccount(accounts, process.env);
+  const connected = Boolean(selected && adweaveAccountId(selected));
+  const readable = Boolean(connected && toolsListed && !runtimeError);
+  if (status.configured && !connected && !runtimeError) missing.push("adweave_meta_account");
+
+  return {
+    key: "meta_ads",
+    provider: "meta",
+    label: "Meta Ads",
+    connected,
+    readable,
+    auth_connected: connected,
+    oauth_configured: status.configured,
+    account_count: accounts.length,
+    account_id: selected ? adweaveAccountId(selected) : null,
+    account_name: selected?.name || selected?.account_name || null,
+    external_id: selected ? adweaveAccountId(selected) : null,
+    selected_account_count: connected ? 1 : 0,
+    total_accounts: accounts.length,
+    status_label: !status.configured
+      ? "AdWeave setup needed"
+      : runtimeError
+        ? "Reconnect Meta in AdWeave"
+        : readable
+          ? "Ready"
+          : "Connect Meta in AdWeave",
+    action_label: readable ? "Ready for full audit" : "Reconnect in AdWeave",
+    missing,
+    source: "adweave_mcp",
+    auth_provider: "adweave",
+    runtime_error: runtimeError || null,
+    write_policy: "read_only_mcp_no_external_writes",
+  };
+}
+
 async function metaDirectConnectorReadiness(tester) {
   const configured = hasMetaOAuthConfig(process.env);
   const missing = [];
@@ -1700,13 +2076,31 @@ async function metaDirectConnectorReadiness(tester) {
 }
 
 async function pipedreamAdsIntegrationReadiness(tester) {
-  const [google, flyweelMeta] = await Promise.all([
-    pipedreamConnectorReadiness("google", tester),
-    metaFlyweelConnectorReadiness(),
+  const [pipeboardGoogle, pipeboardMeta] = await Promise.all([
+    googlePipeboardConnectorReadiness(),
+    metaPipeboardConnectorReadiness(),
   ]);
-  const meta = flyweelMeta?.oauth_configured || flyweelMeta?.connected
-    ? flyweelMeta
-    : await metaDirectConnectorReadiness(tester);
+  const [pipedreamGoogle, adweaveMeta, flyweelMeta] = await Promise.all([
+    pipeboardGoogle?.oauth_configured || pipeboardGoogle?.connected
+      ? null
+      : pipedreamConnectorReadiness("google", tester),
+    pipeboardMeta?.oauth_configured || pipeboardMeta?.connected
+      ? null
+      : metaAdweaveConnectorReadiness(),
+    pipeboardMeta?.oauth_configured || pipeboardMeta?.connected
+      ? null
+      : metaFlyweelConnectorReadiness(),
+  ]);
+  const google = pipeboardGoogle?.oauth_configured || pipeboardGoogle?.connected
+    ? pipeboardGoogle
+    : pipedreamGoogle;
+  const meta = pipeboardMeta?.oauth_configured || pipeboardMeta?.connected
+    ? pipeboardMeta
+    : adweaveMeta?.oauth_configured || adweaveMeta?.connected
+      ? adweaveMeta
+      : flyweelMeta?.oauth_configured || flyweelMeta?.connected
+        ? flyweelMeta
+        : await metaDirectConnectorReadiness(tester);
   const providers = {
     google_ads: google,
     meta_ads: meta,
@@ -1714,11 +2108,11 @@ async function pipedreamAdsIntegrationReadiness(tester) {
   const readableSources = Object.values(providers).filter((provider) => provider.readable);
   return {
     kind: "ads_readiness",
-    source: "pipedream_connect",
-    configured: hasPipedreamConnectConfig(process.env) || Boolean(meta.oauth_configured),
-    runtime_available: hasPipedreamConnectConfig(process.env) || Boolean(meta.oauth_configured),
+    source: "hybrid_ads_connect",
+    configured: hasPipedreamConnectConfig(process.env) || Boolean(google.oauth_configured) || Boolean(meta.oauth_configured),
+    runtime_available: hasPipedreamConnectConfig(process.env) || Boolean(google.oauth_configured) || Boolean(meta.oauth_configured),
     runtime_error: google.runtime_error || meta.runtime_error || null,
-    active_ads_provider: { requested: "hybrid", order: ["pipedream:google", `${meta.auth_provider || "unknown"}:meta`], forced: true },
+    active_ads_provider: { requested: "hybrid", order: [`${google.auth_provider || "unknown"}:google`, `${meta.auth_provider || "unknown"}:meta`], forced: true },
     full_audit_ready: readableSources.length > 0,
     auth_connected_sources: Object.values(providers).filter((provider) => provider.connected).map((provider) => provider.label),
     readable_sources: readableSources.map((provider) => provider.label),
@@ -2586,13 +2980,13 @@ function auditSourceCoverage({ signals = {}, screenshot = {}, auditOptions = {},
     {
       source: "Google Ads",
       status: providerByName.get("google ads")?.status || (selectedSources.has("Google Ads") ? "requested_not_connected" : "not_requested"),
-      used_for: providerByName.has("google ads") ? ["spend", "traffic", "campaign context"] : [],
+      used_for: providerUsedFor(providerByName.get("google ads")),
       limitations: providerByName.has("google ads") ? (providerByName.get("google ads").missing_fields || []) : ["no Google Ads evidence loaded for this audit"],
     },
     {
       source: "Meta Ads",
       status: providerByName.get("meta ads")?.status || (selectedSources.has("Meta Ads") ? "requested_not_connected" : "not_requested"),
-      used_for: providerByName.has("meta ads") ? ["spend", "traffic", "campaign context", "reported events"] : [],
+      used_for: providerUsedFor(providerByName.get("meta ads")),
       limitations: [
         ...(providerByName.get("meta ads")?.missing_fields || []),
         providerByName.get("meta ads")?.data_quality?.efficiency_claims === "blocked_until_mapping_validated"
@@ -3353,6 +3747,48 @@ function actionForCheck(source, check = {}) {
   return `${check.title}: ${check.next || check.detail || "Validate with source evidence."}`.replace(/\bproof\b/gi, "evidence");
 }
 
+function taskRiskRank(task = {}) {
+  return { high: 3, medium: 2, low: 1 }[task.risk] || 1;
+}
+
+function highestTaskRisk(tasks = []) {
+  return tasks.reduce((risk, task) => (taskRiskRank(task) > taskRiskRank({ risk }) ? task.risk : risk), "low");
+}
+
+function mergeTrackingRepairTasks(tasks = []) {
+  const trackingTasks = tasks.filter((task) => ["tracking", "conversion_mapping"].includes(task.finding_area));
+  if (trackingTasks.length < 2) return tasks;
+
+  const rest = tasks.filter((task) => !trackingTasks.includes(task));
+  const primary = [...trackingTasks].sort((a, b) => taskRiskRank(b) - taskRiskRank(a))[0] || trackingTasks[0];
+  const sections = compactList(trackingTasks.map((task) => `${task.source} / ${task.section}`), 5);
+  const checkIds = compactList(trackingTasks.flatMap((task) => task.check_ids?.length ? task.check_ids : [task.check_id]), 16);
+  const actions = compactList([
+    "Map the main website CTA to one primary conversion event.",
+    ...trackingTasks.flatMap((task) => task.actions || []),
+    "Keep CPA/ROAS or budget decisions blocked until the mapped event is confirmed.",
+  ], 4);
+
+  return [{
+    ...primary,
+    title: "Validate conversion chain",
+    type: "prepare_tracking_checklist",
+    risk: highestTaskRisk(trackingTasks),
+    why: `Multiple tracking and conversion checks point to one bottleneck: ${sections.join("; ")}.`,
+    outcome: "Confirm one trusted conversion path across the website, GTM/GA4, and ad platform before campaign changes.",
+    actions,
+    done: "The primary conversion event is mapped, firing, and accepted as the source for paid-media decisions.",
+    source: "Website tracking",
+    section: "conversion chain",
+    check_id: primary.check_id || checkIds[0] || "",
+    check_ids: checkIds,
+    check_count: Math.max(checkIds.length, trackingTasks.reduce((sum, task) => sum + (Number(task.check_count || 1) || 1), 0)),
+    finding_area: "conversion_mapping",
+    manual_review_required: true,
+    review_mode: "manual_review",
+  }, ...rest].slice(0, 4);
+}
+
 function tasksFromAuditScorecard(scorecard = {}, output = {}) {
   const rank = { critical: 4, high: 3, medium: 2, low: 1 };
   const candidates = [];
@@ -3404,7 +3840,7 @@ function tasksFromAuditScorecard(scorecard = {}, output = {}) {
     return normalizeAuditTasks([], output);
   }
 
-  return selected.map((candidate, index) => {
+  const tasks = selected.map((candidate, index) => {
     const { section, group } = candidate;
     const checks = candidate.checks
       .sort((a, b) => {
@@ -3435,6 +3871,7 @@ function tasksFromAuditScorecard(scorecard = {}, output = {}) {
       review_mode: checks.some((check) => check.manual_review_required) ? "manual_review" : "source_checked",
     };
   });
+  return mergeTrackingRepairTasks(tasks);
 }
 
 function normalizeTaskCadence(task = {}) {
@@ -3904,7 +4341,7 @@ async function createAudit(urlInput, options = {}) {
     "Screenshot capture timed out.",
   ).catch((error) => writeFallbackScreenshot(website.finalUrl, auditId, error.message));
   const providerClients = buildAdsProviderClients(process.env);
-  const providerEnv = { ...process.env };
+  let providerEnv = applyProviderAccountFiltersToEnv(process.env, normalizedOptions.provider_account_filters);
   if (tester) {
     providerClients.pipedream = createPipedreamConnectClient(process.env);
     providerClients.pipedream_external_user_id = tester.external_user_id;
@@ -3949,6 +4386,7 @@ async function createAudit(urlInput, options = {}) {
     requested_url: urlInput,
     audit_mode: auditOptions.mode,
     selected_sources: auditOptions.selected_sources,
+    provider_account_filters: auditOptions.provider_account_filters,
     tester: tester ? { id: tester.id, external_user_id: tester.external_user_id } : null,
     provider_data_status: auditOptions.provider_data_status,
     provider_evidence: providerEvidence,
@@ -4310,6 +4748,113 @@ function shortSlackText(value = "", maxLength = 140) {
   return `${clean.slice(0, maxLength - 1).trim()}...`;
 }
 
+function normalizedSlackCommandText(value = "") {
+  return String(value || "")
+    .trim()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[łŁ]/g, "l")
+    .replace(/[?!.\s]+$/g, "")
+    .toLowerCase();
+}
+
+function lumySafetyLine() {
+  return "Budżetu, kampanii ani trackingu nie ruszam bez Twojego zielonego światła.";
+}
+
+function lumyQueueLine() {
+  return "Drobnicę zbieram w kolejce i grupuję, żeby nie zasypać Cię każdym małym taskiem.";
+}
+
+function lumyQueueDetailsLine() {
+  return "Jeśli chcesz zajrzeć w szczegóły albo zobaczyć, co mam teraz na tapecie, po prostu napisz.";
+}
+
+function lumyApprovalLine() {
+  return "Mogę przygotować pierwszy krok i pokazać Ci go do szybkiego sprawdzenia.";
+}
+
+function lumyHelpLine() {
+  return "Jeśli masz pytanie, uwagę albo chcesz sprawdzić, nad czym teraz pracuję, śmiało dawaj znać.";
+}
+
+function polishJoin(items = []) {
+  const clean = items.filter(Boolean);
+  if (clean.length <= 1) return clean[0] || "";
+  if (clean.length === 2) return `${clean[0]} i ${clean[1]}`;
+  return `${clean.slice(0, -1).join(", ")} i ${clean[clean.length - 1]}`;
+}
+
+function auditConversationTopics(audit = {}, limit = 4) {
+  const output = audit.audit || audit || {};
+  const topicSignals = [];
+  const pushSignal = (value) => {
+    const clean = String(value || "").trim();
+    if (clean) topicSignals.push(clean);
+  };
+
+  (output.findings || []).forEach((finding) => {
+    pushSignal(finding.area);
+    pushSignal(finding.claim);
+    pushSignal(finding.next);
+  });
+  (output.audit_scorecard?.sections || []).forEach((section) => {
+    pushSignal(section.label);
+    (section.groups || []).forEach((group) => {
+      pushSignal(group.title);
+      (group.checks || [])
+        .filter((check) => check.status !== "pass" || check.manual_review_required)
+        .forEach((check) => {
+          pushSignal(check.area);
+          pushSignal(check.id);
+          pushSignal(check.title);
+          pushSignal(check.detail);
+          pushSignal(check.next);
+        });
+    });
+  });
+  if (!topicSignals.length) {
+    (output.tasks || []).forEach((task) => {
+      pushSignal(task.finding_area);
+      pushSignal(task.section);
+      pushSignal(task.check_id);
+      pushSignal(task.title);
+      pushSignal(task.outcome);
+      pushSignal(task.why);
+    });
+  }
+
+  const joined = topicSignals.join(" ").toLowerCase();
+  const candidates = [
+    [/(offer|headline|h1|title|meta description|content depth|copy|message|komunik|ofert)/, "komunikacji"],
+    [/(proof|trust|testimonial|logo|review|case|privacy|social proof|opini|wynik|legal)/, "social proof"],
+    [/(\bcta\b|conversion path|lead capture|\bforms?\b|contact|thank-you|sciez|ścież|konwers)/, "ścieżki konwersji"],
+    [/(core web|cwv|speed|technical|visual capture|screenshot|pagespeed|pr[eę]dk)/, "prędkości strony"],
+    [/(tracking|conversion mapping|gtm|ga4|pixel|event|attribution|pomiar)/, "trackingu"],
+    [/(google ads|meta ads|campaign|spend|paid|budget|search term|keyword|reklam|kampan)/, "kampanii"],
+  ];
+  const topics = candidates
+    .filter(([pattern]) => pattern.test(joined))
+    .map(([, label]) => label);
+  if (topics.length) return polishJoin(topics.slice(0, limit));
+  if (audit.url) return "strony i kolejnych kroków";
+  return "tego, co może blokować wynik";
+}
+
+function uniqueSlackItems(items = [], limit = 4) {
+  const seen = new Set();
+  return (items || [])
+    .map((item) => shortSlackText(item, 150))
+    .filter(Boolean)
+    .filter((item) => {
+      const key = item.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, limit);
+}
+
 function firstActionableTask(tasks = []) {
   return (tasks || []).find((task) => task.type !== "send_slack_update") || {};
 }
@@ -4327,59 +4872,633 @@ function plainIssueTitle(audit = {}, tasks = []) {
 function businessImpactForIssue(issue = "") {
   const text = String(issue || "").toLowerCase();
   if (/(tracking|conversion|ga4|gtm|pixel|tag|measurement|mapping)/.test(text)) {
-    return "We cannot reliably see which ads create real leads or sales, so budget can go to the wrong traffic.";
+    return "Nie widzimy jeszcze pewnie, które reklamy robią realne leady albo sprzedaż, więc budżet może iść w zły ruch.";
   }
   if (/(search term|keyword|query|negative)/.test(text)) {
-    return "Your ads may show for people who are unlikely to become customers.";
+    return "Reklamy mogą pokazywać się ludziom, którzy raczej nie zostaną klientami.";
   }
   if (/(spend|budget|roas|cpa|cost|campaign)/.test(text)) {
-    return "Money may keep going into campaigns that are not proving business results.";
+    return "Pieniądze mogą dalej iść w kampanie, które nie dowożą widocznego wyniku biznesowego.";
   }
   if (/(landing|page|form|cta|website)/.test(text)) {
-    return "People who click may not clearly reach the next step.";
+    return "Ludzie po kliknięciu mogą nie dojść jasno do następnego kroku.";
   }
   if (/(creative|asset|ad copy|angle)/.test(text)) {
-    return "The ads may not explain the offer clearly enough to turn attention into demand.";
+    return "Reklamy mogą nie tłumaczyć oferty wystarczająco jasno, żeby zamienić uwagę w popyt.";
   }
-  return "This makes the next marketing decision less reliable until it is checked.";
+  return "To osłabia kolejną decyzję marketingową, dopóki tego nie sprawdzimy.";
 }
 
 function nextStepForIssue(issue = "", task = {}) {
   const action = Array.isArray(task.actions) && task.actions.length ? task.actions[0] : "";
   const text = `${issue} ${action}`.toLowerCase();
   if (/(tracking|conversion|ga4|gtm|pixel|tag|measurement|mapping)/.test(text)) {
-    return "I will prepare the measurement fix first and ask before changing tracking.";
+    return "Najpierw przygotuję naprawę pomiaru i zapytam, zanim zmienię tracking.";
   }
   if (/(search term|keyword|query|negative)/.test(text)) {
-    return "I will prepare the search terms to exclude and ask before changing the account.";
+    return "Przygotuję listę oczywistych wykluczeń i zapytam, zanim zmienię konto.";
   }
   if (/(spend|budget|roas|cpa|cost|campaign)/.test(text)) {
-    return "I will prepare the budget or campaign change and ask before anything goes live.";
+    return "Przygotuję zmianę kampanii albo budżetu i zapytam, zanim cokolwiek pójdzie live.";
   }
   if (/(landing|page|form|cta|website)/.test(text)) {
-    return "I will prepare the website fix or brief and ask before implementation.";
+    return "Przygotuję poprawkę strony albo krótki brief i zapytam przed wdrożeniem.";
   }
   if (/(creative|asset|ad copy|angle)/.test(text)) {
-    return "I will prepare the next creative direction and ask before launch.";
+    return "Przygotuję kolejny kierunek kreacji i zapytam przed startem.";
   }
-  return action ? `I will prepare this next: ${shortSlackText(action, 120)}` : "I will prepare the next step and ask before anything changes.";
+  return action ? `Przygotuję to jako następny krok: ${shortSlackText(action, 120)}` : "Przygotuję następny krok i zapytam, zanim coś zmienię.";
+}
+
+const BOTTLENECK_FAMILY_COPY = {
+  tracking_untrusted: {
+    impact: "Nie widzimy jeszcze pewnie, które reklamy robią realne leady albo sprzedaż, więc budżet może iść w zły ruch.",
+    action: "Najpierw przygotuję naprawę pomiaru i zapytam, zanim zmienię tracking.",
+  },
+  wasted_spend: {
+    impact: "Reklamy mogą wydawać pieniądze na ludzi, którzy raczej nie zostaną klientami.",
+    action: "Przygotuję sprzątanie przepalonego budżetu i zapytam, zanim zmienię konto.",
+  },
+  campaign_structure: {
+    impact: "Pieniądze mogą dalej iść w kampanie, które nie dowożą widocznego wyniku biznesowego.",
+    action: "Przygotuję zmianę kampanii i zapytam, zanim cokolwiek pójdzie live.",
+  },
+  landing_page: {
+    impact: "Ludzie po kliknięciu mogą nie dojść jasno do następnego kroku.",
+    action: "Przygotuję poprawkę strony albo krótki brief i zapytam przed wdrożeniem.",
+  },
+  creative: {
+    impact: "Reklamy mogą nie tłumaczyć oferty wystarczająco jasno, żeby zamienić uwagę w popyt.",
+    action: "Przygotuję kolejny kierunek kreacji i zapytam przed startem.",
+  },
+  missing_context: {
+    impact: "Brakuje mi jednego faktu biznesowego, bez którego rekomendacja mogłaby być zbyt generyczna albo ryzykowna.",
+    action: "Najpierw dopytam o brakujący kontekst, dopiero potem zarekomenduję zmianę na koncie.",
+  },
+  stable_account: {
+    impact: "Na obecnych danych nie widzę pilnego blokera.",
+    action: "Będę dalej pilnować tematu i odezwę się, kiedy pojawi się coś wartego decyzji.",
+  },
+};
+
+function bottleneckFamilyFromText(text = "", area = "", source = "") {
+  const haystack = `${text} ${area} ${source}`.toLowerCase();
+  if (/(search term|search query|keyword|negative|irrelevant|waste|wasted|placement)/.test(haystack)) return "wasted_spend";
+  if (/(tracking|conversion|measurement|mapping|gtm|ga4|pixel|tag|event|purchase|lead|signup|attribution)/.test(haystack)) return "tracking_untrusted";
+  if (/(landing|page|form|cta|thank-you|website|conversion path|lead capture)/.test(haystack)) return "landing_page";
+  if (/(creative|asset|ad copy|angle|fatigue|hook|image|video)/.test(haystack)) return "creative";
+  if (/(context|persona|offer|pricing|market|business fact|company fact|missing data|missing proof|confirm)/.test(haystack)) return "missing_context";
+  if (/(campaign|budget|bid|bidding|learning|spend|roas|cpa|ad set|objective|structure)/.test(haystack)) return "campaign_structure";
+  if (area === "paid_performance") return "campaign_structure";
+  if (["tracking", "conversion_mapping"].includes(area)) return "tracking_untrusted";
+  if (["cta", "proof", "offer"].includes(area) || /website/i.test(source)) return "landing_page";
+  return "missing_context";
+}
+
+function bottleneckSeverityValue(severity = "medium") {
+  return { critical: 5, high: 4, medium: 3, low: 2 }[clampAuditSeverity(severity, "medium")] || 3;
+}
+
+function bottleneckConfidenceValue(confidence = "medium") {
+  return { high: 1, medium: 0.75, low: 0.45 }[clampAuditConfidence(confidence, "medium")] || 0.75;
+}
+
+function bottleneckBusinessImpactValue(family = "missing_context") {
+  return {
+    tracking_untrusted: 5,
+    wasted_spend: 4.7,
+    campaign_structure: 4.1,
+    landing_page: 3.7,
+    creative: 3.3,
+    missing_context: 3,
+    stable_account: 1,
+  }[family] || 3;
+}
+
+function bottleneckFixabilityValue(candidate = {}) {
+  const task = candidate.task || {};
+  const adapter = task.id || task.type ? taskExecutionAdapter(task) : null;
+  const text = `${candidate.issue || ""} ${candidate.recommended_action || ""} ${task.type || ""}`.toLowerCase();
+  if (adapter?.kind === "draft_only") return 4.2;
+  if (adapter?.kind === "recurring_watch") return 3.2;
+  if (adapter?.kind === "external_write_required") return 2.8;
+  if (adapter?.kind === "connector_required") return 2.3;
+  if (/(prepare|repair|fix|exclude|map|validate|draft)/.test(text)) return 3.6;
+  if (/(connect|confirm|ask)/.test(text)) return 2.7;
+  return 3;
+}
+
+function bottleneckSafetyValue(candidate = {}) {
+  const task = candidate.task || {};
+  const adapter = task.id || task.type ? taskExecutionAdapter(task) : null;
+  if (candidate.family === "stable_account") return 1.2;
+  if (adapter?.external_writes) return 0.65;
+  if (candidate.family === "tracking_untrusted") return 0.95;
+  if (candidate.family === "wasted_spend") return 0.9;
+  if (candidate.family === "campaign_structure") return 0.8;
+  return 1;
+}
+
+function bottleneckPriority(score = 0, severity = "medium") {
+  if (severity === "critical" || score >= 70) return "critical";
+  if (severity === "high" || score >= 45) return "high";
+  if (score >= 20) return "medium";
+  return "low";
+}
+
+function bottleneckExecutionMode(task = {}, family = "") {
+  if (family === "stable_account") return "read_only";
+  const adapter = task.id || task.type ? taskExecutionAdapter(task) : null;
+  if (adapter?.external_writes) return "auto_execute_after_separate_approval";
+  if (adapter?.kind === "draft_only") return "assisted_execute";
+  if (adapter?.kind === "connector_required") return "manual_execute";
+  if (adapter?.mode) return adapter.mode;
+  return "assisted_execute";
+}
+
+function bottleneckRiskTier(task = {}, family = "") {
+  const adapter = task.id || task.type ? taskExecutionAdapter(task) : null;
+  if (family === "stable_account") return "T0";
+  if (adapter?.external_writes) return "T4";
+  return {
+    tracking_untrusted: "T3",
+    wasted_spend: "T2",
+    campaign_structure: "T3",
+    landing_page: "T1",
+    creative: "T1",
+    missing_context: "T1",
+  }[family] || "T1";
+}
+
+function normalizeBottleneckEvidence(evidence = []) {
+  return (evidence || [])
+    .map((item) => {
+      if (typeof item === "string") return { source: "Lumy", status: "observed", detail: shortSlackText(item, 180) };
+      return {
+        source: shortSlackText(item.source || "Lumy", 80),
+        status: shortSlackText(item.status || "observed", 40),
+        detail: shortSlackText(item.detail || item.text || item.claim || "", 180),
+      };
+    })
+    .filter((item) => item.detail)
+    .slice(0, 4);
+}
+
+function bottleneckRecommendedAction(input = {}, family = "missing_context", copy = BOTTLENECK_FAMILY_COPY.missing_context) {
+  const action = input.recommended_action || input.next || input.action || "";
+  if (!action) return copy.action || nextStepForIssue(input.issue || "", input.task || {});
+  if (family === "tracking_untrusted" && /^(confirm|validate|map|check)\b/i.test(action)) return copy.action;
+  return action;
+}
+
+function buildBottleneckCandidate(input = {}) {
+  const issueText = input.issue || input.claim || input.title || "One important marketing issue needs attention.";
+  const family = input.family || bottleneckFamilyFromText(
+    `${issueText} ${input.recommended_action || ""}`,
+    input.area || input.finding_area || "",
+    input.source || "",
+  );
+  const severity = clampAuditSeverity(input.severity || input.risk, "medium");
+  const confidence = clampAuditConfidence(input.confidence, input.source_type === "watch" ? "medium" : "medium");
+  const partial = {
+    family,
+    issue: shortSlackText(issueText, 180),
+    recommended_action: input.recommended_action || input.next || input.action || "",
+    task: input.task || null,
+  };
+  const scoreInputs = {
+    severity: bottleneckSeverityValue(severity),
+    confidence: bottleneckConfidenceValue(confidence),
+    business_impact: bottleneckBusinessImpactValue(family),
+    fixability: bottleneckFixabilityValue(partial),
+    safety: bottleneckSafetyValue(partial),
+  };
+  const score = Number(Object.values(scoreInputs).reduce((product, value) => product * value, 1).toFixed(2));
+  const copy = BOTTLENECK_FAMILY_COPY[family] || BOTTLENECK_FAMILY_COPY.missing_context;
+  return {
+    family,
+    trigger_type: family,
+    priority: bottleneckPriority(score, severity),
+    issue: partial.issue,
+    observation: partial.issue,
+    business_impact: input.business_impact || copy.impact || businessImpactForIssue(partial.issue),
+    recommended_action: bottleneckRecommendedAction({ ...input, issue: partial.issue }, family, copy),
+    approval_required: family !== "stable_account",
+    risk_tier: bottleneckRiskTier(input.task || {}, family),
+    execution_mode: bottleneckExecutionMode(input.task || {}, family),
+    source: input.source || "",
+    severity,
+    confidence,
+    evidence: normalizeBottleneckEvidence(input.evidence),
+    score,
+    score_inputs: scoreInputs,
+    task_id: input.task?.id || "",
+    check_id: input.check_id || "",
+    source_type: input.source_type || "audit",
+  };
+}
+
+function bottleneckCandidatesFromFindings(output = {}) {
+  return (output.findings || []).map((finding) => buildBottleneckCandidate({
+    issue: finding.claim,
+    area: finding.area,
+    severity: finding.severity,
+    confidence: finding.confidence,
+    recommended_action: finding.next,
+    source: finding.evidence?.[0]?.source || "",
+    evidence: finding.evidence || [],
+    check_id: finding.id || "",
+    source_type: "finding",
+  }));
+}
+
+function bottleneckCandidatesFromTasks(tasks = []) {
+  return (tasks || [])
+    .filter((task) => !["send_slack_update", "recurring_watch"].includes(task.type))
+    .map((task) => buildBottleneckCandidate({
+      issue: task.title || task.outcome || task.why,
+      area: task.finding_area,
+      severity: task.risk || "medium",
+      confidence: task.manual_review_required ? "medium" : "high",
+      recommended_action: Array.isArray(task.actions) && task.actions.length ? task.actions[0] : task.outcome,
+      source: task.source || "",
+      evidence: [
+        task.why ? { source: task.source || "Task", status: "observed", detail: task.why } : null,
+        task.outcome ? { source: task.source || "Task", status: "planned", detail: task.outcome } : null,
+      ].filter(Boolean),
+      task,
+      check_id: task.check_id || "",
+      source_type: "task",
+    }));
+}
+
+function bottleneckCandidatesFromChecks(checks = []) {
+  return (checks || [])
+    .filter((check) => check && check.title)
+    .filter((check) => !(check.source === "slack" && check.severity === "low"))
+    .map((check) => buildBottleneckCandidate({
+      issue: check.title,
+      severity: check.severity || "medium",
+      confidence: check.confidence || "medium",
+      recommended_action: check.next,
+      source: check.source || "",
+      evidence: [{ source: check.source || "watch", status: "observed", detail: check.detail || check.title }],
+      source_type: "watch",
+    }));
+}
+
+function stableBottleneck(audit = {}) {
+  const issue = "Nie widzę teraz pilnego blokera.";
+  return buildBottleneckCandidate({
+    family: "stable_account",
+    issue,
+    severity: "low",
+    confidence: "medium",
+    source: audit.url || "Lumy",
+    recommended_action: BOTTLENECK_FAMILY_COPY.stable_account.action,
+    evidence: [{ source: "Lumy", status: "observed", detail: "No high-confidence candidate finding was selected." }],
+    source_type: "stable",
+  });
+}
+
+function operatorInsightForBottleneck(bottleneck = {}) {
+  if (bottleneck.family === "tracking_untrusted") return "Nie ufam jeszcze decyzjom na bazie konwersji.";
+  if (bottleneck.family === "missing_context" && /company facts|missing/i.test(bottleneck.issue || "")) {
+    return "Rekomendacja będzie zbyt generyczna, dopóki nie potwierdzimy kontekstu biznesowego.";
+  }
+  return shortSlackText(bottleneck.issue || "Jedna rzecz w marketingu wymaga uwagi.", 160);
+}
+
+export function selectPrimaryBottleneck(audit = {}, options = {}) {
+  const output = audit.audit || audit || {};
+  const tasks = options.tasks || output.tasks || [];
+  const candidates = [
+    ...bottleneckCandidatesFromFindings(output),
+    ...bottleneckCandidatesFromTasks(tasks),
+    ...bottleneckCandidatesFromChecks(options.checks || []),
+  ].filter((candidate) => candidate.issue && candidate.family !== "stable_account");
+  const actionable = candidates
+    .filter((candidate) => candidate.score >= 8)
+    .sort((a, b) => {
+      const scoreDelta = b.score - a.score;
+      if (scoreDelta) return scoreDelta;
+      return bottleneckSeverityValue(b.severity) - bottleneckSeverityValue(a.severity);
+    });
+  return actionable[0] || stableBottleneck(audit);
+}
+
+export function buildBottleneckSlackPayload(audit = {}, options = {}) {
+  const bottleneck = selectPrimaryBottleneck(audit, options);
+  const insight = operatorInsightForBottleneck(bottleneck);
+  const clientLines = bottleneck.family === "stable_account"
+    ? [
+      "Mam pierwszy obraz.",
+      "Nie widzę teraz pożaru.",
+      bottleneck.recommended_action,
+      lumyQueueDetailsLine(),
+      lumySafetyLine(),
+    ]
+    : [
+      `Mam jedną rzecz, którą warto ogarnąć teraz: ${insight}`,
+      `Dlaczego: ${bottleneck.business_impact}`,
+      `Dalej zrobiłbym tak: ${bottleneck.recommended_action}`,
+      bottleneck.approval_required ? lumyApprovalLine() : "",
+      lumyQueueDetailsLine(),
+      lumySafetyLine(),
+    ];
+  const messageIdBase = `${audit.audit_id || "latest"}:${bottleneck.family}:${bottleneck.task_id || bottleneck.check_id || bottleneck.issue}`;
+  return {
+    bottleneck,
+    client_message: clientLines.filter(Boolean).join("\n"),
+    operator_payload: {
+      message_id: `msg_${crypto.createHash("sha1").update(messageIdBase).digest("hex").slice(0, 12)}`,
+      mode: "operator",
+      trigger_type: bottleneck.trigger_type,
+      priority: bottleneck.priority,
+      account: audit.url || audit.audit_id || "latest",
+      source: bottleneck.source,
+      issue: bottleneck.issue,
+      business_impact: bottleneck.business_impact,
+      recommended_action: bottleneck.recommended_action,
+      approval_required: bottleneck.approval_required,
+      risk_tier: bottleneck.risk_tier,
+      execution_mode: bottleneck.execution_mode,
+      commands: ["approve latest", "reject latest", "edit latest: ...", "why", "status"],
+      history_log_id: `hist_${bottleneck.task_id || bottleneck.check_id || bottleneck.family}`,
+      score: bottleneck.score,
+      score_inputs: bottleneck.score_inputs,
+      evidence: bottleneck.evidence,
+    },
+  };
+}
+
+function bottleneckEvidenceSlackLines(bottleneck = {}) {
+  const evidence = (bottleneck.evidence || []).filter((item) => item.detail).slice(0, 3);
+  if (!evidence.length) {
+    return ["- [BRAK DANYCH - do weryfikacji] Nie mam jeszcze twardego źródła, więc traktuję to jako hipotezę."];
+  }
+  return evidence.map((item) => {
+    const source = item.source || "Lumy";
+    const status = item.status ? ` (${item.status})` : "";
+    return `- ${source}${status}: ${shortSlackText(item.detail, 150)}`;
+  });
+}
+
+function auditMissingProofSlackLines(audit = {}) {
+  const output = audit.audit || audit || {};
+  const sourceCoverageMissing = (output.source_coverage || [])
+    .filter((source) => source.status && source.status !== "available")
+    .map((source) => `${source.label || source.source || source.id || "source"}: ${source.reason || source.status}`);
+  return uniqueSlackItems([
+    ...(output.missing_data || []),
+    ...(audit.provider_evidence?.missing_fields || []),
+    ...sourceCoverageMissing,
+  ], 4);
+}
+
+function auditScorecardChecks(audit = {}) {
+  const sections = audit.audit?.audit_scorecard?.sections || [];
+  return sections.flatMap((section) => (section.groups || []).flatMap((group) => (group.checks || []).map((check) => ({
+    ...check,
+    section_id: section.id || "",
+    section_label: section.label || section.source || section.id || "",
+    group_id: group.id || "",
+    group_title: group.title || group.label || group.id || "",
+  }))));
+}
+
+function auditFindingsForTopic(audit = {}, topic = {}) {
+  const terms = topic.terms || [];
+  const sources = topic.sources || [];
+  const areas = topic.areas || [];
+  const checks = auditScorecardChecks(audit);
+  const findings = audit.audit?.findings || [];
+  const tasks = audit.audit?.tasks || [];
+  const searchable = (item = {}) => [
+    item.source,
+    item.section_label,
+    item.group_title,
+    item.area,
+    item.title,
+    item.label,
+    item.claim,
+    item.summary,
+    item.outcome,
+    item.next,
+    item.type,
+  ].filter(Boolean).join(" ").toLowerCase();
+  const sourceMatches = (item = {}) => !sources.length || sources.some((source) => searchable(item).includes(source.toLowerCase()));
+  const areaMatches = (item = {}) => !areas.length || areas.includes(item.area) || areas.some((area) => searchable(item).includes(area.toLowerCase()));
+  const termMatches = (item = {}) => !terms.length || terms.some((term) => searchable(item).includes(term.toLowerCase()));
+  return [
+    ...checks.filter((item) => sourceMatches(item) && (areaMatches(item) || termMatches(item))),
+    ...findings.filter((item) => sourceMatches(item) && (areaMatches(item) || termMatches(item))),
+    ...tasks.filter((item) => sourceMatches(item) && (areaMatches(item) || termMatches(item))),
+  ].filter((item) => item.status !== "pass").slice(0, 3);
+}
+
+function auditTopicLine(item = {}) {
+  const title = item.title || item.label || item.claim || item.summary || item.outcome || item.group_title || "Wątek do sprawdzenia";
+  const next = item.next || item.recommended_action || item.action || "";
+  const source = item.source || item.section_label || "";
+  const status = item.status && item.status !== "review" ? `${item.status}: ` : "";
+  const suffix = next ? ` -> ${shortSlackText(next, 120)}` : "";
+  return `- ${source ? `${source}: ` : ""}${status}${shortSlackText(title, 145)}${suffix}`;
+}
+
+function auditTopicThreadMessage(topic = {}, audit = {}) {
+  const items = auditFindingsForTopic(audit, topic);
+  const lines = items.length
+    ? items.map(auditTopicLine)
+    : [`- [BRAK DANYCH - do weryfikacji] ${topic.empty}`];
+  return [
+    `*${topic.title}*`,
+    ...lines,
+  ].join("\n");
+}
+
+export function operatorThreadDetails(audit = {}) {
+  const missingProof = auditMissingProofSlackLines(audit);
+  const bottleneck = slackBottleneck(audit, audit.audit?.tasks || []);
+  const topics = [
+    {
+      title: "Komunikacja / social proof",
+      sources: ["Website"],
+      areas: ["proof", "offer", "trust", "copy"],
+      terms: ["social proof", "testimonial", "case", "guarantee", "proof", "communication", "offer", "headline", "copy"],
+      empty: "Nie widzę jeszcze twardego wniosku o proofie albo komunikacji z obecnych danych.",
+    },
+    {
+      title: "Ścieżka konwersji",
+      sources: ["Website"],
+      areas: ["conversion", "conversion_path", "cro"],
+      terms: ["conversion", "cta", "form", "checkout", "signup", "lead", "path"],
+      empty: "Nie mam jeszcze wystarczająco mocnego sygnału o samej ścieżce konwersji.",
+    },
+    {
+      title: "Tracking",
+      sources: ["Website", "GTM", "GA4", "Analytics", "Meta Ads"],
+      areas: ["tracking", "conversion_mapping"],
+      terms: ["tracking", "measurement", "conversion mapping", "event", "pixel", "tag"],
+      empty: "Tracking nadal wymaga potwierdzenia źródeł, zanim oprę na nim decyzje budżetowe.",
+    },
+    {
+      title: "Google Ads",
+      sources: ["Google Ads"],
+      areas: ["paid_performance", "data_quality", "conversion_mapping"],
+      terms: ["google ads", "search terms", "campaign", "spend", "clicks"],
+      empty: "Google Ads jest czytelny przez Pipeboard, ale ten audyt nie wskazał osobnego punktu do rozpisania w tym wątku.",
+    },
+    {
+      title: "Meta Ads",
+      sources: ["Meta Ads"],
+      areas: ["paid_performance", "data_quality", "conversion_mapping"],
+      terms: ["meta ads", "facebook", "campaign", "purchase", "spend", "conversion"],
+      empty: "Meta Ads jest czytelne przez Pipeboard, ale conversion mapping nadal ogranicza pewność rekomendacji.",
+    },
+  ].map((topic) => auditTopicThreadMessage(topic, audit));
+  const final = [
+    "*Co zrobiłbym najpierw*",
+    `- ${operatorInsightForBottleneck(bottleneck)}`,
+    `- Dlaczego: ${bottleneck.business_impact}`,
+    `- Następny bezpieczny krok: ${bottleneck.recommended_action}`,
+    missingProof.length ? "- Czego nie udaję, że wiem:" : "",
+    ...missingProof.map((item) => `  - ${item}`),
+    "- Nie robię jeszcze CPA/ROAS/scale claimów, dopóki conversion mapping nie jest potwierdzony.",
+    `- ${lumySafetyLine()}`,
+  ].filter(Boolean).join("\n");
+  return [...topics, final];
+}
+
+export function whySlackMessage(audit = {}, options = {}) {
+  const output = audit.audit || audit || {};
+  const tasks = options.tasks || output.tasks || [];
+  const bottleneck = selectPrimaryBottleneck(audit, { tasks, checks: options.checks || [] });
+  const missingProof = auditMissingProofSlackLines(audit);
+  return [
+    "Jasne, pokażę bebeszki.",
+    `Dlaczego ten temat pierwszy: ${operatorInsightForBottleneck(bottleneck)}`,
+    `Wpływ na decyzję: ${bottleneck.business_impact}`,
+    "Na czym to opieram:",
+    ...bottleneckEvidenceSlackLines(bottleneck),
+    missingProof.length ? "Czego jeszcze nie udaję, że wiem:" : "",
+    ...missingProof.map((item) => `- ${item}`),
+    `Najbezpieczniejszy następny krok: ${bottleneck.recommended_action}`,
+    lumyQueueDetailsLine(),
+    lumySafetyLine(),
+  ].filter(Boolean).join("\n");
+}
+
+function gtmProposalCommandFor(proposal = {}) {
+  const phrase = proposal.capability?.approval_phrase || "";
+  if (phrase === "TAK_GTM_PUBLISH") return "approve gtm publish <version_id>";
+  if (phrase === "TAK_GTM_DELETE") return "approve gtm delete latest";
+  if (phrase === "TAK_GTM_WRITE") return "approve gtm write latest";
+  return "";
+}
+
+export function buildGtmSlackOperatorPayload(proposal = {}, options = {}) {
+  const publishStep = Boolean(proposal.capability?.publish_step);
+  const command = gtmProposalCommandFor(proposal);
+  const request = proposal.request || {};
+  const scope = {
+    account_id: request.accountId || options.account_id || "",
+    container_id: request.containerId || options.container_id || "",
+    workspace_id: request.workspaceId || options.workspace_id || "",
+    target: request.entityId || "latest",
+  };
+  return {
+    mode: "operator",
+    surface: "marek_slack_only",
+    platform: "GTM",
+    proposal_status: proposal.status || "unknown",
+    action: {
+      resource: request.resource || "",
+      operation: request.operation || "",
+      summary: proposal.diff?.summary || "",
+      risk_tier: proposal.capability?.risk_tier || "",
+      execution_mode: proposal.capability?.execution_mode || "",
+      approval_required: Boolean(proposal.capability?.approval_required),
+      approval_phrase: proposal.capability?.approval_phrase || "",
+      command,
+    },
+    approval_flow: {
+      scope,
+      write_allowed: true,
+      publish_allowed: true,
+      publish_is_separate_gate: true,
+      steps: [
+        {
+          stage: "workspace_change",
+          effect: "Create/update/revert/sync a GTM workspace draft only.",
+          command: "approve gtm write latest",
+          confirmation: "TAK_GTM_WRITE",
+        },
+        {
+          stage: "verify_preview",
+          effect: "Verify the draft through read-after-write and GTM Preview where possible.",
+          command: "gtm status",
+          confirmation: "",
+        },
+        {
+          stage: "live_publish",
+          effect: "Publish an already prepared container version to the live GTM container.",
+          command: "approve gtm publish <version_id>",
+          confirmation: "TAK_GTM_PUBLISH",
+        },
+      ],
+    },
+    guardrails: [
+      "Slack messages go to Marek/operator workspace during MVP.",
+      "Workspace writes and live publish are separate approval gates.",
+      "A publish command must name a concrete version id before live release.",
+      "No customer-facing Slack message is sent by this operator payload.",
+    ],
+    history_log_id: `hist_gtm_${request.operation || "action"}_${request.entityId || "latest"}`,
+  };
+}
+
+export function gtmSlackApprovalMessage(proposal = {}, options = {}) {
+  const payload = buildGtmSlackOperatorPayload(proposal, options);
+  if (proposal.ok === false) {
+    return [
+      "GTM proposal is not ready.",
+      proposal.errors?.length ? `Blocked: ${proposal.errors.join("; ")}` : "",
+      "No GTM change was made.",
+    ].filter(Boolean).join("\n");
+  }
+  return [
+    "GTM action prepared for Marek approval.",
+    `Change: ${payload.action.summary || "GTM action proposal"}`,
+    `Risk: ${payload.action.risk_tier || "unknown"}`,
+    payload.action.command ? `Approve workspace change: reply \`${payload.action.command}\`.` : "This action does not require a write approval.",
+    payload.action.approval_phrase ? `Internal confirmation: \`${payload.action.approval_phrase}\`.` : "",
+    payload.action.approval_phrase === "TAK_GTM_PUBLISH"
+      ? "This is the live publish gate. It must reference a concrete container version."
+      : "Publish is not bundled. After preview/version verification, use `approve gtm publish <version_id>`.",
+    "No GTM change was made by this Slack message.",
+  ].filter(Boolean).join("\n");
+}
+
+function slackBottleneck(audit = {}, tasks = []) {
+  return buildBottleneckSlackPayload(audit, { tasks }).bottleneck;
 }
 
 function detailsSlackLink(audit = {}, req) {
   if (!audit.audit_id || !req) return "";
-  return `Details: ${implementationUrl(audit.audit_id, req)}`;
+  return `Pełny zapis w panelu: ${implementationUrl(audit.audit_id, req)}`;
 }
 
 export function approvalSlackMessage(audit, req, tasks = []) {
   const sourceTasks = tasks.length ? tasks : (audit.audit?.tasks || []);
-  const firstTask = firstActionableTask(sourceTasks);
-  const issue = plainIssueTitle(audit, sourceTasks);
+  const bottleneck = slackBottleneck(audit, sourceTasks);
   return [
-    "Approved. I am working on the first fix now.",
-    `Focus: ${issue}`,
-    `Why it matters: ${businessImpactForIssue(issue)}`,
-    `Next: ${nextStepForIssue(issue, firstTask)}`,
-    "I will not change ads or tracking without approval.",
+    "Git, biorę pierwszy krok.",
+    `Na tapecie: ${operatorInsightForBottleneck(bottleneck)}`,
+    `Dlaczego to ważne: ${bottleneck.business_impact}`,
+    `Dalej: ${bottleneck.recommended_action}`,
+    lumyQueueLine(),
+    lumySafetyLine(),
     detailsSlackLink(audit, req),
   ].filter(Boolean).join("\n");
 }
@@ -4388,23 +5507,23 @@ export function operatorSlackMessage(event, context = {}) {
   const req = context.req || (context.baseUrl ? requestFromBaseUrl(context.baseUrl) : undefined);
   if (event === "slack_connected") {
     return [
-      "Lumy is connected to Slack.",
-      "I will send short updates only when there is something worth acting on.",
-      "I will not change ads or tracking without approval.",
+      "Cześć, jestem Lumy, Twój wirtualny performance manager.",
+      "Przejmuję temat reklam, a Ty zapnij pasy i się zrelaksuj.",
+      "Będę pisać krótko: tylko kiedy coś ma znaczenie albo potrzebuję decyzji.",
+      lumyHelpLine(),
+      `${lumySafetyLine()} Zaczynamy? :)`,
     ].join("\n");
   }
   if (event === "plan_ready") {
     const audit = context.audit || {};
-    const tasks = audit.audit?.tasks || [];
-    const firstTask = firstActionableTask(tasks);
-    const issue = plainIssueTitle(audit, tasks);
+    const topics = auditConversationTopics(audit);
     return [
-      `I checked ${audit.url || "this account"}.`,
-      `Main issue: ${issue}`,
-      `Why it matters: ${businessImpactForIssue(issue)}`,
-      `Next: ${nextStepForIssue(issue, firstTask)}`,
-      "Approve: reply `approve latest`.",
-      audit.audit_id && req ? `Details: ${implementationUrl(audit.audit_id, req).replace("#implementation", "#result")}` : "",
+      `Sprawdziłem ${audit.url || "to konto"}.`,
+      `Mam kilka wniosków odnośnie ${topics}.`,
+      "Mam też rekomendacje i plan naprawczy ;)",
+      "Mogę rozwinąć każdy pomysł tutaj, punkt po punkcie.",
+      "Albo po prostu napisz, czego potrzebujesz - chętnie pomogę z czymkolwiek.",
+      lumySafetyLine(),
     ].filter(Boolean).join("\n");
   }
   if (event === "plan_approved") {
@@ -4412,14 +5531,14 @@ export function operatorSlackMessage(event, context = {}) {
   }
   if (event === "needs_action") {
     const report = context.report || {};
-    const first = report.checks?.[0];
-    const issue = shortSlackText(first?.title || "One thing needs attention.");
+    const bottleneck = selectPrimaryBottleneck({}, { checks: report.checks || [] });
+    if (bottleneck.family === "stable_account") return buildBottleneckSlackPayload({}, { checks: [] }).client_message;
     return [
-      "Quick update: I found one thing worth attention.",
-      `Issue: ${issue}`,
-      `Why it matters: ${businessImpactForIssue(issue)}`,
-      first?.next ? `Next: ${shortSlackText(first.next, 140)}` : "Next: I will keep watching and only ask when action is needed.",
-      "No changes were made without approval.",
+      `Mam jedną rzecz, którą warto teraz ogarnąć: ${operatorInsightForBottleneck(bottleneck)}`,
+      `Dlaczego: ${bottleneck.business_impact}`,
+      `Dalej zrobiłbym tak: ${bottleneck.recommended_action}`,
+      lumyQueueDetailsLine(),
+      lumySafetyLine(),
     ].filter(Boolean).join("\n");
   }
   return "";
@@ -4582,6 +5701,69 @@ async function startConnectorOAuth(req, res) {
     await startPipedreamConnectorOAuth(req, res, provider, wantsJson);
     return;
   }
+  if (provider === "google" && authProvider === "pipeboard") {
+    const status = pipeboardGoogleStatus(process.env);
+    const payload = {
+      ok: status.configured,
+      provider,
+      status: status.configured ? "configured_externally" : "configuration_required",
+      auth_provider: "pipeboard",
+      source: "pipeboard_mcp",
+      message: status.configured
+        ? "Google Ads is managed in Pipeboard. Use the readiness status to confirm the connected Google Ads account."
+        : "Configure LUMY_PIPEBOARD_MCP_API_TOKEN after connecting Google Ads in Pipeboard.",
+      return_path: "/?ads=google_connected",
+      write_policy: "read_only_mcp_no_external_writes",
+    };
+    if (wantsJson) {
+      jsonResponse(res, status.configured ? 200 : 503, payload);
+      return;
+    }
+    redirectResponse(res, payload.return_path);
+    return;
+  }
+  if (provider === "meta" && authProvider === "pipeboard") {
+    const status = pipeboardMetaStatus(process.env);
+    const payload = {
+      ok: status.configured,
+      provider,
+      status: status.configured ? "configured_externally" : "configuration_required",
+      auth_provider: "pipeboard",
+      source: "pipeboard_mcp",
+      message: status.configured
+        ? "Meta Ads is managed in Pipeboard. Use the readiness status to confirm the connected Meta account."
+        : "Configure LUMY_PIPEBOARD_MCP_API_TOKEN after connecting Meta Ads in Pipeboard.",
+      return_path: "/?ads=meta_connected",
+      write_policy: "read_only_mcp_no_external_writes",
+    };
+    if (wantsJson) {
+      jsonResponse(res, status.configured ? 200 : 503, payload);
+      return;
+    }
+    redirectResponse(res, payload.return_path);
+    return;
+  }
+  if (provider === "meta" && authProvider === "adweave") {
+    const status = adweaveMetaStatus(process.env);
+    const payload = {
+      ok: status.configured,
+      provider,
+      status: status.configured ? "configured_externally" : "configuration_required",
+      auth_provider: "adweave",
+      source: "adweave_mcp",
+      message: status.configured
+        ? "Meta Ads is managed in AdWeave. Use the readiness status to confirm the connected Meta account."
+        : "Configure LUMY_ADWEAVE_MCP_API_TOKEN after connecting Meta Ads in AdWeave.",
+      return_path: "/?ads=meta_connected",
+      write_policy: "read_only_mcp_no_external_writes",
+    };
+    if (wantsJson) {
+      jsonResponse(res, status.configured ? 200 : 503, payload);
+      return;
+    }
+    redirectResponse(res, payload.return_path);
+    return;
+  }
   if (!["google", "meta"].includes(provider)) throw httpError(400, "Flyweel connector fallback supports ads providers only.");
 
   const client = createFlyweelBridgeClient(process.env);
@@ -4658,14 +5840,22 @@ async function finishMetaOAuth(req, res) {
   redirectResponse(res, addAdsConnectedSignal("meta", expected.return_to || "/"));
 }
 
-async function sendPipedreamSlackPost(client, tester, accountId, candidate, text) {
+function slackPostBody(channel, text, options = {}) {
+  return {
+    channel,
+    text,
+    ...(options.thread_ts ? { thread_ts: options.thread_ts } : {}),
+  };
+}
+
+async function sendPipedreamSlackPost(client, tester, accountId, candidate, text, options = {}) {
   try {
     const payload = await client.proxyRequest({
       externalUserId: tester.external_user_id,
       accountId,
       url: "https://slack.com/api/chat.postMessage",
       method: "POST",
-      body: { channel: candidate.channel, text },
+      body: slackPostBody(candidate.channel, text, options),
     });
     const slackPayload = payload?.data && typeof payload.data === "object" ? payload.data : payload;
     if (slackPayload?.ok === false) {
@@ -4681,6 +5871,8 @@ async function sendPipedreamSlackPost(client, tester, accountId, candidate, text
       provider: "pipedream",
       target_source: candidate.source,
       target: candidate.channel,
+      channel: slackPayload?.channel || candidate.channel,
+      ts: slackPayload?.ts || "",
     };
   } catch (error) {
     return {
@@ -4692,7 +5884,7 @@ async function sendPipedreamSlackPost(client, tester, accountId, candidate, text
   }
 }
 
-async function postPipedreamSlackMessage(text, req, knownStatus = null) {
+async function postPipedreamSlackMessage(text, req, knownStatus = null, options = {}) {
   if (!req) return { ok: false, reason: "No tester request context for Pipedream Slack." };
   const tester = ensureTesterContext(req, null);
   const status = knownStatus || await pipedreamConnectorReadiness("slack", tester);
@@ -4718,8 +5910,9 @@ async function postPipedreamSlackMessage(text, req, knownStatus = null) {
   }
 
   const candidates = pipedreamSlackTargetCandidates({ env: process.env, status, auth });
+  if (options.channel) candidates.unshift({ channel: options.channel, source: "thread_channel" });
   for (const candidate of candidates) {
-    const result = await sendPipedreamSlackPost(client, tester, status.account_id, candidate, text);
+    const result = await sendPipedreamSlackPost(client, tester, status.account_id, candidate, text, options);
     attempts.push(result.ok ? { source: candidate.source, ok: true } : result);
     if (result.ok) return { ...result, attempts };
   }
@@ -4741,6 +5934,7 @@ async function postPipedreamSlackMessage(text, req, knownStatus = null) {
           status.account_id,
           { channel: dmChannel, source: "opened_dm" },
           text,
+          options,
         );
         attempts.push(result.ok ? { source: "opened_dm", ok: true } : result);
         if (result.ok) return { ...result, attempts };
@@ -4758,25 +5952,25 @@ async function postPipedreamSlackMessage(text, req, knownStatus = null) {
   };
 }
 
-async function postSlackMessage(text, req = null, knownPipedreamStatus = null) {
+async function postSlackMessage(text, req = null, knownPipedreamStatus = null, options = {}) {
   if (req && selfServiceConnectEnabled(req, "slack")) {
-    return postPipedreamSlackMessage(text, req, knownPipedreamStatus);
+    return postPipedreamSlackMessage(text, req, knownPipedreamStatus, options);
   }
   const tester = req ? ensureTesterContext(req, null) : null;
   const installation = await readSlackInstallation(tester?.id);
   const token = installation?.access_token || process.env.SLACK_BOT_TOKEN;
-  const target = slackMessageTarget(installation, process.env, { allowGlobalChannel: !tester });
+  const target = options.channel || slackMessageTarget(installation, process.env, { allowGlobalChannel: !tester });
   if (!token || !target) {
     return { ok: false, skipped: true, reason: "Slack is not connected yet." };
   }
-  const channel = await resolveSlackPostChannel(token, target);
+  const channel = options.channel || await resolveSlackPostChannel(token, target);
   const response = await fetch("https://slack.com/api/chat.postMessage", {
     method: "POST",
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Authorization": `Bearer ${token}`,
     },
-    body: JSON.stringify({ channel, text }),
+    body: JSON.stringify(slackPostBody(channel, text, options)),
   });
   return response.json();
 }
@@ -4863,7 +6057,7 @@ async function resolveSlackPostChannel(token, target) {
   return target;
 }
 
-async function postSlackMessageToChannel(text, channel, teamId = "") {
+async function postSlackMessageToChannel(text, channel, teamId = "", options = {}) {
   const installation = await readSlackInstallationForTeam(teamId);
   const token = installation?.access_token || process.env.SLACK_BOT_TOKEN;
   if (!token || !channel) {
@@ -4875,9 +6069,46 @@ async function postSlackMessageToChannel(text, channel, teamId = "") {
       "Content-Type": "application/json; charset=utf-8",
       "Authorization": `Bearer ${token}`,
     },
-    body: JSON.stringify({ channel, text }),
+    body: JSON.stringify(slackPostBody(channel, text, options)),
   });
   return response.json();
+}
+
+async function postPlanReadySlackNotification(audit, options = {}) {
+  const text = operatorSlackMessage("plan_ready", {
+    audit,
+    req: options.req,
+    baseUrl: options.baseUrl,
+  });
+  const main = options.channel
+    ? await postSlackMessageToChannel(text, options.channel, options.teamId || "")
+    : await postSlackMessage(text, options.req);
+  const channel = main?.channel || options.channel || main?.target || "";
+  const threadTs = main?.ts || "";
+  const threadReplies = [];
+  const detailMessages = operatorThreadDetails(audit);
+  if (main?.ok && channel && threadTs) {
+    for (const reply of detailMessages) {
+      const result = options.channel
+        ? await postSlackMessageToChannel(reply, channel, options.teamId || "", { thread_ts: threadTs })
+        : await postSlackMessage(reply, options.req, null, { channel, thread_ts: threadTs });
+      threadReplies.push({
+        ok: Boolean(result?.ok),
+        channel: result?.channel || channel,
+        ts: result?.ts || "",
+        error: result?.error || result?.reason || "",
+      });
+    }
+  }
+  return {
+    ...main,
+    thread_replies: {
+      attempted: Boolean(main?.ok && channel && threadTs),
+      sent: threadReplies.filter((reply) => reply.ok).length,
+      total: detailMessages.length,
+      failed: threadReplies.filter((reply) => !reply.ok).length,
+    },
+  };
 }
 
 function verifySlackSignature(req, rawBody) {
@@ -4908,6 +6139,13 @@ export function extractUrlFromSlackText(text) {
 
 export function parseSlackApprovalCommand(text) {
   const source = String(text || "").trim();
+  const natural = normalizedSlackCommandText(source)
+    .replace(/[,;:]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (/^(dawaj|lecimy|lecmy|dzialaj|rob|zaczynamy|przygotuj|przygotuj plan|przygotuj nastepny krok|mozesz dzialac|mozesz robic|brzmi dobrze|brzmi to dobrze|git dzialaj|ok dzialaj|okej dzialaj|jasne dzialaj|dobra dzialaj|dobra lecimy|dobra lecmy|ok dawaj|okej dawaj|jasne dawaj)$/.test(natural)) {
+    return { audit_id: "", latest: true };
+  }
   const match = source.match(/^(approve|approved|accept|akceptuj|zaakceptuj)(?:\s+plan)?(?:\s+(.+))?$/i);
   if (!match) return null;
   const target = String(match[2] || "").trim();
@@ -4919,13 +6157,26 @@ export function parseSlackApprovalCommand(text) {
   return normalized.error ? { audit_id: "", latest: false, error: normalized.error } : { audit_id: normalized.audit_id, latest: false };
 }
 
+export function parseSlackWhyCommand(text) {
+  const source = normalizedSlackCommandText(text);
+  const match = source.match(/^(dlaczego to wazne|dlaczego to pierwsze|czemu to pierwsze|dlaczego tak|czemu tak|skad to wiesz|pokaz dowody|why|dlaczego|czemu|dowody|evidence)(?:\s+(.+))?$/i);
+  if (!match) return null;
+  return { action: "why", target: String(match[2] || "latest").trim() || "latest" };
+}
+
 export function parseSlackTaskCommand(text) {
   const source = String(text || "").trim();
-  if (/^(status|tasks|task status|queue|kolejka|status zadan)$/i.test(source)) {
+  const normalizedSource = normalizedSlackCommandText(source);
+  if (/^(status|tasks|task status|queue|kolejka|status zadan|pokaz status|co masz w kolejce|pokaz kolejke|pokaz drobnice|co to znaczy drobnica|drobnica|status drobnicy|co jest w kolejce|co masz do zrobienia|co masz na tapecie|co masz teraz na tapecie|nad czym pracujesz|nad czym teraz pracujesz|czym sie zajmujesz|czym sie teraz zajmujesz|co teraz robisz)$/i.test(normalizedSource)) {
     return { action: "status" };
   }
-  if (/^(check|watch|run watch|sprawdz|sprawdz status|anomaly check)$/i.test(source)) {
+  if (/^(check|watch|run watch|sprawdz|sprawdz jeszcze raz|sprawdz status|anomaly check)$/i.test(normalizedSource)) {
     return { action: "watch" };
+  }
+
+  const naturalTask = normalizedSource.match(/^(dawaj|rusz|rob|zrob|startuj|zacznij)\s+(?:punkt\s+|task\s+|zadanie\s+)?([a-z0-9_-]+)$/i);
+  if (naturalTask) {
+    return { action: "approve", task_ref: String(naturalTask[2] || "").trim() };
   }
 
   const match = source.match(/^(approve|accept|akceptuj|zaakceptuj|start|block|blocked|zablokuj|done|finish|gotowe|ukoncz|reset)\s+(?:task|step|zadanie)?\s*([a-z0-9_-]+)?/i);
@@ -4948,6 +6199,245 @@ export function parseSlackTaskCommand(text) {
   return { action, task_ref: ref };
 }
 
+export function parseSlackGtmCommand(text) {
+  const source = String(text || "").trim();
+  if (/^(gtm\s+status|status\s+gtm)$/i.test(source)) {
+    return { scope: "gtm", action: "status" };
+  }
+  if (/^(gtm\s+why|why\s+gtm)(?:\s+(.+))?$/i.test(source)) {
+    return { scope: "gtm", action: "why", target: source.split(/\s+/).slice(2).join(" ") || "latest" };
+  }
+  const prepare = source.match(/^(?:gtm\s+prepare|prepare\s+gtm)(?:\s+(.+))?$/i);
+  if (prepare) {
+    return { scope: "gtm", action: "prepare", target: String(prepare[1] || "latest").trim() };
+  }
+  const reject = source.match(/^(?:reject|odrzuc)\s+gtm(?:\s+(.+))?$/i);
+  if (reject) {
+    return { scope: "gtm", action: "reject", target: String(reject[1] || "latest").trim() };
+  }
+  const approval = source.match(/^(approve|approved|accept|akceptuj|zaakceptuj)\s+gtm\s+(write|change|delete|remove|publish|opublikuj)(?:\s+(.+))?$/i);
+  if (!approval) return null;
+  const verb = approval[2].toLowerCase();
+  const rawTarget = String(approval[3] || "").trim();
+  const action = {
+    change: "approve_write",
+    write: "approve_write",
+    delete: "approve_delete",
+    remove: "approve_delete",
+    publish: "approve_publish",
+    opublikuj: "approve_publish",
+  }[verb] || "";
+  if (!GTM_SLACK_COMMAND_ACTIONS.has(action)) {
+    return { scope: "gtm", action: "", target: rawTarget, error: "GTM action is invalid." };
+  }
+  if (action === "approve_publish" && (!rawTarget || /^(latest|last|ostatni|ostatnia)$/i.test(rawTarget))) {
+    return {
+      scope: "gtm",
+      action,
+      target: rawTarget || "latest",
+      approval_phrase: "TAK_GTM_PUBLISH",
+      error: "Publish requires a concrete GTM container version id.",
+    };
+  }
+  return {
+    scope: "gtm",
+    action,
+    target: rawTarget || "latest",
+    approval_phrase: action === "approve_publish"
+      ? "TAK_GTM_PUBLISH"
+      : action === "approve_delete"
+        ? "TAK_GTM_DELETE"
+        : "TAK_GTM_WRITE",
+  };
+}
+
+export function gtmSlackCommandResponse(command = {}) {
+  if (!command || command.scope !== "gtm") return "";
+  if (command.error) {
+    return [
+      `GTM command blocked: ${command.error}`,
+      "No GTM change was made.",
+    ].join("\n");
+  }
+  if (command.action === "status") {
+    const status = gtmFullAdapterStatus(process.env);
+    return [
+      "GTM operator loop status:",
+      `Mode: ${status.mode}`,
+      `Executor bridge: ${status.runtime_executor_configured ? "configured" : "not configured"}`,
+      "Write gate: `approve gtm write latest`.",
+      "Publish gate: `approve gtm publish <version_id>`.",
+    ].join("\n");
+  }
+  if (command.action === "prepare") {
+    return [
+      "GTM prepare command received.",
+      "Use the current GTM proposal endpoint to generate a concrete diff first.",
+      "No GTM change was made.",
+    ].join("\n");
+  }
+  if (command.action === "why") {
+    return [
+      "GTM write and publish are separate because a workspace draft can be verified before the live container changes.",
+      "Marek Slack is the MVP operator surface; client-facing Slack remains off until recommendations are proven.",
+    ].join("\n");
+  }
+  if (command.action === "reject") {
+    return "GTM proposal rejected. No GTM change was made.";
+  }
+  return [
+    `GTM ${command.action.replace(/^approve_/, "")} approval received for ${command.target || "latest"}.`,
+    `Required confirmation: \`${command.approval_phrase}\`.`,
+    "No GTM change was made because no pending proposal executor is attached to this Slack message yet.",
+    "Next implementation step: bind the latest stored GTM proposal to this command, then call the guarded GTM executor.",
+  ].join("\n");
+}
+
+function isLatestTarget(value = "") {
+  return !value || /^(latest|last|ostatni|ostatnia)$/i.test(String(value || "").trim());
+}
+
+function gtmStoredProposalMismatch(record = {}, command = {}) {
+  const required = record.approval?.phrase || record.proposal?.capability?.approval_phrase || "";
+  if (!required) return "The stored GTM proposal does not require this approval command.";
+  if (required !== command.approval_phrase) {
+    return `Latest GTM proposal requires ${required}, but command supplied ${command.approval_phrase}.`;
+  }
+  if (command.action === "approve_publish") {
+    const entityId = record.target?.entityId || record.proposal?.request?.entityId || "";
+    if (!record.approval?.publish_step && !record.proposal?.capability?.publish_step) {
+      return "Latest GTM proposal is not a publish proposal.";
+    }
+    if (!entityId || entityId !== command.target) {
+      return `Publish command targets version ${command.target}, but latest proposal targets ${entityId || "no version"}.`;
+    }
+  }
+  return "";
+}
+
+function gtmExecutorForRuntime() {
+  return null;
+}
+
+function gtmCommandOutcomeMessage(outcome = {}) {
+  if (!outcome.ok && outcome.error) {
+    return [
+      `GTM command blocked: ${outcome.error}`,
+      "No GTM change was made.",
+    ].join("\n");
+  }
+  const result = outcome.result || {};
+  if (result.status === "executed") {
+    return [
+      `GTM ${outcome.command?.action?.replace(/^approve_/, "") || "action"} executed for proposal ${outcome.proposal_id}.`,
+      "Verification is required before any next step.",
+    ].join("\n");
+  }
+  if (result.status === "executor_not_configured") {
+    return [
+      `GTM approval accepted for proposal ${outcome.proposal_id}.`,
+      "Executor bridge is not configured in this runtime, so no GTM change was made.",
+      "The proposal remains ready for assisted execution through the local MCP session or GTM UI.",
+    ].join("\n");
+  }
+  if (result.status === "approval_required") {
+    return [
+      `GTM approval blocked for proposal ${outcome.proposal_id}.`,
+      `Required confirmation: ${result.required_confirmation || "unknown"}.`,
+      "No GTM change was made.",
+    ].join("\n");
+  }
+  return [
+    `GTM command processed for proposal ${outcome.proposal_id}.`,
+    `Status: ${result.status || "unknown"}.`,
+    "No live publish is implied unless the status says executed for a publish proposal.",
+  ].join("\n");
+}
+
+export async function executeStoredGtmProposalCommand(record = {}, command = {}, options = {}) {
+  if (!record?.proposal_id) {
+    return { ok: false, status: "blocked", command, error: "No stored GTM proposal is available." };
+  }
+  if (command?.error) {
+    return { ok: false, status: "blocked", proposal_id: record.proposal_id, command, error: command.error };
+  }
+  const mismatch = gtmStoredProposalMismatch(record, command);
+  if (mismatch) {
+    return { ok: false, status: "blocked", proposal_id: record.proposal_id, command, error: mismatch };
+  }
+  const result = await executeGtmAction({
+    ...(record.request_input || {}),
+    execute: true,
+    approval_phrase: command.approval_phrase,
+    requested_by: "slack_operator",
+  }, {
+    executor: options.executor || gtmExecutorForRuntime(),
+  });
+  return {
+    ok: result.status === "executed",
+    status: result.status,
+    proposal_id: record.proposal_id,
+    command,
+    result,
+  };
+}
+
+export async function handleSlackGtmCommand(command = {}, options = {}) {
+  if (!command || command.scope !== "gtm") return "";
+  if (command.error || ["status", "why"].includes(command.action)) return gtmSlackCommandResponse(command);
+
+  const loadLatest = options.loadLatestProposal || loadLatestGtmProposalRecord;
+  const saveRecord = options.saveProposal || saveGtmProposalRecord;
+
+  if (command.action === "prepare") {
+    try {
+      const record = await loadLatest();
+      return [
+        gtmSlackApprovalMessage(record.proposal || {}),
+        `Proposal id: ${record.proposal_id}`,
+      ].filter(Boolean).join("\n");
+    } catch {
+      return [
+        "No pending GTM proposal found.",
+        "Prepare one through `/api/providers/gtm/actions` first. No GTM change was made.",
+      ].join("\n");
+    }
+  }
+
+  let record;
+  try {
+    record = !isLatestTarget(command.target) && command.action !== "approve_publish"
+      ? await loadGtmProposalRecord(command.target)
+      : await loadLatest();
+  } catch {
+    return [
+      "No pending GTM proposal found.",
+      "No GTM change was made.",
+    ].join("\n");
+  }
+
+  if (command.action === "reject") {
+    const updated = {
+      ...record,
+      status: "rejected",
+      rejected_at: nowIso(),
+      last_command: command,
+    };
+    await saveRecord(updated);
+    return `GTM proposal ${record.proposal_id} rejected. No GTM change was made.`;
+  }
+
+  const outcome = await executeStoredGtmProposalCommand(record, command, options);
+  await saveRecord({
+    ...record,
+    status: outcome.status || "processed",
+    last_command: command,
+    last_result: outcome.result || { status: outcome.status, error: outcome.error || "" },
+    executed_at: outcome.ok ? nowIso() : record.executed_at || "",
+  });
+  return gtmCommandOutcomeMessage(outcome);
+}
+
 function taskQueueStatus(task = {}) {
   return task.operator_status || task.task_status || (
     task.execution?.status === "needs_attention" ? "blocked"
@@ -4958,14 +6448,14 @@ function taskQueueStatus(task = {}) {
 
 function taskStatusLabel(status) {
   return {
-    pending_approval: "pending approval",
-    approved: "approved",
-    in_progress: "in progress",
-    needs_review: "needs review",
-    blocked: "blocked",
-    done: "done",
-    queued: "queued",
-  }[status] || "check";
+    pending_approval: "czeka na zgodę",
+    approved: "zaakceptowane",
+    in_progress: "w trakcie",
+    needs_review: "do sprawdzenia",
+    blocked: "wstrzymane",
+    done: "zrobione",
+    queued: "w kolejce",
+  }[status] || "do sprawdzenia";
 }
 
 function taskReference(task, index) {
@@ -5006,17 +6496,50 @@ function taskSummary(tasks = []) {
 
 export function taskQueueSlackMessage(approval = {}) {
   const tasks = (approval.tasks || []).filter((task) => task.type !== "send_slack_update");
-  if (!tasks.length) return "No active work yet. Approve the first recommended fix and I will start from there.";
+  if (!tasks.length) {
+    return [
+      "Na razie nie mam aktywnej kolejki.",
+      "Najpierw potrzebuję jednego zatwierdzonego kierunku, potem rozbiję go na kroki i będę pokazywać status na żądanie.",
+      lumySafetyLine(),
+    ].join("\n");
+  }
   const summary = taskSummary(tasks);
-  const current = tasks.find((task) => ["approved", "in_progress"].includes(taskQueueStatus(task))) || tasks[0];
+  const current = tasks.find((task) => ["approved", "in_progress"].includes(taskQueueStatus(task))) || tasks.find((task) => taskQueueStatus(task) !== "done") || tasks[0];
   const currentIndex = tasks.indexOf(current);
+  const activePreview = tasks
+    .filter((task) => taskQueueStatus(task) !== "done")
+    .slice(0, 3)
+    .map((task) => {
+      const index = tasks.indexOf(task);
+      return `- ${taskReference(task, index)} ${shortSlackText(task.title || task.id || "następny krok", 100)} (${taskStatusLabel(taskQueueStatus(task))})`;
+    });
+  const background = (summary.queued || 0) + (summary.approved || 0) + (summary.in_progress || 0) + (summary.needs_review || 0);
   return [
-    "Current status:",
-    `Working on: ${taskReference(current, currentIndex)} ${shortSlackText(current.title || current.id || "next fix", 110)}`,
-    `Needs approval: ${summary.pending_approval || 0}`,
-    `Done: ${summary.done || 0}`,
-    "Reply `watch` for the latest check or `approve task 01` for a specific fix.",
-  ].join("\n");
+    "Jasne, pokazuję kolejkę.",
+    "Dzielę to na kubełki, żeby nie robić z tego ściany alertów:",
+    `Na tapecie: ${taskReference(current, currentIndex)} ${shortSlackText(current.title || current.id || "następny krok", 110)}`,
+    `Czeka na Twoje zielone światło: ${summary.pending_approval || 0}`,
+    `W tle / do sprawdzenia: ${background}`,
+    `Wstrzymane: ${summary.blocked || 0}`,
+    `Zrobione: ${summary.done || 0}`,
+    activePreview.length ? "Najbliższe punkty:" : "",
+    ...activePreview,
+    "Jeśli mam ruszyć konkretny punkt, napisz np. dawaj 01. Jeśli chcesz świeży check, napisz sprawdź jeszcze raz.",
+    lumySafetyLine(),
+  ].filter(Boolean).join("\n");
+}
+
+export function currentWorkSlackMessage(audit = {}) {
+  const tasks = audit.audit?.tasks || [];
+  const bottleneck = slackBottleneck(audit, tasks);
+  return [
+    `Na tapecie mam teraz: ${operatorInsightForBottleneck(bottleneck)}`,
+    `Dlaczego to ma znaczenie: ${bottleneck.business_impact}`,
+    `Najbezpieczniejszy następny krok: ${bottleneck.recommended_action}`,
+    tasks.length ? `W tle mam ${tasks.filter((task) => task.type !== "send_slack_update").length} większe punkty z audytu. Nie będę Ci nimi spamować jeden po drugim.` : "",
+    "Jeśli chcesz, mogę rozwinąć bebeszki albo przejść punkt po punkcie.",
+    lumySafetyLine(),
+  ].filter(Boolean).join("\n");
 }
 
 function requestFromBaseUrl(baseUrl) {
@@ -5046,6 +6569,22 @@ async function handleSlackTextEvent(event, baseUrl, teamId = "") {
   const eventTeamId = teamId || event.team || "";
   await rememberSlackChannel(channel, eventTeamId);
   const text = event.text || "";
+  const gtmCommand = parseSlackGtmCommand(text);
+  if (gtmCommand) {
+    await postSlackMessageToChannel(await handleSlackGtmCommand(gtmCommand), channel, eventTeamId);
+    return;
+  }
+
+  const whyCommand = parseSlackWhyCommand(text);
+  if (whyCommand) {
+    try {
+      await postSlackMessageToChannel(whySlackMessage(await loadLatestAuditRecord()), channel, eventTeamId);
+    } catch (error) {
+      await postSlackMessageToChannel("Nie mam jeszcze ostatniego audytu do wyjaśnienia. Podeślij adres strony, np. https://example.com.", channel, eventTeamId);
+    }
+    return;
+  }
+
   const taskCommand = parseSlackTaskCommand(text);
   if (taskCommand) {
     if (taskCommand.error) {
@@ -5054,7 +6593,11 @@ async function handleSlackTextEvent(event, baseUrl, teamId = "") {
     }
     try {
       if (taskCommand.action === "status") {
-        await postSlackMessageToChannel(taskQueueSlackMessage(await loadLatestApprovalRecord()), channel, eventTeamId);
+        try {
+          await postSlackMessageToChannel(taskQueueSlackMessage(await loadLatestApprovalRecord()), channel, eventTeamId);
+        } catch {
+          await postSlackMessageToChannel(currentWorkSlackMessage(await loadLatestAuditRecord()), channel, eventTeamId);
+        }
         return;
       }
       if (taskCommand.action === "watch") {
@@ -5069,7 +6612,7 @@ async function handleSlackTextEvent(event, baseUrl, teamId = "") {
         action: taskCommand.action,
         source: "slack",
       });
-      await postSlackMessageToChannel(`Done. ${result.task.title || "This fix"} is now ${taskStatusLabel(taskQueueStatus(result.task))}.`, channel, eventTeamId);
+      await postSlackMessageToChannel(`Git. ${result.task.title || "Ten punkt"} jest teraz: ${taskStatusLabel(taskQueueStatus(result.task))}.`, channel, eventTeamId);
     } catch (error) {
       await postSlackMessageToChannel(`Task action failed: ${error.message}`, channel, eventTeamId);
     }
@@ -5079,30 +6622,30 @@ async function handleSlackTextEvent(event, baseUrl, teamId = "") {
   const approvalCommand = parseSlackApprovalCommand(text);
   if (approvalCommand) {
     if (approvalCommand.error) {
-      await postSlackMessageToChannel(`Approval failed: ${approvalCommand.error}`, channel, eventTeamId);
+      await postSlackMessageToChannel(`Nie mogę tego zatwierdzić: ${approvalCommand.error}`, channel, eventTeamId);
       return;
     }
     try {
       const result = await approvePlan(approvalCommand.audit_id || (await loadLatestAuditRecord()).audit_id, requestFromBaseUrl(baseUrl));
       if (!result.tasks?.some((task) => task.type === "send_slack_update" && task.execution?.status === "done")) {
-        await postSlackMessageToChannel(`Plan approved, but Slack status needs attention for audit ${result.audit_id}.`, channel, eventTeamId);
+        await postSlackMessageToChannel(`Mam zgodę, ale status Slacka wymaga sprawdzenia dla audytu ${result.audit_id}.`, channel, eventTeamId);
       }
     } catch (error) {
-      await postSlackMessageToChannel(`Approval failed: ${error.message}`, channel, eventTeamId);
+      await postSlackMessageToChannel(`Nie mogę tego zatwierdzić: ${error.message}`, channel, eventTeamId);
     }
     return;
   }
 
   const url = extractUrlFromSlackText(text);
   if (!url) {
-    await postSlackMessageToChannel("Send `audit https://example.com` and I will come back with one clear next step.", channel, eventTeamId);
+    await postSlackMessageToChannel("Podeślij adres strony, np. https://example.com, a zrobię szybki przegląd i wrócę z pierwszymi wnioskami.", channel, eventTeamId);
     return;
   }
 
-  await postSlackMessageToChannel(`Got it. I am checking ${url} and will come back with one clear next step.`, channel, eventTeamId);
+  await postSlackMessageToChannel(`Jasne, sprawdzam ${url}. Wrócę z krótkim podsumowaniem i planem naprawczym.`, channel, eventTeamId);
   try {
     const audit = await createAudit(url);
-    await postSlackMessageToChannel(operatorSlackMessage("plan_ready", { audit, baseUrl }), channel, eventTeamId);
+    await postPlanReadySlackNotification(audit, { channel, teamId: eventTeamId, baseUrl });
   } catch (error) {
     await postSlackMessageToChannel(`Audit failed for ${url}: ${error.message}`, channel, eventTeamId);
   }
@@ -5733,21 +7276,15 @@ export function buildWatchReport(audit = {}, context = {}, approval = null, slac
 }
 
 export function watchSlackMessage(report = {}) {
-  const first = report.checks?.[0];
-  if (!first) {
-    return [
-      "Quick update: nothing urgent found.",
-      "I will keep watching and only ping when there is something worth acting on.",
-      "No changes were made without approval.",
-    ].join("\n");
-  }
-  const issue = shortSlackText(first.title || "One thing needs attention.");
+  const bottleneck = selectPrimaryBottleneck({}, { checks: report.checks || [] });
+  if (bottleneck.family === "stable_account") return buildBottleneckSlackPayload({}, { checks: [] }).client_message;
   return [
-    "Quick update: I found one thing worth attention.",
-    `Issue: ${issue}`,
-    `Why it matters: ${businessImpactForIssue(issue)}`,
-    first.next ? `Next: ${shortSlackText(first.next, 140)}` : "Next: I will keep watching and ask before action.",
-    "No changes were made without approval.",
+    "Mam jedną rzecz, która wymaga uwagi.",
+    `Najważniejsze teraz: ${operatorInsightForBottleneck(bottleneck)}`,
+    `Dlaczego to ważne: ${bottleneck.business_impact}`,
+    `Co zrobię dalej: ${bottleneck.recommended_action}`,
+    lumyQueueLine(),
+    lumySafetyLine(),
   ].filter(Boolean).join("\n");
 }
 
@@ -5812,6 +7349,9 @@ async function resetTesterConnections(req = null, res = null) {
 
 async function providerStatus() {
   const flyweelBridge = flyweelBridgeStatus(process.env);
+  const pipeboardMeta = pipeboardMetaStatus(process.env);
+  const pipeboardGoogle = pipeboardGoogleStatus(process.env);
+  const adweaveMeta = adweaveMetaStatus(process.env);
   const pipedream = pipedreamConnectStatus(process.env);
   const metaOAuth = metaOAuthStatus(process.env);
   const flyweelNote = flyweelBridge.mode === "remote_mcp_http"
@@ -5827,12 +7367,16 @@ async function providerStatus() {
         configured: process.env.LUMY_ADS_PROVIDER === "flyweel" || process.env.LUMY_ADS_PROVIDER === "auto",
         runtime_available: flyweelBridge.configured,
         bridge: flyweelBridge,
-        role: "primary managed MCP provider target through direct remote MCP HTTP or local bridge fallback",
+        role: "legacy read-only fallback for paid ads evidence; do not treat Meta conversion mapping as source of truth",
         note: flyweelNote,
       },
       ga4_manual_snapshot: {
         configured: Boolean(process.env.LUMY_GA4_SNAPSHOT_PATH),
         role: "supporting measurement snapshot, not the primary full-audit source",
+      },
+      gtm_full_mcp: {
+        ...gtmFullAdapterStatus(process.env),
+        role: "full GTM proposal/dry-run/execute adapter; actual writes require explicit confirmation and a configured executor bridge",
       },
       google_ads_manual_snapshot: {
         configured: Boolean(process.env.LUMY_GOOGLE_ADS_SNAPSHOT_PATH),
@@ -5869,20 +7413,70 @@ async function providerStatus() {
           "LUMY_META_APP_SECRET",
         ],
       },
+      meta_ads_official_mcp: {
+        configured: Boolean(process.env.LUMY_META_OFFICIAL_MCP_ACCESS_TOKEN || process.env.LUMY_META_OFFICIAL_MCP_URL),
+        endpoint: process.env.LUMY_META_OFFICIAL_MCP_URL || "https://mcp.facebook.com/ads",
+        resource_metadata_url: "https://mcp.facebook.com/.well-known/oauth-protected-resource/ads",
+        required_scopes: ["ads_management", "ads_read", "catalog_management", "business_management", "pages_show_list"],
+        role: "preferred Meta Ads MCP candidate before paid providers; external connector inventory is verified, backend OAuth bridge is missing",
+        write_policy: "full_scope_connect_allowed_live_spend_requires_approval",
+        companion_cli: {
+          package: "meta-ads",
+          version_verified: "1.0.1",
+          configured: Boolean(process.env.LUMY_META_ADS_CLI_PATH && process.env.LUMY_META_ADS_ACCESS_TOKEN && process.env.LUMY_META_ADS_ACCOUNT_ID),
+          required_env: [
+            "LUMY_META_ADS_CLI_PATH",
+            "LUMY_META_ADS_ACCESS_TOKEN",
+            "LUMY_META_ADS_ACCOUNT_ID",
+          ],
+          auth_limitation: "Official CLI is installed/verified locally, but its documented auth path requires ACCESS_TOKEN and AD_ACCOUNT_ID; it does not inherit the external MCP OAuth session.",
+        },
+        verification_needed: "External connector UI verified read/write tools including paused create campaign/ad set/ad/creative. Codex CLI and generic mcp-remote cannot complete login because Meta rejects dynamic client registration for this client. Official PyPI meta-ads 1.0.1 exposes the needed CLI commands, but local auth still requires ACCESS_TOKEN and AD_ACCOUNT_ID. Lumy Slack will not see this connector until the backend has an official token/bridge; otherwise test a managed OAuth provider fallback. Avoid a custom Meta developer app unless the risk is explicitly accepted.",
+      },
+      adweave_meta_ads_mcp: {
+        configured: adweaveMeta.configured,
+        runtime_available: adweaveMeta.auth_configured,
+        status: adweaveMeta.mode,
+        endpoint: adweaveMeta.endpoint,
+        host: adweaveMeta.host,
+        read_tools: adweaveMeta.read_tools,
+        role: "low-cost managed OAuth MCP backend for Meta Ads read inventory/evidence before Flyweel fallback",
+        write_policy: "read_only_mcp_allowlist_no_external_writes",
+        smoke_command: "ADWEAVE_MCP_API_TOKEN=... npm run smoke:adweave",
+        verification_needed: "Tool inventory smoke listed 66 Meta Ads tools and the backend now uses only read tools. Current live account-read smoke can still return Meta OAuth code 190 Bad signature; if readiness shows that, reconnect Meta inside AdWeave before relying on account evidence.",
+      },
+      pipeboard_ads_mcp: {
+        configured: pipeboardMeta.configured || pipeboardGoogle.configured,
+        runtime_available: pipeboardMeta.auth_configured || pipeboardGoogle.auth_configured,
+        status: pipeboardMeta.configured ? pipeboardMeta.mode : pipeboardGoogle.mode,
+        endpoints: {
+          meta: pipeboardMeta.endpoint,
+          google: redactPipeboardEndpoint(pipeboardEndpointFor("google", process.env)),
+        },
+        role: "final managed OAuth MCP direction for Meta Ads and Google Ads after official Meta MCP backend bridge failed and AdWeave free-tier calls were frozen",
+        write_policy: "read_only_mcp_allowlist_no_external_writes",
+        read_tools: {
+          meta: pipeboardMeta.read_tools,
+          google: pipeboardGoogle.read_tools,
+        },
+        smoke_command: "PIPEBOARD_API_TOKEN=... npm run smoke:pipeboard",
+        verification_needed: "Local Meta claim release was verified on 2026-05-22 with read-only account inventory and last_7d insights. Google tools/list was verified with read-only account/campaign/metric/search-term/GAQL candidates; Lumy now has a read-only Google Pipeboard adapter path, but live Google snapshot validation and deploy remain approval-gated. No paid checkout, activation, budget change, Slack send, production secret change, or ad mutation without explicit approval.",
+      },
       pipedream: {
         configured: hasPipedreamConnectConfig(process.env),
         connect: pipedream,
-        role: "managed auth/proxy adapter for Google Ads; Slack uses native Lumy OAuth and Meta Ads uses Flyweel in the MVP",
+        role: "managed auth/proxy adapter for Google Ads; Meta Ads should move to official MCP or direct Marketing API after verification",
       },
       composio: {
         configured: Boolean(process.env.COMPOSIO_API_KEY),
-        role: "Meta Ads fallback/spike adapter",
+        role: "third-party Meta Ads fallback/spike adapter, not selected for the low-cost MVP path",
       },
       zapier: {
         configured: Boolean(process.env.ZAPIER_MCP_URL),
         role: "workflow glue fallback",
       },
     },
+    execution_stack: providerExecutionStackStatus(),
     write_policy: "draft_or_requires_approval",
   };
 }
@@ -5929,16 +7523,20 @@ async function adsIntegrationReadiness() {
 
 async function integrationsStatus(req = null, res = null) {
   const tester = req ? ensureTesterContext(req, res) : null;
-  const usePipedreamAds = req && selfServiceConnectEnabled(req, "google");
+  const googleAuthProvider = req ? activeConnectorAuthProvider(req, "google") : "";
+  const metaAuthProvider = req ? activeConnectorAuthProvider(req, "meta") : "";
+  const managedAdsProviders = new Set(["pipedream", "pipeboard", "adweave", "flyweel", "meta_oauth"]);
+  const useManagedAds = req && (managedAdsProviders.has(googleAuthProvider) || managedAdsProviders.has(metaAuthProvider));
   const usePipedreamSlack = req && selfServiceConnectEnabled(req, "slack");
   const slack = usePipedreamSlack ? await pipedreamSlackStatus(tester) : await slackStatus(req, res);
-  const ads = usePipedreamAds ? await pipedreamAdsIntegrationReadiness(tester) : await adsIntegrationReadiness();
+  const ads = useManagedAds ? await pipedreamAdsIntegrationReadiness(tester) : await adsIntegrationReadiness();
+  const gtm = gtmFullAdapterStatus(process.env);
   return {
     ok: true,
     generated_at: nowIso(),
-    auth_provider: usePipedreamAds || usePipedreamSlack ? "hybrid" : "legacy",
+    auth_provider: useManagedAds || usePipedreamSlack ? "hybrid" : "legacy",
     slack_auth_provider: slack.auth_provider || (usePipedreamSlack ? "pipedream" : "slack_oauth"),
-    ads_auth_provider: usePipedreamAds ? "pipedream" : "legacy",
+    ads_auth_provider: ads.active_ads_provider?.requested || (useManagedAds ? "hybrid" : "legacy"),
     tester: tester ? {
       id: tester.id,
       external_user_id: tester.external_user_id,
@@ -5971,6 +7569,23 @@ async function integrationsStatus(req = null, res = null) {
       write_policy: "user_authorized_oauth_only",
     },
     ads,
+    gtm: {
+      key: "gtm",
+      label: "Google Tag Manager",
+      connected: Boolean(gtm.account_id && gtm.container_id),
+      readable: true,
+      write_ready: Boolean(gtm.runtime_executor_configured),
+      auth_provider: gtm.adapter,
+      account_id: gtm.account_id,
+      container_id: gtm.container_id,
+      workspace_id: gtm.workspace_id,
+      status_label: gtm.runtime_executor_configured
+        ? "Full GTM ready"
+        : "Full adapter ready; executor bridge needed for writes",
+      action_label: "Prepare GTM action",
+      write_policy: gtm.write_policy,
+      approval_phrases: gtm.approval_phrases,
+    },
     summary: {
       site_audit_ready: true,
       full_audit_ready: ads.full_audit_ready,
@@ -6058,6 +7673,58 @@ async function handleApi(req, res) {
       return;
     }
 
+    if (req.method === "GET" && req.url.startsWith("/api/providers/actions")) {
+      const requestUrl = new URL(req.url, `http://${req.headers.host}`);
+      jsonResponse(res, 200, {
+        ok: true,
+        ...providerExecutionStackStatus(),
+        actions: listProviderExecutionActions({
+          platform: requestUrl.searchParams.get("platform") || "",
+          mode: requestUrl.searchParams.get("mode") || "",
+          max_risk_tier: requestUrl.searchParams.get("max_risk_tier") || "",
+        }),
+      });
+      return;
+    }
+
+    if (req.method === "GET" && req.url.startsWith("/api/providers/gtm/actions")) {
+      const requestUrl = new URL(req.url, `http://${req.headers.host}`);
+      const maxRisk = String(requestUrl.searchParams.get("max_risk_tier") || "").trim().toUpperCase();
+      const actions = listGtmFullCapabilities().filter((action) => {
+        if (!maxRisk) return true;
+        const order = { T0: 0, T1: 1, T2: 2, T3: 3, T4: 4 };
+        return order[action.risk_tier] <= order[maxRisk];
+      });
+      jsonResponse(res, 200, {
+        ok: true,
+        ...gtmFullAdapterStatus(process.env),
+        actions,
+      });
+      return;
+    }
+
+    if (req.method === "POST" && req.url === "/api/providers/gtm/actions") {
+      const body = await readJsonBody(req);
+      const result = await executeGtmAction(body);
+      let storedProposal = null;
+      if (result.ok && result.capability?.approval_required) {
+        const record = buildGtmProposalRecord(result, body);
+        storedProposal = await saveGtmProposalRecord(record);
+      }
+      jsonResponse(res, 200, {
+        ...result,
+        gtm_proposal: storedProposal ? {
+          proposal_id: storedProposal.proposal_id,
+          status: storedProposal.status,
+          approval: storedProposal.approval,
+          target: storedProposal.target,
+        } : null,
+        slack_operator_payload: storedProposal?.slack_operator_payload || (result.ok ? buildGtmSlackOperatorPayload(result) : null),
+        slack_message: result.ok ? gtmSlackApprovalMessage(result) : "",
+      });
+      return;
+    }
+
     if (req.method === "GET" && req.url === "/api/providers/status") {
       jsonResponse(res, 200, await providerStatus());
       return;
@@ -6111,13 +7778,14 @@ async function handleApi(req, res) {
       const audit = await createAudit(body.url, {
         mode: body.mode,
         selected_sources: body.selected_sources,
+        provider_account_filters: body.provider_account_filters,
         req,
         res,
       });
       if (body.notify_slack !== false) {
-        const slackResult = await postSlackMessage(operatorSlackMessage("plan_ready", { audit, req }), req);
+        const slackResult = await postPlanReadySlackNotification(audit, { req });
         audit.operator_notification = slackResult.ok
-          ? { status: "sent", channel: "slack" }
+          ? { status: "sent", channel: "slack", thread_replies: slackResult.thread_replies || null }
           : { status: "skipped", channel: "slack", reason: slackResult.reason || slackResult.error || "Slack message not sent." };
       }
       jsonResponse(res, 200, audit);
@@ -6219,7 +7887,12 @@ async function startSlackBot() {
     }
     await say(`Got it. I am checking ${url} and will come back with one clear next step.`);
     const audit = await createAudit(url);
-    await say(operatorSlackMessage("plan_ready", { audit, baseUrl: publicBaseUrl() }));
+    const main = await say(operatorSlackMessage("plan_ready", { audit, baseUrl: publicBaseUrl() }));
+    if (main?.ts) {
+      for (const reply of operatorThreadDetails(audit)) {
+        await say({ text: reply, thread_ts: main.ts });
+      }
+    }
   };
 
   app.event("app_mention", async ({ event, say }) => handleText({ text: event.text || "", say }));

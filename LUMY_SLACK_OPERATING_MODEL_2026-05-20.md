@@ -1,7 +1,7 @@
 # Lumy Slack Operating Model
 
 > Date: 2026-05-20
-> Status: source of truth for the Slack/email-first MVP loop
+> Status: source of truth for the Slack-first MVP loop
 > Owner: Marek + Dawid + Lukasz
 > Scope: how Lumy communicates, asks for approval, executes, and logs work when the dashboard is only a setup/safety panel.
 
@@ -15,12 +15,13 @@ The product promise is:
 
 For the end customer, the daily experience should be:
 
-1. connect the needed tools,
-2. verify business context,
-3. get short Slack/email updates when something matters,
-4. approve only simple, well-explained decisions,
-5. trust that work is happening in the background,
-6. use the panel only for setup, context, integrations, and history.
+1. enter the website,
+2. connect the needed tools,
+3. verify business context in a simple dashboard,
+4. get short Slack updates when something matters,
+5. approve only simple, well-explained decisions,
+6. trust that work is happening in the background,
+7. use the panel only for setup, context, integrations, and history.
 
 If a flow forces the customer to manage a taskboard, read a dense audit, or learn performance jargon, it is moving away from the MVP direction.
 
@@ -105,9 +106,25 @@ Every proactive Lumy message should follow these rules:
 9. No external writes without approval and log.
 10. Every message must map to a history record.
 
+Pacing rule:
+
+- Start with Slack as the first communicator.
+- Send at most one proactive message for one meaningful issue or decision.
+- Do not send one message per source check.
+- If nothing important changed, send a summary instead of interrupting.
+- If many checks fail, pick the primary bottleneck and keep the rest in History.
+
 Preferred product voice:
 
 > I found X and can fix it now.
+
+MVP voice update:
+
+- Lumy should sound like a calm performance marketer sitting next to the customer, not like a ticket bot.
+- The "Marek ghost" means casual, concrete, client-first, and transparent. It does not mean pretending to be Marek.
+- Slack copy can use plain phrases such as "na tapecie", "drobnicę mam w kolejce", "zielone światło", and "bez ściany alertów".
+- Avoid robotic safety copy like "No changes were made" or "Reply X only if..." in customer/operator Slack messages.
+- Safety must still be explicit: Lumy can say it will not touch budget, campaigns, or tracking without approval.
 
 Bad:
 
@@ -132,11 +149,29 @@ This matters because [simple business reason].
 I recommend [one concrete action].
 
 [Approval]
-Reply `approve latest` and I will prepare/run it. Reply `why` for details.
+Mogę przygotować pierwszy krok i pokazać Ci go do szybkiego sprawdzenia.
+
+[Queue transparency]
+Drobnicę zbieram w kolejce i grupuję, żeby nie zasypać Cię każdym małym taskiem.
+Jeśli chcesz zajrzeć w szczegóły albo zobaczyć, co mam teraz na tapecie, po prostu napisz.
 
 [Safety]
-I will log the change in History.
+Budżetu, kampanii ani trackingu nie ruszam bez Twojego zielonego światła.
 ```
+
+Natural language is the primary UX. Lumy can still parse operator commands like
+`approve latest` or `why`, but the customer-facing copy must not instruct the user
+to use slash-command style phrases. If the user writes `czemu`, `skąd to wiesz`,
+`co masz na tapecie`, `dawaj`, `zaczynamy`, or similar, Lumy should understand the
+intent from the latest audit and answer with:
+
+- why this issue is first,
+- what evidence supports it,
+- what proof is still missing,
+- the safest next step,
+- the approval safety line.
+
+It must not ask for another audit URL when a latest audit exists.
 
 In operator mode, the same message also needs the technical payload:
 
@@ -226,7 +261,17 @@ If the account looks stable:
 
 > The account looks stable today. I found one improvement worth watching, but no urgent action is needed.
 
-This layer is mandatory before generating the first proactive Slack/email update. Scenarios below are templates for the selected bottleneck, not a fixed order of operations.
+This layer is mandatory before generating the first proactive Slack update. Scenarios below are templates for the selected bottleneck, not a fixed order of operations.
+
+Initial analysis order:
+
+1. website and offer,
+2. tracking and conversion measurement,
+3. Google Ads,
+4. Meta Ads,
+5. cross-source bottleneck selection.
+
+This is an analysis order, not a messaging order. Lumy should not produce four separate updates just because it checked four surfaces.
 
 ## 7. Trigger policy
 
@@ -267,9 +312,14 @@ All external changes require Marek approval:
 
 The customer can see simplified approvals later, but the MVP approval layer is Marek.
 
-### Approval choices
+### Operator command fallback
 
-Supported commands:
+Supported commands remain available for Marek/operator workflows, but Lumy should
+not lead customer-facing copy with command syntax. Natural phrases like "dawaj",
+"zaczynamy", "możesz działać", "czemu?", or "co masz na tapecie?" should map to
+the same controls where the intent is clear.
+
+Supported internal commands:
 
 - `approve latest`
 - `reject latest`
@@ -279,6 +329,28 @@ Supported commands:
 - `schedule weekly`
 - `pause schedule`
 - `show history`
+
+### GTM write/publish commands
+
+MVP operator scope includes GTM changes and publish, but only in Marek Slack/operator mode.
+
+GTM commands are separate from generic plan approval:
+
+- `gtm prepare latest` - read and explain the latest stored GTM proposal; no account change.
+- `approve gtm write latest` - approve the workspace-level GTM draft change, e.g. tag/trigger/variable/update/sync.
+- `approve gtm delete latest` - approve a GTM delete/remove operation; higher-risk gate.
+- `gtm status` - show GTM operator-loop readiness and current gates.
+- `why gtm` - explain the evidence and safety boundary.
+- `approve gtm publish <version_id>` - publish a concrete GTM container version to live.
+
+Rules:
+
+- Workspace write and live publish are two different approvals.
+- Approval commands only apply to the latest stored matching GTM proposal.
+- If the executor bridge is not configured, Slack approval is recorded as blocked/no-change.
+- A publish command must include a concrete container version id. `approve gtm publish latest` is blocked.
+- No GTM publish can be bundled into tag/trigger/variable creation.
+- No client-facing Slack message goes out by default during the MVP; Marek Slack is the operator surface.
 
 ### Approval output
 
@@ -295,31 +367,43 @@ Every approved action must create:
 ### Scenario A - after setup
 
 ```text
-I have enough access to start watching the account.
+Cześć, jestem Lumy, Twój wirtualny performance manager.
 
-First I will check the account for the biggest bottleneck: measurement, wasted spend, campaign structure, landing page, creative, or missing business context.
+Przejmuję temat reklam, a Ty zapnij pasy i się zrelaksuj.
+
+Będę pisać krótko: tylko kiedy coś ma znaczenie albo potrzebuję decyzji.
+
+Jeśli masz pytanie, uwagę albo chcesz sprawdzić, nad czym teraz pracuję, śmiało dawaj znać.
+
+Budżetu, kampanii ani trackingu nie ruszam bez Twojego zielonego światła. Zaczynamy? :)
 ```
 
 ### Scenario B - first audit completed
 
 ```text
-I found the most important bottleneck in the account.
+Sprawdziłem [account/site].
 
-[Selected bottleneck in plain business language.]
+Mam kilka wniosków odnośnie [communication / social proof / conversion path / speed / tracking / campaigns].
 
-Reply `approve latest` and I will prepare the next step.
+Mam też rekomendacje i plan naprawczy ;)
+
+Mogę rozwinąć każdy pomysł tutaj, punkt po punkcie.
+
+Albo po prostu napisz, czego potrzebujesz - chętnie pomogę z czymkolwiek.
+
+Budżetu, kampanii ani trackingu nie ruszam bez Twojego zielonego światła.
 ```
 
 ### Scenario C - tracking blocker
 
 ```text
-I found a tracking problem.
+Mam jedną rzecz, którą warto ogarnąć teraz: nie ufam jeszcze decyzjom na bazie konwersji.
 
-Right now we cannot reliably see which ads create purchases or leads, so the platforms may optimize toward the wrong traffic.
+Nie widzimy jeszcze pewnie, które reklamy robią realne leady albo sprzedaż, więc budżet może iść w zły ruch.
 
-I recommend repairing the conversion measurement first. I will prepare the tag/trigger changes and test the event after implementation.
+Najpierw przygotuję naprawę pomiaru i zapytam, zanim zmienię tracking.
 
-Reply `approve latest` to continue.
+Mogę przygotować pierwszy krok i pokazać Ci go do szybkiego sprawdzenia.
 ```
 
 Operator details:
@@ -331,13 +415,13 @@ Operator details:
 ### Scenario D - irrelevant search terms
 
 ```text
-I found search traffic that does not match the business.
+Mam jedną rzecz, którą warto ogarnąć teraz: reklamy łapią ruch, który nie pasuje do biznesu.
 
-These searches are unlikely to become customers, so keeping them active can waste budget.
+Te wyszukiwania raczej nie dowiozą klientów, więc zostawienie ich może po cichu przepalać budżet.
 
-I recommend excluding the obvious irrelevant terms first. I grouped them so this stays easy to review.
+Przygotuję listę oczywistych wykluczeń i pogrupuję ją tak, żeby dało się to szybko sprawdzić.
 
-Reply `approve latest` to exclude them.
+Bez Twojego zielonego światła nie zmieniam konta.
 ```
 
 Operator details:
@@ -349,61 +433,75 @@ Operator details:
 ### Scenario E - spend without result
 
 ```text
-I found spend that is not creating a visible business result.
+Mam jedną rzecz, którą warto ogarnąć teraz: część wydatków nie pokazuje widocznego wyniku biznesowego.
 
-Before we let this continue, I want to check whether this is a tracking issue or a campaign issue.
+Zanim pozwolimy temu iść dalej, sprawdzę, czy problem siedzi w trackingu, czy w samej kampanii.
 
-I recommend reviewing this campaign before it spends more.
-
-Reply `approve latest` and I will prepare the next step.
+Mogę przygotować pierwszy krok i pokazać Ci go do szybkiego sprawdzenia.
 ```
 
 ### Scenario F - landing page issue
 
 ```text
-I found a page issue that can make paid traffic less effective.
+Mam jedną rzecz, która może osłabiać płatny ruch: strona nie prowadzi ludzi wystarczająco jasno do następnego kroku.
 
-People arriving from ads do not get a clear next step quickly enough, so some of the budget may be lost before they convert.
-
-I recommend fixing the main call to action first.
+Przygotuję poprawkę strony albo krótki brief i zapytam przed wdrożeniem.
 ```
 
-### Scenario G - creative fatigue
+### Scenario G - small-task queue on demand
 
 ```text
-I found signs that the ads may be getting tired.
+Jasne, pokazuję kolejkę.
 
-The same people are likely seeing similar creatives too often, which can make the campaign less efficient.
+Dzielę to na kubełki, żeby nie robić z tego ściany alertów:
 
-I recommend preparing new creative angles before performance drops further.
+Na tapecie: 01 [current task]
+Czeka na Twoje zielone światło: [n]
+W tle / do sprawdzenia: [n]
+Wstrzymane: [n]
+Zrobione: [n]
+
+Najbliższe punkty:
+- 01 [task] ([status])
+- 02 [task] ([status])
+
+Jeśli chcesz, możesz dać zgodę na konkretny punkt: `approve task 01`. `watch` zrobi świeży check.
 ```
 
-### Scenario H - execution completed
+### Scenario H - creative fatigue
 
 ```text
-Done.
+Widzę pierwsze sygnały, że reklamy mogą się męczyć.
 
-I made the approved change and logged it in History. I will watch the next results before recommending the next move.
+Przygotuję kolejny kierunek kreacji i zapytam przed startem.
 ```
 
-### Scenario I - needs one fact
+### Scenario I - execution completed
 
 ```text
-I need one business detail before I recommend the next change.
+Git, zrobione.
 
-Which conversion matters most right now: purchases, leads, registrations, or another action?
-
-Once I know that, I can avoid optimizing toward the wrong goal.
+Wdrożyłem zatwierdzoną zmianę, zapisałem ją w historii i teraz patrzę, co pokażą kolejne wyniki.
 ```
 
-### Scenario J - weekly summary
+### Scenario J - needs one fact
 
 ```text
-This week's account check is complete.
+Potrzebuję jednego faktu, zanim zarekomenduję kolejną zmianę.
 
-Tracking is stable. I found one small budget leak and one creative issue worth watching. No urgent action is needed today.
+Która konwersja jest teraz najważniejsza: zakup, lead, rejestracja czy coś innego?
 
-I will keep monitoring and only interrupt you if something needs a decision.
+Dzięki temu nie będę optymalizować konta pod zły cel.
+```
+
+### Scenario K - weekly summary
+
+```text
+Tygodniowy check gotowy.
+
+Tracking wygląda stabilnie. Widzę jedną małą nieszczelność budżetu i jeden temat kreatywny do obserwowania, ale bez pożaru na dziś.
+
+Będę pilnować dalej i odezwę się, kiedy coś będzie wymagało decyzji.
 ```
 
 ## 10. Recurring cadence
@@ -422,6 +520,14 @@ If a recurring run finds 30 issues, Lumy should not send 30 issues. It should se
 1. one blocker,
 2. one safe immediate improvement,
 3. one thing to watch.
+
+Small-task transparency rule:
+
+- Small issues are not pushed one by one into Slack.
+- Lumy groups them into a queue and mentions that the queue exists.
+- The customer can ask naturally: "co masz w kolejce?", "nad czym pracujesz?", "pokaż drobnicę", "czemu?", "skąd to wiesz?", etc.
+- Queue answers should show buckets, not a dense task board: current item, needs approval, in background/review, blocked, done, and up to 3 nearest tasks.
+- This avoids black-box anxiety without making Slack feel like a project-management app.
 
 ## 11. Dashboard boundary
 
@@ -467,10 +573,9 @@ Build this sequence:
 8. Connect message builder to real audit/context/task taxonomy.
 9. Then connect execution adapters.
 
-Acceptance criteria:
-
-- a user can run an audit and receive one clear Slack next step selected by bottleneck priority, not by a hardcoded scenario,
-- `approve latest` creates an approval record,
+- a user can run an audit and receive a human first Slack summary that names the main topic areas without command syntax,
+- follow-up/watch messages can still select one clear next step by bottleneck priority, not by a hardcoded scenario,
+- explicit approval or a clear natural approval creates an approval record,
 - execution can be `auto_execute`, `assisted_execute`, or `manual_execute`,
 - History shows what Lumy proposed, who approved, what happened, and verification status,
 - the customer-facing message has no unnecessary jargon,

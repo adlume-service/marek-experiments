@@ -24,6 +24,36 @@ Nowy krytyczny wymog:
 
 Pod spodem Lumy moze tworzyc tagi, triggery, negative keywords, kampanie, ad sety, kreacje i taski techniczne. Na zewnatrz klient ma slyszec, co to zmieni w jego biznesie, ryzyku, wyniku albo spokoju operacyjnym.
 
+### Sprint alignment - 2026-05-21 / context refresh 2026-05-22
+
+Pierwotnie ten sprint byl tylko alignmentem wykonawczym MVP, bez finalnego pozycjonowania `SaaS vs AI-native agency`. Po decyzji 2026-05-22 live kierunek systemu to Agency-first: ten dokument pozostaje glownym handoffem dla budowy operatora, ale public-facing story, deck copy i investor-facing one-liner nadal wymagaja osobnej warstwy marketing/fundraising review przed uzyciem na zewnatrz.
+
+Co zostaje jako `AI-native operator`:
+
+- Slack/email-first daily experience: Lumy przerywa tylko wtedy, gdy znalazla istotny blocker, safe action, decyzje do zatwierdzenia albo wynik zatwierdzonej pracy.
+- Cross-source bottleneck selection przed pierwsza wiadomoscia: tracking, wasted spend, campaign structure, landing page, creative, missing context albo stable account. Nie hardcodujemy tracking jako pierwszego scenariusza.
+- Dwa tryby komunikacji: `client mode` dla prostego jezyka biznesowego i `operator mode` dla Marka z payloadem, ryzykiem, evidence, preview/diff, verification i rollback/recovery note.
+- Approval-to-execution loop: finding -> recommended action -> risk tier -> preview/diff -> approval Marka -> execution/assisted/manual -> verification -> history log.
+- Action Registry jako granica egzekucji. Provider writes sa dozwolone tylko jako zarejestrowane akcje z approvalem, logiem i fallbackiem `assisted_execute` albo `manual_execute`, jesli automatyzacja nie jest gotowa.
+- Recurring operator loop na bazie `data/task-taxonomy.json`, ale pierwsza implementacja ma pokazac kilka pelnych klas akcji, nie probowac od razu automatyzowac wszystkich taskow.
+
+Co jest tylko admin panelem:
+
+- Website URL / first setup.
+- Integrations: Slack/email, Google Ads, Meta Ads, GA4, GTM i pozniejsze zrodla klienta.
+- Context: business facts, approval constraints, tracking assumptions i braki kontekstu.
+- History: kto zatwierdzil, co Lumy zrobila, na jakiej podstawie, jaki byl status, co wymaga recznego follow-upu.
+- Minimalny workspace po setupie, ktory prowadzi do weryfikacji kontekstu i podpiecia zrodel, ale nie staje sie miejscem codziennej pracy.
+
+Czego nie budujemy przed odbiciem z Aleksem:
+
+- Nowego dashboardu operacyjnego, score/fix cockpit, taskboardu albo kolejnej iteracji panelu dla samego polishu.
+- Finalnej narracji `AI Native Agency`, deck copy, public-facing positioning ani investor-facing one-linera.
+- Autonomii bez Marka. W MVP kazda zewnetrzna zmiana wymaga approvalu Marka, niezaleznie od risk tieru.
+- Nowego frontu `US end-customer / AI Native Agency prospecting`.
+- Provider-write obietnic bez spike'u i fallbacku. Jesli adapter nie potrafi wykonac akcji, Lumy ma generowac assisted/manual path, nie udawac auto-execution.
+- Rozszerzania zakresu poza Slack/email communication quality, approval payload, action proposal record, execution/history log i kilka pierwszych klas akcji.
+
 ## 2. Dlaczego obecna roadmapa jest niespojna z nowym kierunkiem
 
 Obecny MVP jest dobrym fundamentem technicznym, ale dokumenty nadal opisuja bezpieczny model read-only:

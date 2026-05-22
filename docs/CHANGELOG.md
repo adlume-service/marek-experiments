@@ -1,105 +1,180 @@
 # Changelog
 
-## 2026-05-20 - Local: bottleneck selection clarification
+## 2026-05-22 - Production deploy: Lumy Slack thread details
 
-- Updated `LUMY_SLACK_OPERATING_MODEL_2026-05-20.md` so the first proactive Lumy message is selected by cross-source bottleneck priority, not a hardcoded tracking-blocker scenario.
-- Added the bottleneck scoring model: `severity x confidence x business_impact x fixability x safety`.
-- Updated roadmap immediate next steps to implement bottleneck selection before Slack templates.
-- Local/docs only: no Cloud Run deploy, no Slack send, no provider mutation, and no ad/tracking account write.
+- Deployed the Slack thread-details runtime to Cloud Run revision `adlume-vision-mvp-00050-7jm`; it is serving `100%` traffic in `adlume-prod/europe-central2`.
+- Shipped the Slack-first message shape: one lightweight main audit message plus grouped thread replies for `Komunikacja / social proof`, `Ścieżka konwersji`, `Tracking`, `Google Ads`, `Meta Ads`, and `Co zrobiłbym najpierw`.
+- Production controlled full-audit Slack test `adlume-co-1779453714839` for `https://adlume.co/` returned score `32`, `2` proposed tasks, Google Ads + Meta Ads readable through Pipeboard, and `operator_notification.thread_replies.sent=6/6`.
+- Signed Slack Events smoke returned `200 ok` for `co masz na tapecie?` and `czemu?`.
+- Verification: `npm run check` passed with `123/123` tests, `bash verify_package.sh` passed, public dashboard gate returned `401`, public `/api/health` returned `200`, authenticated dashboard returned `200`, `/api/providers/status` returned `200`, `/api/integrations/status` returned `200`, revision `adlume-vision-mvp-00050-7jm` is `Ready`, receives `100%` traffic, and Cloud Logging returned no `ERROR` entries for the new revision in the post-deploy window.
+- `dawaj` / approval smoke was intentionally not run because it would create live approval state.
+- No ad-account mutation, activation, budget change, paid checkout, GTM write, GTM publish, IAM change, Secret Manager change, or provider write was performed in this deploy.
 
-## 2026-05-20 - Local: Lumy Slack operating model
+## 2026-05-22 - Local: Slack thread details for Lumy audit updates
 
-- Added `LUMY_SLACK_OPERATING_MODEL_2026-05-20.md` as the source-of-truth spec for the Slack/email-first MVP loop.
-- Defined client mode vs operator mode, message principles, trigger policy, approval commands, recurring cadence, dashboard boundaries, and first implementation sequence.
-- Updated `START_HERE.md`, `README.md`, and `docs/ROADMAP.md` so Dawid and Lukasz do not treat the dashboard/taskboard as the active customer UX.
-- Local/docs only: no Cloud Run deploy, no Slack send, no provider mutation, and no ad/tracking account write.
+- Added a local Slack thread model for plan-ready audit notifications: one lightweight main message plus grouped thread replies for `Komunikacja / social proof`, `Ścieżka konwersji`, `Tracking`, `Google Ads`, `Meta Ads`, and `Co zrobiłbym najpierw`.
+- Reused the existing audit scorecard, findings, missing-proof, Slack OAuth, and plan-ready notification paths instead of adding a parallel audit or messaging engine.
+- Extended Slack posting helpers to support `thread_ts`; successful audit Slack notifications now report thread reply counts in `operator_notification.thread_replies`.
+- Added golden-copy coverage so main messages stay light, details move to the thread, command syntax stays out of customer-facing copy, and CPA/ROAS/scale claims remain blocked until conversion mapping is validated.
+- Verification: `npm run check` passed with `123/123` tests.
+- Local only: no Cloud Run deploy, Slack send, ad-account mutation, activation, budget change, paid checkout, GTM write, GTM publish, IAM change, Secret Manager change, or provider write was performed.
 
-## 2026-05-20 - Local: editable context and Slack-first roadmap
+## 2026-05-22 - Production deploy: Lumy current-work Slack replies
 
-- Replaced the static Context document with the richer editable context model from the previous app version: offer, persona, USP, conversion, event mapping, pricing, market, channels, budget, campaign focus, tracking, proof, and constraints.
-- Removed repeated Context headings and duplicate AdLume labels from the Context tab.
-- Added local editable fallback context for the mock when no audit is loaded.
-- Updated roadmap with the dashboard scope freeze and the next Slack/email operating-model phase.
-- Local only: no Cloud Run deploy, no Slack send, no provider mutation, and no ad/tracking account write.
+- Deployed source commit `b45eb40` to Cloud Run revision `adlume-vision-mvp-00049-g5t`; it is serving `100%` traffic in `adlume-prod/europe-central2`.
+- Shipped natural Slack replies for questions such as `co masz na tapecie?`, `nad czym pracujesz?`, `czym się zajmujesz?`, and `co teraz robisz?`.
+- When there is no approved plan yet, Lumy now falls back to the latest audit and answers with the current bottleneck, business impact, safest next step, grouped background work, and the safety line instead of failing the task-status command.
+- Verification: `npm run check` passed with `122/122` tests, `bash verify_package.sh` passed, public dashboard gate returned `401`, public `/api/health` returned `200`, authenticated dashboard returned `200`, `/api/providers/status` returned `200`, `/api/integrations/status` returned `200`, revision `adlume-vision-mvp-00049-g5t` is `Ready`, receives `100%` traffic, and Cloud Logging returned no `ERROR` entries for the new revision in the post-deploy window.
+- Controlled Slack Events smoke on the approved tester workspace returned `200 ok` for `co masz na tapecie?` and `czemu?`. `dawaj` / approval smoke was intentionally not run because it would create live approval state.
+- No ad-account mutation, activation, budget change, paid checkout, GTM write, GTM publish, IAM change, Secret Manager change, or provider write was performed in this deploy.
 
-## 2026-05-20 - Local: glass admin tabs
+## 2026-05-22 - Production deploy: Humanized Lumy Slack first messages
 
-- Enlarged the admin sidebar and navigation labels for readability.
-- Reworked the account panel into real tabs: Workspace, Integrations, Context, and History no longer render as one long page.
-- Restyled the Workspace screen with AdLume glassmorphism, removed placeholder icon blocks, and kept both setup CTAs visually consistent.
-- Reduced Communication to logo-plus-name cards only.
-- Local only: no Cloud Run deploy, no Slack send, no provider mutation, and no ad/tracking account write.
+- Deployed source commit `4d7891b` to Cloud Run revision `adlume-vision-mvp-00048-mq7`; it is serving `100%` traffic in `adlume-prod/europe-central2`.
+- Shipped humanized Lumy Slack onboarding and first-audit copy: Lumy now opens like a virtual performance manager and no longer leads customer-facing proactive messages with command syntax such as `approve latest`, `why`, or `co masz w kolejce?`.
+- Added natural approval parsing for phrases such as `dawaj`, `OK, działaj`, `brzmi dobrze`, and `możesz działać`, while keeping explicit commands as backwards-compatible operator fallbacks.
+- Verification: `npm run check` passed with `121/121` tests, `bash verify_package.sh` passed, public dashboard gate returned `401`, authenticated dashboard returned `200`, `/api/health` returned `200`, `/api/providers/status` returned `200`, `/api/integrations/status` returned `200`, revision `adlume-vision-mvp-00048-mq7` is `Ready`, receives `100%` traffic, and Cloud Logging returned no `ERROR` entries for the new revision in the post-deploy window.
+- Production readiness still reports Google Ads and Meta Ads readable through `pipeboard_mcp`; Slack OAuth is configured but currently disconnected.
+- No Slack send, ad-account mutation, activation, budget change, paid checkout, GTM write, GTM publish, IAM change, Secret Manager change, or provider write was performed in this deploy.
 
-## 2026-05-20 - Local: workspace CTA and safety history
+## 2026-05-22 - Local: Humanized Lumy Slack first messages
 
-- Reworked Workspace into two setup calls to action: review business context and connect required integrations.
-- Removed MVP pilot, owner, billing, and settings cards from the visible workspace panel.
-- Added preferred communication channel options: Slack, Teams, Email, and WhatsApp.
-- Rebuilt Context as a document-style business context view and History as a safety log of Lumy changes.
-- Increased admin panel typography for better readability.
-- Local only: no Cloud Run deploy, no Slack send, no provider mutation, and no ad/tracking account write.
+- Reworked Lumy's customer-facing Slack onboarding and first-audit copy so it opens like a human performance manager, not a command bot.
+- Removed customer-visible prompts such as `approve latest`, `why`, and `co masz w kolejce?` from proactive messages; those commands remain supported internally/backwards-compatibly.
+- Added natural approval parsing for phrases such as `dawaj`, `OK, działaj`, `brzmi dobrze`, and `możesz działać`, plus natural task/watch examples like `dawaj 01` and `sprawdź jeszcze raz`.
+- Updated the Slack operating model to make natural language the primary UX and command syntax an operator fallback.
+- Verification: `npm run check` passed with `121/121` tests.
+- No deploy, Slack send, ad-account mutation, activation, budget change, paid checkout, GTM write, GTM publish, IAM change, Secret Manager change, or provider write was performed in this local patch.
 
-## 2026-05-20 - Local: branded compact admin panel
+## 2026-05-22 - Production deploy: Lumy Slack voice and why control
 
-- Reworked the post-setup account panel back into AdLume dark UI instead of a white office screen.
-- Shrunk the sidebar navigation and reduced visible sections to Workspace, Connections, Context, History, Billing, and Settings.
-- Kept only essential admin data in the panel; Slack/email remain the operational surface.
-- Local only: no Cloud Run deploy, no Slack send, no provider mutation, and no ad/tracking account write.
+- Deployed source commit `bd6fcfa` to Cloud Run revision `adlume-vision-mvp-00047-tzh`; it is serving `100%` traffic in `adlume-prod/europe-central2`.
+- Shipped the Lumy Slack communication patch: Marek-style concise operator voice, small-task queue transparency, natural queue commands (`co masz w kolejce?`, `pokaż drobnicę`), and generic `why` / `dlaczego` / `pokaż dowody` evidence control.
+- Generic Slack `why` now answers from the latest audit with the selected issue, supporting evidence, missing proof, safest next step, and approval safety line instead of falling through to the audit-URL prompt.
+- Verification: `npm run check` passed with `121/121` tests, `bash verify_package.sh` passed, public dashboard gate returned `401`, authenticated dashboard returned `200`, public `/api/health` returned `200`, `/api/providers/status` returned `200`, `/api/integrations/status` returned `200`, revision `adlume-vision-mvp-00047-tzh` is `Ready`, and Cloud Logging returned no `ERROR` entries for the new revision in the post-deploy window.
+- Production readiness still reports Google Ads and Meta Ads readable through `pipeboard_mcp`; Slack OAuth is configured but currently disconnected, so the next external step remains reconnecting the approved test workspace.
+- No Slack send, ad-account mutation, activation, budget change, paid checkout, GTM write, GTM publish, IAM change, Secret Manager change, or provider write was performed in this deploy.
 
-## 2026-05-20 - Local: restore first setup view
+## 2026-05-22 - Production deploy: Slack-first Pipeboard MVP
 
-- Restored the first screen as the simple URL + connection setup view.
-- Kept the office/admin panel direction for the post-setup account surface.
-- Kept scorecards, fixes, detailed checks, and operational cockpit UI out of the visible client panel.
-- Local only: no Cloud Run deploy, no Slack send, no provider mutation, and no ad/tracking account write.
+- Deployed source commit `cc17a70` to Cloud Run revision `adlume-vision-mvp-00046-6cd`; it is serving `100%` traffic in `adlume-prod/europe-central2`.
+- Shipped the Slack-first / communicator-first MVP direction with Pipeboard-first ads evidence: `/api/providers/status` reports ads provider order `pipeboard -> pipedream -> adweave -> flyweel -> direct -> snapshot`.
+- Production `/api/integrations/status` now reports both Google Ads and Meta Ads readable through `pipeboard_mcp`: Google Ads selected account `6714478717` / `BF+FRR (Compani)`, Meta Ads selected account `act_370635011704123` / `Firmowy Rajd Rowerowy`.
+- Production `/api/integrations/connect?provider=google&mode=json` and `provider=meta` return `auth_provider=pipeboard`, `source=pipeboard_mcp`, and `write_policy=read_only_mcp_no_external_writes`; no Pipedream handoff is used for the Pipeboard-ready path.
+- Production full-audit smoke `adlume-co-1779442006768` for `https://adlume.co` with Google Ads + Meta Ads and `notify_slack=false` returned `audit_contract_v1`, score `32`, `2` tasks, quality `pass`, `watch_status=needs_attention`, and no external-write task.
+- Verification: public dashboard gate returned `401`, public `/api/health` returned `200`, authenticated dashboard returned `200`, `/api/providers/status` returned `200`, `/api/integrations/status` returned `200`, revision `adlume-vision-mvp-00046-6cd` is `Ready`, and Cloud Logging returned no `ERROR` entries for the new revision in the post-deploy window.
+- No Slack send, ad-account mutation, activation, budget change, paid checkout, GTM write, GTM publish, IAM change, or Secret Manager change was performed in this deploy.
 
-## 2026-05-20 - Local: office-only web panel
+## 2026-05-22 - Production deploy: Pipeboard Meta runtime enabled
 
-- Changed the visible web app concept from audit/result cockpit to a simple office/admin panel.
-- Default screen now focuses on integrations, account setup, history, billing, account, and settings.
-- Hid audit scorecards, `Fix this`, detailed checks, floating chat, and action UI from the visible web panel.
-- Kept existing audit/operator runtime hidden for backend compatibility while Slack/email remain the intended work surface.
-- Local only: no Cloud Run deploy, no Slack send, no provider mutation, and no ad/tracking account write.
+- Created GCP Secret Manager secret `adlume-vision-pipeboard-mcp-api-token` with version `1` from the local gitignored Pipeboard API key; the secret value was not printed.
+- Granted Cloud Run runtime service account `697835143971-compute@developer.gserviceaccount.com` `roles/secretmanager.secretAccessor` only on the new Pipeboard secret after the first deploy attempt failed at revision creation due missing secret access.
+- Deployed Cloud Run revision `adlume-vision-mvp-00045-ft2`, now serving `100%` traffic.
+- Production `/api/providers/status` now reports ads provider order `pipedream -> pipeboard -> adweave -> flyweel -> direct -> snapshot` and `pipeboard_ads_mcp` as configured/runtime available with read tools only.
+- Production `/api/integrations/status` now reports Meta Ads `auth_provider=pipeboard`, `source=pipeboard_mcp`, `readable=true`, selected account `act_370635011704123` / `Firmowy Rajd Rowerowy`. Google Ads remains Pipedream and not connected for the current tester.
+- Verification: authenticated `/api/health` returned `ok=true`, Firestore storage and OpenAI runtime; revision `adlume-vision-mvp-00045-ft2` is `Ready`; Cloud Logging returned no `ERROR` entries for the new revision in the post-deploy window.
+- No Slack send, ad-account mutation, activation, budget change, paid checkout, GTM write, or GTM publish was performed.
 
-## 2026-05-20 - Local: simplified audit result
+## 2026-05-22 - Local: Pipeboard full-audit predeploy pass
 
-- Changed the visible post-audit result screen, not only the post-approval panel.
-- Removed the default left audit workspace navigation from the first result view.
-- Added first-screen top actions with direct `Fix this` buttons under the score.
-- Moved source-level detailed checks behind a collapsed `Detailed checks` drawer.
-- Local only: no Cloud Run deploy, no Slack send, no provider mutation, and no ad/tracking account write.
+- Ran a local full audit for `https://adlume.co` with `LUMY_ADS_PROVIDER=auto`, Pipedream kept for Google Ads, and Pipeboard selected for Meta before AdWeave/Flyweel.
+- Audit `adlume-co-1779435208130` passed the pilot quality gate with score `31`, `2` grouped tasks, no external-write task, and no Slack notification.
+- Provider evidence confirmed Meta via `pipeboard_mcp_meta_ads_readonly`: `act_370635011704123`, spend `1140.84`, `91881` impressions, `1388` clicks, `6` conversions, `5` purchases, and `4576.59` conversion value for `2026-05-15` to `2026-05-21`.
+- Google Ads stayed unavailable locally because the current tester has no connected Pipedream Google Ads account; this is reported as missing data and no fallback claim is made.
+- Fixed evidence hygiene so a Pipedream Google failure no longer creates a false Meta missing-data row when Pipeboard Meta evidence is available.
+- Added deployment-script support for `adlume-vision-pipeboard-mcp-api-token` behind `LUMY_ENABLE_PIPEBOARD_ADS=true`, with secret validation and Pipeboard MCP endpoint envs.
+- No Cloud Run deploy, GCP secret write, Slack send, provider mutation, activation, budget change, paid checkout, or GTM publish was performed in this step.
 
-## 2026-05-20 - Local: passive account dashboard
+## 2026-05-22 - Local: Pipeboard Meta read adapter wired
 
-- Replaced the post-approval operational dashboard with a passive account panel inspired by "don't make me think" UX principles: obvious labels, no work board, no operational decisions.
-- The panel now shows overview, connections, company context, history, settings, billing, and internal records.
-- Removed visible `Doing / Needs approval / Watching / Done`, `Check now`, and task-board UI from the client-facing panel.
-- Kept Slack/email as the primary surface for Lumy's proactive work and updates.
-- Local only: no Cloud Run deploy, no Slack send, no provider mutation, and no ad/tracking account write.
+- Added Pipeboard to the ads provider strategy as `pipeboard`, ordered before AdWeave/Flyweel in auto mode after Pipedream.
+- Added a Pipeboard Meta MCP read-only client with an allowlist for `get_ad_accounts`, `get_campaigns`, `get_ads`, `get_adsets`, `get_insights`, and `bulk_get_insights`; mutating tools remain blocked by default.
+- Mapped Pipeboard Meta account, account-level insights, campaign-level insights, `purchase_conversions`, and `purchase_conversion_value` into the existing provider evidence shape with CPA/ROAS claims still blocked until conversion mapping is validated.
+- Updated integration readiness and provider status so local Meta can report `auth_provider=pipeboard` / `source=pipeboard_mcp`; tokenized MCP URLs are redacted in status output.
+- Live local smoke through the saved gitignored Pipeboard env returned `act_370635011704123` / `Firmowy Rajd Rowerowy`, date range `2026-05-15` to `2026-05-21`, spend `1140.84`, `91881` impressions, `1388` clicks, `6` conversions, `5` purchases, and `4576.59` conversion value.
+- Verification: `npm run check` passed with `116/116` tests.
+- No Cloud Run deploy, production secret write, Slack send, ad mutation, activation, budget change, paid checkout, or GTM publish was performed.
 
-## 2026-05-20 - Local: audit loading hang guard
+## 2026-05-22 - Local: Pipeboard Meta claim release verified
 
-- Added hard timeouts around website enrichment, screenshot capture, provider evidence, LLM audit generation, and the frontend audit request.
-- Disabled browser screenshot capture by default in the local MVP runtime; it now uses the existing SVG fallback unless `ENABLE_BROWSER_SCREENSHOT=true`.
-- Verified `https://adlume.co` site audit returns successfully instead of freezing on the loading screen.
-- Local only: no Cloud Run deploy, no Slack send, no provider mutation, and no ad/tracking account write.
+- Retested Pipeboard Meta MCP after Pipeboard support released the stale claim on `act_370635011704123`.
+- Read-only smoke now passes for Meta: `get_ad_accounts` returns `act_370635011704123` / `Firmowy Rajd Rowerowy`, `bulk_get_insights` returns `last_7d` account metrics, campaign-level metrics, and `get_campaigns` returns campaign rows.
+- Verified account-level `last_7d` sample: `1140.84` spend, `91880` impressions, `1388` clicks, CTR `1.510666`, CPC `0.821931`, and `5` purchase actions for `2026-05-15` to `2026-05-21`.
+- Verified campaign-level `last_7d` sample: `NBF Sales - Consolidated` spend `844.31`, `1177` clicks; `MD / PUR / FRRuuu` spend `296.53`, `211` clicks.
+- Safety: read-only only (`initialize`, `tools/list`, `get_ad_accounts`, `bulk_get_insights`, `get_campaigns`); no write, mutate, pause, enable, budget, Slack send, deploy, or production secret change.
+- Decision update: Pipeboard Meta is now a viable local read-only backend candidate for Lumy on the released FRR account. Production wiring and any write/paused-draft test remain separately approval-gated.
 
-## 2026-05-20 - Local: Slack-first Lumy communication
+## 2026-05-21 - Local: Pipeboard selected for next Meta + Google Ads MCP smoke
 
-- Reframed Lumy's Slack messages around one main issue, business impact, one next step, and approval safety.
-- Removed taskboard-style Slack output from plan-ready, approval, watch, and status messages.
-- Renamed the post-approval panel copy from Dashboard to Details/Work log so it reads as support surface, not the main client experience.
-- Updated roadmap and handoff docs: Slack/email is the primary interface; the panel is for setup, approvals, evidence, schedules, and logs.
-- Local only: no Cloud Run deploy, no Slack send, no provider mutation, and no ad/tracking account write.
+- Selected Pipeboard as the next provider candidate after official Meta MCP backend auth stayed blocked and AdWeave free-tier calls were frozen.
+- Added `scripts/pipeboard_mcp_smoke.mjs` and `npm run smoke:pipeboard`.
+- The Pipeboard smoke checks Meta and Google MCP endpoints, then with a scoped token will call only `initialize` and `tools/list`.
+- No-token smoke passed the expected safety shape: both endpoints returned MCP-only `POST` availability, no tools were called, no external mutations happened, and no token was printed or stored.
+- Token smoke passed: Meta Ads listed `93` tools with `47` local write-candidate names; Google Ads listed `60` tools with `33` local write-candidate names.
+- After explicit `TAK_PIPEBOARD_READ`, read-only inventory passed: Meta returned `8` ad accounts including `act_1063237829107593` / `Health Being Lab`; Google returned `3` queryable customers including `3035488431` / `Health Being Lab` and `6714478717` / `BF+FRR (Compani)`.
+- Saved the Pipeboard API key only to gitignored local `.credentials/pipeboard.env` with mode `600`, then used it for local smokes without printing the value.
+- Read-only insights smoke: Meta `get_insights` is blocked for `Health Being Lab` and `Firmowy Rajd Rowerowy` because those ad accounts are linked to a different Pipeboard account; Google `BF+FRR (Compani)` returned live `LAST_30_DAYS` metrics (`7556.84394` PLN cost, `3613` clicks, `25` conversions), while Google `Health Being Lab` returned a valid zero-spend response.
+- Saved the tokenized Pipeboard Meta MCP URL only to the same gitignored local `.credentials/pipeboard.env`; `scripts/pipeboard_mcp_smoke.mjs` now redacts sensitive endpoint query params and can authenticate with a token-scoped MCP URL without a Bearer header.
+- Tokenized Meta MCP URL smoke: `tools/list` passed with `93` tools and `get_ad_accounts` returned only `act_370635011704123` / `Firmowy Rajd Rowerowy`, matching the single-account Pipeboard AI Reports view. However, backend data reads are still not usable: `get_account_info`, `get_campaigns`, and `get_insights` returned only `success` without rows, and `bulk_get_insights` returned `ad_account_claimed` for the same account. The Pipeboard web UI can show campaign data, but this MCP URL is not yet a usable Lumy backend Meta data path.
+- New API key single-account check: after saving a fresh Pipeboard API key from clipboard, the default Meta MCP endpoint listed tools and returned exactly one ad account (`act_370635011704123` / `Firmowy Rajd Rowerowy`), but `bulk_get_insights` still returned `ad_account_claimed`. This makes the "Google Ads consumes the only free account slot" hypothesis unlikely; the blocker is still Pipeboard Meta account ownership/API access for that ad account.
+- Added Pipeboard to provider/action status as `selected_next_smoke_auth_required`.
+- Not done: no paid checkout, no Slack send, no production secret write, no Cloud Run deploy, and no ad-account mutation.
 
-## 2026-05-20 - Local: dashboard as daily Lumy work view
+## 2026-05-21 - Provider decision: official Meta MCP still blocked for Lumy backend
 
-- Changed the post-approval Dashboard into a daily work surface with `Doing`, `Needs approval`, `Watching`, and `Done` summaries.
-- Made existing approved executions open the Dashboard by default when an `audit_id` is loaded without an explicit result view.
-- Removed the long Slack preview from the Dashboard status card and kept the top status focused on the current Lumy action.
-- Changed `Check now` to run the watch check without sending Slack by default; the report still returns Slack-ready copy.
-- Updated source-of-truth docs to state that audit is a first-run/periodic health check, while Dashboard is the recurring work view.
-- Local only: no Cloud Run deploy, no Slack send, no provider mutation, and no ad/tracking account write.
+- Re-spiked the official Meta Ads MCP/CLI path without AdWeave calls, Slack sends, ad-account writes, or cloud deploy.
+- Official MCP endpoint still returns OAuth protected-resource metadata for `https://mcp.facebook.com/ads` with ads read/write/catalog/business scopes.
+- OAuth authorization metadata now exposes a registration endpoint, but backend dynamic client registration with a loopback redirect still returns `invalid_client_metadata: Dynamic registration is not available for this client`.
+- Official PyPI `meta-ads` 1.0.1 was installed in an isolated `/private/tmp` Python 3.12 venv for help/auth inspection only. It exposes the expected command surface, but `meta auth` still only supports `status`; real use requires `ACCESS_TOKEN` and `AD_ACCOUNT_ID`.
+- Decision: official Meta MCP remains preferred, but only as a manual/pre-registered connector path until Meta provides a backend-safe OAuth bridge for Lumy. AdWeave is frozen as the default fallback because the Compani pilot/debug flow used `26/50` free monthly calls.
+- Next provider candidate must support managed OAuth without a custom Meta Developer App, without copied Meta access tokens, and with predictable MVP pricing/call usage.
+
+## 2026-05-21 - Local: Compani pilot quality patch after AdWeave smoke
+
+- Ran the production read-only Compani pilot without Slack send or provider writes. Audit `compani-pl-1779386616480` passed the quality guardrail with score `46`, but showed missing recent Meta performance metrics and too many overlapping tracking tasks.
+- Verified AdWeave Meta insights directly: `last_14d` and `last_30d` returned no rows for Compani, while `last_month` returned spend, traffic, and action rows.
+- Added a local AdWeave fallback from the requested recent range to a historical range, while marking the evidence as partial and noting that it is historical context, not current performance.
+- Tightened source coverage so campaign inventory is not labeled as spend, traffic, or conversion proof unless those metrics are actually present.
+- Collapsed overlapping tracking/conversion repair tasks into one `Validate conversion chain` bottleneck task.
+- Verification: `npm run check` passed with `112/112` tests; live read-only AdWeave smoke resolved `last_14d -> last_month`, with spend/traffic/conversion fields present and CPA/ROAS still blocked behind mapping validation.
+- No cloud deploy, Slack send, ad-account mutation, GTM publish, live spend change, or production task approval was performed.
+
+## 2026-05-21 - Production deploy: AdWeave Meta runtime enabled
+
+- Added valid Secret Manager version `4` for `adlume-vision-adweave-mcp-api-token`; versions `1`, `2`, and `3` remain disabled because they contained non-token payloads. No secret value was printed.
+- Deployed Cloud Run revision `adlume-vision-mvp-00043-9gf`, serving 100% traffic.
+- Production Meta Ads readiness now uses `auth_provider=adweave` / `source=adweave_mcp`, selected account `act_1063237829107593` (`Health Being Lab` / Compani), `readable=true`, `runtime_error=null`.
+- `/api/providers/status` reports AdWeave configured with the read-only allowlist; Flyweel remains configured as fallback.
+- Verification: `/api/health` returns `ok=true`, `/api/providers/status` and `/api/integrations/status` return 200 with AdWeave Meta ready, `npm run check` passed with `110/110` tests, and Cloud Run logs for revision `00043-9gf` showed no `ERROR` entries in the post-deploy smoke window.
+- No Slack send, ad-account mutation, GTM publish, live spend change, IAM change, or production task approval was performed.
+
+## 2026-05-21 - Production deploy: AdWeave code shipped, runtime fallback kept on Flyweel
+
+- Deployed AdWeave Meta Ads read-only backend code to Cloud Run, then immediately redeployed a safe fallback revision because the GCP AdWeave secret versions created during the interrupted run contained non-token text with non-ASCII characters.
+- Current serving revision: `adlume-vision-mvp-00042-jrq`, 100% traffic.
+- Production status after fallback: `/api/health` returns `ok=true`, `/api/providers/status` reports AdWeave code available but `configured=false`, and `/api/integrations/status` reports Meta Ads readable through Flyweel.
+- Disabled bad Secret Manager versions `1` and `2` for `adlume-vision-adweave-mcp-api-token`; no secret value was printed. Next AdWeave production attempt needs a fresh correct token version and `LUMY_ENABLE_ADWEAVE_META=true` during deploy.
+- Verification: revision `00042-jrq` is Ready, 100% traffic, and Cloud Run logs for the revision show no `ERROR` entries in the post-deploy smoke window.
+- No Slack send, ad-account mutation, GTM publish, live spend change, IAM broadening beyond the new secret accessor binding, or production audit/task approval was performed.
+
+## 2026-05-21 - Local: AdWeave Meta Ads backend read path
+
+- Wired AdWeave Meta Ads MCP into the existing ads-provider layer as `adweave`, ordered after Pipedream and before Flyweel in auto mode.
+- Added a read-only AdWeave MCP client with an allowlist for account, account info, campaign, ad set, ad, and insights tools; mutating tools are blocked by default.
+- Mapped AdWeave Meta account/insights payloads into the same provider evidence shape used by Pipedream, Flyweel, direct API, and snapshots.
+- Updated integration readiness/provider status so Meta can report `auth_provider=adweave` and surface AdWeave/Meta OAuth errors instead of silently pretending Meta is readable.
+- After AdWeave reconnect, read-only smoke listed 8 Meta ad accounts and local Lumy evidence could read Compani / `act_1063237829107593` campaign inventory through AdWeave. The last-14-days insights response was empty, so the adapter now treats that as inventory-only evidence instead of fake zero-spend performance proof.
+- Verification: `npm run check` passed with `110/110` tests.
+- No cloud deploy, Secret Manager write, Slack send, ad-account mutation, GTM publish, or live spend change was performed.
+
+## 2026-05-21 - Local: low-cost execution stack replay after main update
+
+- Replayed the low-cost execution-provider work on top of the latest `origin/main` AdLume docs, keeping the remote production/taskboard status as authoritative.
+- Added the AdLume Action Registry and full guarded GTM adapter surface for reads, writes, previews, version creation, and publish separation.
+- Added `npm run smoke:adweave`; after Marek connected AdWeave, the read-only smoke listed 66 Meta Ads tools and executed no tool calls or external mutations.
+- Kept AdWeave as a managed OAuth fallback candidate, not a live Lumy backend path yet.
+- Verification: `npm run check` passed with `106/106` tests.
+- No cloud deploy, Slack send, production secret write, ad-account mutation, GTM publish, or live spend change was performed.
 
 ## 2026-05-19 - Production deploy: functional taskboard lifecycle
 
