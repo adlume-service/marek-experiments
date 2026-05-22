@@ -2423,6 +2423,56 @@ test("Pipedream Google failure does not mark Meta missing when Pipeboard is read
   assert.equal(evidence.items.some((item) => item.provider === "Google Ads" && item.status === "requested_not_connected"), true);
 });
 
+test("strict Pipeboard isolates provider errors and ignores empty account rows", async () => {
+  const pipeboard = {
+    getAdAccounts: async () => ({ data: [null, { id: "act_123", name: "Pipeboard Meta", currency: "PLN" }] }),
+    getBulkInsights: async (payload) => {
+      if (payload.level === "account") {
+        return {
+          results: [{
+            account_id: "act_123",
+            insights: {
+              date_start: "2026-05-15",
+              date_stop: "2026-05-21",
+              spend: "321",
+              clicks: "32",
+              impressions: "3200",
+              actions: [{ action_type: "complete_registration", value: "4" }],
+            },
+          }],
+        };
+      }
+      return { results: [{ insights: [{ campaign_name: "Pipeboard Test", spend: "321", clicks: "32", impressions: "3200" }] }] };
+    },
+    getCampaigns: async () => ({ data: [] }),
+  };
+  const pipeboardGoogle = {
+    listGoogleCustomers: async () => ({ resourceNames: [null] }),
+    executeGoogleAdsGaqlQuery: async () => {
+      throw new Error("Google should not query without a selected customer");
+    },
+  };
+
+  const evidence = await collectProviderEvidence({
+    mode: "full",
+    marketing_sources: ["Google Ads", "Meta Ads"],
+    provider_clients: {
+      pipeboard,
+      pipeboard_google: pipeboardGoogle,
+    },
+  }, {
+    LUMY_ADS_PROVIDER: "pipeboard",
+  });
+
+  const google = evidence.items.find((item) => item.provider === "Google Ads");
+  const meta = evidence.items.find((item) => item.provider === "Meta Ads");
+  assert.equal(google.status, "invalid");
+  assert.match(google.missing_fields[0], /no readable Google Ads customers/i);
+  assert.equal(meta.status, "partial");
+  assert.equal(meta.adapter, "pipeboard_mcp_meta_ads_readonly");
+  assert.equal(meta.metrics.registration, 4);
+});
+
 test("forced Pipeboard does not silently fall back to another provider", async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), "adlume-forced-pipeboard-"));
   const metaPath = path.join(dir, "meta.json");

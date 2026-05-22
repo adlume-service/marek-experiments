@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-05-22 - Local: Pipeboard strict runtime null-row hotfix
+
+- Fixed Pipeboard account/customer selection so empty `null` rows from MCP payloads no longer crash the read-only adapter with `Cannot read properties of null (reading 'id')`.
+- Changed Pipeboard provider evidence collection to isolate Google Ads and Meta Ads reads per provider, so a Google customer-selection failure does not incorrectly mark Meta Ads as failed.
+- Added regression coverage for strict Pipeboard mode with an empty Google customer row and a valid Meta account row.
+- Verification: `node --test tests/slack-url.test.mjs` passed with `108/108` tests; `npm run check` passed with `136/136` tests.
+- Local only: no Cloud Run deploy, Slack send, provider write, GTM publish, tracking change, budget change, IAM change, or Secret Manager change was performed in this patch.
+
 ## 2026-05-22 - Local: Pipeboard strict deploy default
 
 - Changed the Cloud Run deploy script so `LUMY_ENABLE_PIPEBOARD_ADS=true` now defaults `LUMY_ADS_PROVIDER=pipeboard` instead of leaving runtime evidence in `auto` mode.

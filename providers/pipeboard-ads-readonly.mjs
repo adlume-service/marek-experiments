@@ -401,10 +401,12 @@ export function rowsFromPipeboardPayload(payload, preferredKeys = []) {
 }
 
 export function pipeboardAccountId(account = {}) {
+  if (!account || typeof account !== "object") return "";
   return normalizeMetaAccountId(account.id || account.account_id || account.accountId || account.ad_account_id);
 }
 
 function pipeboardAccountName(account = {}) {
+  if (!account || typeof account !== "object") return "";
   return cleanString(account.name || account.account_name || account.business_name || account.label);
 }
 
@@ -745,6 +747,7 @@ function pipeboardGoogleAdsQuery(env = {}) {
 
 function pipeboardGoogleCustomerId(customer = {}) {
   if (typeof customer === "string") return stripGoogleCustomerId(customer);
+  if (!customer || typeof customer !== "object") return "";
   return stripGoogleCustomerId(
     customer.id
       || customer.customer_id

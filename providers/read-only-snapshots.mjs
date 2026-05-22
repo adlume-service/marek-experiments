@@ -492,10 +492,10 @@ export async function collectProviderEvidence(auditOptions = {}, env = process.e
         return false;
       });
     if (pipeboardRequested.length && (pipeboardReadyForMeta || pipeboardReadyForGoogle)) {
-      try {
-        const snapshots = await fetchPipeboardPaidAdsSnapshots(pipeboardRequested, env, providerClients);
-        for (const provider of pipeboardRequested) {
-          const config = SOURCE_CONFIG[provider];
+      for (const provider of pipeboardRequested) {
+        const config = SOURCE_CONFIG[provider];
+        try {
+          const snapshots = await fetchPipeboardPaidAdsSnapshots([provider], env, providerClients);
           if (snapshots[provider]) {
             items.push({
               ...summarizePaidAdsSnapshot(provider, snapshots[provider], {
@@ -512,11 +512,9 @@ export async function collectProviderEvidence(auditOptions = {}, env = process.e
             items.push(pipeboardMissingProvider(provider, "Pipeboard MCP did not return data for this provider"));
           }
           if (snapshots[provider] || isForcedAdsProvider(env)) handled.add(provider);
-        }
-      } catch (error) {
-        if (isForcedAdsProvider(env) || !adweaveReadyForMeta && !flyweelReadyForMeta) {
-          for (const provider of pipeboardRequested) {
-            const config = SOURCE_CONFIG[provider];
+        } catch (error) {
+          const fallbackReady = provider === "Meta Ads" && (adweaveReadyForMeta || flyweelReadyForMeta);
+          if (isForcedAdsProvider(env) || !fallbackReady) {
             items.push({
               provider,
               adapter: config.pipeboardAdapter,
