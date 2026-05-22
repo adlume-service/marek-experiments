@@ -8,7 +8,7 @@
 ## Realia
 
 - Cloud Run is live and verified: `https://adlume-vision-mvp-tf5xtxpx3a-lm.a.run.app`.
-- Current revision verified: `adlume-vision-mvp-00053-v9v`.
+- Current revision verified: `adlume-vision-mvp-00055-d7l`.
 - Storage: Firestore namespace `adlume_vision_mvp`.
 - AI: OpenAI `gpt-4.1-mini` through GCP Secret Manager.
 - Real work already happens:
@@ -25,7 +25,7 @@
 - Final ads connector direction is Pipeboard for both Google Ads and Meta Ads. Google Ads and Meta Ads are wired through Pipeboard MCP for the current MVP tester path. Production full-audit smoke on revision `adlume-vision-mvp-00046-6cd` verified both sources as readable.
 - Pipedream remains legacy/transitional code for older Google Ads tester flow only. It is not the final MVP direction unless explicitly re-approved.
 - Production now runs the Pipeboard Google + Meta connector state on revision `adlume-vision-mvp-00046-6cd`.
-- Production private-tester readiness exists at `/api/integrations/status`: Website is always ready; Slack reports `slack_oauth` but disconnected; Google Ads and Meta Ads report `pipeboard_mcp`.
+- Production private-tester readiness exists at `/api/integrations/status`: Website is always ready; Slack reports `slack_oauth` ready for the approved tester after reconnect; Google Ads and Meta Ads report `pipeboard_mcp`.
 - Current production smoke after Pipeboard deploy: authenticated status returned Google Ads `auth_provider=pipeboard`, `source=pipeboard_mcp`, selected account `6714478717` / `BF+FRR (Compani)`; Meta Ads `auth_provider=pipeboard`, `source=pipeboard_mcp`, selected account `act_370635011704123` / `Firmowy Rajd Rowerowy`.
 - Plan approval is now the handoff point: one `Approve plan` click creates task artifacts and attempts a Slack status update. Ad-account writes remain separate approval-gated actions.
 - Ads providers stay behind a swappable adapter boundary. Pipeboard is the current target path; AdWeave, Flyweel, Pipedream, direct API, and snapshots are fallback/legacy lanes.
@@ -172,6 +172,19 @@ Intermediate revisions `00051` and `00052` were superseded before Slack testing
 because smoke caught `/api/integrations/status` null-account readiness
 regressions. No approval smoke, provider write, GTM publish, activation, budget
 change, IAM change, or Secret Manager change was performed.
+
+Slack thread-reply handler hotfix deployed later on 2026-05-22 to revision
+`adlume-vision-mvp-00055-d7l`. It fixes the case where a user replied inside an
+existing audit thread and Lumy either treated the text as a fresh no-URL audit
+prompt or produced a too-generic explanation. Direct thread messages and Slack
+`message_replied` events now resolve the latest human reply, keep `thread_ts`,
+and answer from the audit context. The controlled signed Slack Events test on the
+approved tester workspace returned `200 ok`; the latest Lumy reply stayed in the
+same audit thread and included a concrete headline suggestion:
+`Lumy pilnuje Twoich reklam i mówi Ci w Slacku, co naprawdę wymaga decyzji.`
+Revision `00054` was superseded because the same-thread behavior worked but the
+answer was still too generic. No approval smoke, provider write, GTM publish,
+activation, budget change, IAM change, or Secret Manager change was performed.
 
 ### Goal
 

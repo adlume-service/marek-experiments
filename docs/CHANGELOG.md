@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-05-22 - Production deploy: Slack thread replies and concrete audit answers
+
+- Deployed Slack thread-reply hotfix commits `74fd175` and `199ff6c` to Cloud Run revision `adlume-vision-mvp-00055-d7l`; it is serving `100%` traffic in `adlume-prod/europe-central2`.
+- Fixed Slack replies inside Lumy's audit threads: direct thread messages and Slack `message_replied` events are normalized, the latest human reply can be loaded through `conversations.replies`, and Lumy replies back in the original thread via `thread_ts`.
+- Questions inside an audit thread without a URL now use the audit-context answer path instead of falling through to `Podeślij adres strony...`.
+- Headline/hero/copy questions now prefer a concrete Polish artifact over a generic LLM answer; the controlled test response included `Wybrałbym taki nagłówek:`, `Lumy pilnuje Twoich reklam i mówi Ci w Slacku`, and `Dlaczego tak:`.
+- Intermediate revision `adlume-vision-mvp-00054-cc9` was technically valid for same-thread replies, but the controlled Slack test exposed answer-quality drift toward a generic explanation. It was superseded by `adlume-vision-mvp-00055-d7l` before closing the deploy.
+- Verification: `npm run check` passed with `127/127` tests, `bash verify_package.sh` passed, public dashboard gate returned `401`, public `/api/health` returned `200`, authenticated dashboard returned `200`, `/api/providers/status` returned `200`, `/api/integrations/status` returned `200`, revision `adlume-vision-mvp-00055-d7l` is `Ready`, receives `100%` traffic, and Cloud Logging returned no `ERROR` entries for the new revision after the Slack test.
+- Controlled signed Slack Events test on the approved tester workspace returned `200 ok` and the latest Lumy reply landed in the same audit thread.
+- No `dawaj` / approval smoke, ad-account mutation, activation, budget change, paid checkout, GTM write, GTM publish, IAM change, Secret Manager change, or provider write was performed in this deploy.
+
 ## 2026-05-22 - Local: Slack thread reply handler hotfix
 
 - Fixed the Slack Events path for user replies inside Lumy's audit threads. Thread replies are now normalized before command parsing, `message_replied` events can load the latest human reply through `conversations.replies`, and Lumy replies back in the same Slack thread via `thread_ts`.
