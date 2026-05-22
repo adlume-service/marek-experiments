@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-05-22 - Production deploy: Pipeboard connector handoff UX hotfix
+
+- Deployed commit `adb1959` to Cloud Run revision `adlume-vision-mvp-00064-pxv`; revision `00064-pxv` is serving `100%` traffic in `adlume-prod/europe-central2`.
+- Fixed the live dashboard connect flow for Pipeboard-managed Google Ads / Meta Ads sources. Clicking connect now returns an explicit `configured_externally` handoff with `external_url=https://mcp.pipeboard.co/auth/signin` instead of the dead `Connector did not return an authorization action` toast.
+- Post-deploy smoke verified public dashboard gate `401`, public `/api/health` `200`, authenticated dashboard `200`, revision `Ready`, `100%` traffic, strict Pipeboard provider status, cookie-based connect handoff for Google Ads and Meta Ads, and no Cloud Logging `ERROR` entries for revision `00064-pxv`.
+- No Slack send, provider write, ad-account mutation, campaign activation, budget change, GTM write, GTM publish, tracking change, IAM change, Secret Manager change, or paid action was performed; Cloud Run deploy reused the existing deploy script.
+
 ## 2026-05-22 - Local: Pipeboard connector handoff UX hotfix
 
 - Fixed the dashboard connect flow for externally managed Pipeboard connectors: Google Ads / Meta Ads no longer throw `Connector did not return an authorization action` when the backend correctly returns `configured_externally`.
