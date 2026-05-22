@@ -3318,6 +3318,52 @@ test("uses latest Pipeboard runtime evidence to resolve ads readiness mismatch",
   assert.equal(readiness.providers.meta_ads.write_policy, "read_only_mcp_no_external_writes");
 });
 
+test("uses latest managed runtime evidence even when the live fallback adapter produced the audit", () => {
+  const readiness = mergeAdsRuntimeEvidenceIntoReadiness({
+    full_audit_ready: false,
+    auth_connected_sources: [],
+    readable_sources: [],
+    providers: {
+      google_ads: {
+        key: "google_ads",
+        provider: "google",
+        label: "Google Ads",
+        connected: false,
+        readable: false,
+        missing: ["pipeboard_google_customer"],
+        source: "pipeboard_mcp",
+        auth_provider: "pipeboard",
+        write_policy: "read_only_mcp_no_external_writes",
+      },
+      meta_ads: {
+        key: "meta_ads",
+        provider: "meta",
+        label: "Meta Ads",
+        connected: false,
+        readable: false,
+        missing: ["pipeboard_meta_account"],
+        source: "pipeboard_mcp",
+        auth_provider: "pipeboard",
+        write_policy: "read_only_mcp_no_external_writes",
+      },
+    },
+  }, {
+    audit_id: "adlume-co-1779469039669",
+    provider_evidence: {
+      items: [
+        { provider: "Google Ads", status: "available", adapter: "flyweel_mcp_ads_readonly", account_id: "QUACK MEDIA" },
+        { provider: "Meta Ads", status: "partial", adapter: "flyweel_mcp_ads_readonly", account_id: "Firmowy Rajd Rowerowy" },
+      ],
+    },
+  });
+
+  assert.equal(readiness.full_audit_ready, true);
+  assert.deepEqual(readiness.readable_sources, ["Google Ads", "Meta Ads"]);
+  assert.equal(readiness.providers.google_ads.source, "flyweel_mcp");
+  assert.equal(readiness.providers.meta_ads.auth_provider, "flyweel");
+  assert.deepEqual(readiness.providers.meta_ads.missing, []);
+});
+
 test("reads Google Ads live API rows into the same evidence shape", async () => {
   const calls = [];
   const fakeFetch = async (url, options = {}) => {

@@ -2442,6 +2442,15 @@ function providerLabelFromAdsKey(key = "") {
   return "Ads";
 }
 
+function adsRuntimeSourceFromEvidence(item = {}) {
+  const adapter = String(item.adapter || item.source || item.source_type || item.auth_provider || "").trim();
+  if (/pipeboard/i.test(adapter)) return { source: "pipeboard_mcp", auth_provider: "pipeboard" };
+  if (/flyweel/i.test(adapter)) return { source: "flyweel_mcp", auth_provider: "flyweel" };
+  if (/adweave/i.test(adapter)) return { source: "adweave_mcp", auth_provider: "adweave" };
+  if (/pipedream/i.test(adapter)) return { source: "pipedream_connect", auth_provider: "pipedream" };
+  return { source: item.source || item.source_type || "runtime_evidence", auth_provider: item.auth_provider || "runtime" };
+}
+
 export function runtimeAdsEvidenceSourcesFromAudit(audit = {}) {
   const auditId = audit.audit_id || "";
   const items = audit.provider_evidence?.items || [];
@@ -2452,14 +2461,18 @@ export function runtimeAdsEvidenceSourcesFromAudit(audit = {}) {
       const adapter = String(item.adapter || item.source || item.source_type || item.auth_provider || "").trim();
       const status = String(item.status || "").toLowerCase();
       const isReadableStatus = ["available", "partial", "ready", "ok"].includes(status);
-      const isPipeboard = /pipeboard/i.test(adapter) || /pipeboard/i.test(String(item.source_type || ""));
-      if (!isReadableStatus || !isPipeboard) return null;
+      const isManagedRuntime = /(pipeboard|flyweel|adweave|pipedream)/i.test(adapter)
+        || /(managed_mcp|managed_oauth_proxy)/i.test(String(item.source_type || ""));
+      if (!isReadableStatus || !isManagedRuntime) return null;
+      const runtime = adsRuntimeSourceFromEvidence(item);
       return {
         key,
         label: providerLabelFromAdsKey(key),
         provider: key === "google_ads" ? "google" : "meta",
         audit_id: auditId,
         adapter,
+        source: runtime.source,
+        auth_provider: runtime.auth_provider,
         status: item.status || "available",
         account_id: item.account_id || item.customer_id || item.external_id || item.metrics?.account_id || null,
         account_name: item.account_name || item.customer_name || item.name || null,
@@ -2497,9 +2510,9 @@ export function mergeAdsRuntimeEvidenceIntoReadiness(ads = {}, audit = {}) {
       total_accounts: Math.max(Number(existing.total_accounts || existing.account_count || 0), source.account_id ? 1 : 0),
       status_label: existing.readable ? existing.status_label || "Ready" : "Ready from latest audit",
       action_label: "Ready for full audit",
-      missing: (existing.missing || []).filter((item) => !/^pipeboard/i.test(String(item || ""))),
-      source: "pipeboard_mcp",
-      auth_provider: "pipeboard",
+      missing: (existing.missing || []).filter((item) => !/^(pipeboard|flyweel|adweave|pipedream|oauth)/i.test(String(item || ""))),
+      source: source.source,
+      auth_provider: source.auth_provider,
       runtime_error: existing.readable ? existing.runtime_error || null : null,
       runtime_evidence: source,
       write_policy: existing.write_policy || "read_only_mcp_no_external_writes",
