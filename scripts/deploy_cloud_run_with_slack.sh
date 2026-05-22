@@ -49,6 +49,7 @@ fi
 
 meta_connect_auth_provider="${LUMY_META_CONNECT_AUTH_PROVIDER:-flyweel}"
 google_connect_auth_provider="${LUMY_GOOGLE_CONNECT_AUTH_PROVIDER:-pipedream}"
+ads_provider="${LUMY_ADS_PROVIDER:-auto}"
 adweave_env=""
 if [[ "${LUMY_ENABLE_ADWEAVE_META:-false}" == "true" ]] \
   && gcloud secrets describe "adlume-vision-adweave-mcp-api-token" --project "$PROJECT_ID" >/dev/null 2>&1; then
@@ -105,6 +106,7 @@ if (!valid) {
   set_secrets="$set_secrets,LUMY_PIPEBOARD_MCP_API_TOKEN=adlume-vision-pipeboard-mcp-api-token:latest"
   meta_connect_auth_provider="${LUMY_META_CONNECT_AUTH_PROVIDER:-pipeboard}"
   google_connect_auth_provider="${LUMY_GOOGLE_CONNECT_AUTH_PROVIDER:-pipeboard}"
+  ads_provider="${LUMY_ADS_PROVIDER:-pipeboard}"
   pipeboard_env=",LUMY_PIPEBOARD_META_MCP_URL=${LUMY_PIPEBOARD_META_MCP_URL:-https://meta-ads.mcp.pipeboard.co/},LUMY_PIPEBOARD_GOOGLE_MCP_URL=${LUMY_PIPEBOARD_GOOGLE_MCP_URL:-https://google-ads.mcp.pipeboard.co/},LUMY_PIPEBOARD_META_TIME_RANGE=${LUMY_PIPEBOARD_META_TIME_RANGE:-last_7d},LUMY_PIPEBOARD_META_LIMIT=${LUMY_PIPEBOARD_META_LIMIT:-20}"
   if [[ -n "${LUMY_PIPEBOARD_META_AD_ACCOUNT_ID:-}" ]]; then
     pipeboard_env="$pipeboard_env,LUMY_PIPEBOARD_META_AD_ACCOUNT_ID=$LUMY_PIPEBOARD_META_AD_ACCOUNT_ID"
@@ -127,7 +129,7 @@ gcloud run deploy "$SERVICE" \
   --max-instances 2 \
   --cpu 1 \
   --memory 1Gi \
-  --set-env-vars "NODE_ENV=production,STORAGE_BACKEND=firestore,FIRESTORE_NAMESPACE=adlume_vision_mvp,LUMY_LLM_PROVIDER=openai,OPENAI_MODEL=gpt-4.1-mini,PUBLIC_BASE_URL=$PUBLIC_BASE_URL,LUMY_ADS_PROVIDER=auto,LUMY_CONNECT_AUTH_PROVIDER=pipedream,LUMY_ADS_AUTH_PROVIDER=pipedream,LUMY_SLACK_CONNECT_AUTH_PROVIDER=slack_oauth,LUMY_META_CONNECT_AUTH_PROVIDER=$meta_connect_auth_provider,LUMY_GOOGLE_CONNECT_AUTH_PROVIDER=$google_connect_auth_provider,LUMY_ALLOW_FLYWEEL_CONNECT_FALLBACK=true$flyweel_env$pipedream_env$adweave_env$pipeboard_env$meta_env$gtm_env" \
+  --set-env-vars "NODE_ENV=production,STORAGE_BACKEND=firestore,FIRESTORE_NAMESPACE=adlume_vision_mvp,LUMY_LLM_PROVIDER=openai,OPENAI_MODEL=gpt-4.1-mini,PUBLIC_BASE_URL=$PUBLIC_BASE_URL,LUMY_ADS_PROVIDER=$ads_provider,LUMY_CONNECT_AUTH_PROVIDER=pipedream,LUMY_ADS_AUTH_PROVIDER=pipedream,LUMY_SLACK_CONNECT_AUTH_PROVIDER=slack_oauth,LUMY_META_CONNECT_AUTH_PROVIDER=$meta_connect_auth_provider,LUMY_GOOGLE_CONNECT_AUTH_PROVIDER=$google_connect_auth_provider,LUMY_ALLOW_FLYWEEL_CONNECT_FALLBACK=true$flyweel_env$pipedream_env$adweave_env$pipeboard_env$meta_env$gtm_env" \
   --set-secrets "$set_secrets"
 
 echo "Deployed $SERVICE to $PUBLIC_BASE_URL."

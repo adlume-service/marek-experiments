@@ -111,6 +111,7 @@ Secrets are stored in GCP Secret Manager, not in source files.
 - Test approval notifications only during an intentional live pilot approval, because it sends an external Slack message and creates live approval state.
 - Keep Slack test-workspace verification on the approved tester path; current full-audit thread smoke `adlume-co-1779469039669` passed with `6/6` thread replies and signed-event conversion confirmation. Approval-command smoke remains intentionally untested to avoid creating live approval state.
 - Use the deployed Google + Meta Pipeboard read-only path for the next Slack-first operator message quality gate.
+- Next Pipeboard-enabled deploy should run with the local deploy-script patch that defaults `LUMY_ADS_PROVIDER=pipeboard` when `LUMY_ENABLE_PIPEBOARD_ADS=true`; production revision `00061-5j4` was verified before this local strict-default patch.
 - Keep Pipedream Google/Meta work parked unless Pipeboard fails and Marek explicitly approves the fallback.
 - Wire the local GTM adapter to the actual MCP executor only after proposal/diff and approval logging are production-safe.
 - Do not spend more AdWeave calls by default. Next Pipeboard step is validating a production full-audit or Slack dry run only when intentionally approved; any additional account inventory, insights pull, create/update/activate/budget action, paid checkout, Slack send, production secret change, or deploy remains separately approval-gated.

@@ -1900,6 +1900,14 @@ test("selects provider strategy without coupling audit code to one vendor", () =
   assert.deepEqual(adsProviderOrder({ LUMY_ADS_PROVIDER: "unknown" }), ["pipeboard", "pipedream", "adweave", "flyweel", "direct", "snapshot"]);
 });
 
+test("Pipeboard-enabled deploys default to Pipeboard provider mode", async () => {
+  const script = await readFile(new URL("../scripts/deploy_cloud_run_with_slack.sh", import.meta.url), "utf8");
+  assert.match(script, /ads_provider="\$\{LUMY_ADS_PROVIDER:-auto\}"/);
+  assert.match(script, /ads_provider="\$\{LUMY_ADS_PROVIDER:-pipeboard\}"/);
+  assert.match(script, /LUMY_ADS_PROVIDER=\$ads_provider/);
+  assert.equal(script.includes("LUMY_ADS_PROVIDER=auto,LUMY_CONNECT_AUTH_PROVIDER"), false);
+});
+
 test("Pipedream Google Ads proxy evidence is scoped to the current tester", async () => {
   const calls = [];
   const pipedream = {

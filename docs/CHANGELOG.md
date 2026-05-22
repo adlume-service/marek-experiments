@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-05-22 - Local: Pipeboard strict deploy default
+
+- Changed the Cloud Run deploy script so `LUMY_ENABLE_PIPEBOARD_ADS=true` now defaults `LUMY_ADS_PROVIDER=pipeboard` instead of leaving runtime evidence in `auto` mode.
+- This keeps the next Pipeboard-enabled production deploy from silently falling through to Flyweel/AdWeave/Pipedream evidence when the pilot requirement is strict Pipeboard source-of-truth.
+- Operators can still opt into fallback mode explicitly by running the deploy with `LUMY_ADS_PROVIDER=auto`.
+- Verification: `node --test tests/slack-url.test.mjs` passed with `107/107` tests, including a regression check that the deploy script no longer hardcodes `LUMY_ADS_PROVIDER=auto` for Pipeboard-enabled deploys; `bash -n scripts/deploy_cloud_run_with_slack.sh` passed.
+- Local only: no Cloud Run deploy, Slack send, provider write, GTM publish, tracking change, budget change, IAM change, or Secret Manager change was performed.
+
 ## 2026-05-22 - Production deploy: Slack conversion mapping confirmation loop
 
 - Deployed conversion-mapping confirmation commit `c94718f` to Cloud Run revision `adlume-vision-mvp-00060-9w8`, then deployed readiness hotfix commit `a230dbd` to revision `adlume-vision-mvp-00061-5j4`; revision `00061-5j4` is serving `100%` traffic in `adlume-prod/europe-central2`.
