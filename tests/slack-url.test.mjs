@@ -1347,7 +1347,10 @@ test("operator thread details keep Slack main light and put audit detail into th
     audit_id: "adlume-co-1778568424972",
     url: "https://adlume.co/",
     provider_evidence: {
-      missing_fields: ["Validated Meta Ads conversion event mapping."],
+      missing_fields: [
+        "Validated Meta Ads conversion event mapping.",
+        "Meta Ads: meta_ads.account_scope_validation",
+      ],
       items: [{
         provider: "Meta Ads",
         status: "partial",
@@ -1437,10 +1440,12 @@ test("operator thread details keep Slack main light and put audit detail into th
   assert.equal(combinedThread.includes("Status pomiaru: kandydat na główny event to Lead"), true);
   assert.equal(combinedThread.includes("Do potwierdzenia: potwierdzić, że event z platformy oznacza realny lead albo sprzedaż."), true);
   assert.equal(combinedThread.includes("Trzeba jeszcze potwierdzić, która konwersja jest faktycznie leadem albo sprzedażą."), true);
+  assert.equal(combinedThread.includes("W Meta Ads trzeba jeszcze potwierdzić, czy patrzę na właściwe konto i zakres danych."), true);
   assert.equal(combinedThread.includes("Nie oceniam jeszcze CPA/ROAS ani skalowania"), true);
   assert.equal(combinedThread.includes("Customer proof is too generic"), false);
   assert.equal(combinedThread.includes("efficiency_claims"), false);
-  assert.equal(combinedThread.includes("Budżetu, kampanii ani trackingu nie ruszam bez Twojego zielonego światła."), true);
+  assert.equal(combinedThread.includes("meta_ads.account_scope_validation"), false);
+  assert.equal(combinedThread.includes("Budżetu, kampanii ani trackingu nie ruszam bez Twojego zielonego światła."), false);
   assert.equal(combinedThread.includes("approve latest"), false);
   assert.equal(combinedThread.includes("No changes were made"), false);
 });

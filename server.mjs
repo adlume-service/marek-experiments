@@ -5123,11 +5123,17 @@ function polishSlackText(value = "", fallback = "") {
   if (lower.includes("meta_ads.conversion_mapping_validation")) {
     return "W Meta Ads trzeba jeszcze potwierdzić, który event oznacza realną konwersję.";
   }
+  if (lower.includes("meta_ads.account_scope_validation")) {
+    return "W Meta Ads trzeba jeszcze potwierdzić, czy patrzę na właściwe konto i zakres danych.";
+  }
   if (lower.includes("browser screenshot was not captured")) {
     return "W tej sesji nie mam zrzutu ekranu z przeglądarki, więc część oceny strony opieram na HTML i dostępnych sygnałach.";
   }
   if (lower.includes("primary conversion still needs confirmation")) {
     return "Trzeba jeszcze potwierdzić, która konwersja jest faktycznie leadem albo sprzedażą.";
+  }
+  if (lower.includes("confirmed primary website conversion goal")) {
+    return "potwierdzić główną konwersję na stronie";
   }
   if (lower.includes("validated meta ads conversion event mapping")) {
     return "Brakuje potwierdzonego mapowania eventu konwersji w Meta Ads.";
@@ -5783,7 +5789,6 @@ export function operatorThreadDetails(audit = {}) {
     missingProof.length ? "- Czego jeszcze nie wiem na pewno:" : "",
     ...missingProof.map((item) => `  - ${item}`),
     "- Nie oceniam jeszcze CPA/ROAS ani skalowania, dopóki mapowanie konwersji nie jest potwierdzone.",
-    `- ${lumySafetyLine()}`,
   ].filter(Boolean).join("\n");
   return [...topics, final];
 }
