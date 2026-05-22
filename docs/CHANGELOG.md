@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-05-22 - Local: Slack thread reply handler hotfix
+
+- Fixed the Slack Events path for user replies inside Lumy's audit threads. Thread replies are now normalized before command parsing, `message_replied` events can load the latest human reply through `conversations.replies`, and Lumy replies back in the same Slack thread via `thread_ts`.
+- Changed the no-URL fallback inside audit threads from `Podeślij adres strony...` to an audit-context answer path, so questions such as `rozwiń komunikację` or `pokaż przykład dla hero` get a concrete Polish recommendation instead of a new-audit prompt.
+- Added a Polish Slack audit-question fallback that can produce practical first-screen, CTA/conversion, and tracking examples while preserving the safety line and avoiding command-bot language.
+- Verification: `npm run check` passed with `126/126` tests.
+- Local only: no Cloud Run deploy, Slack send, ad-account mutation, activation, budget change, GTM write, GTM publish, IAM change, Secret Manager change, or provider write was performed.
+
 ## 2026-05-22 - Production deploy: Polish Slack thread copy hotfix
 
 - Deployed the Polish Slack thread copy hotfix to Cloud Run revision `adlume-vision-mvp-00053-v9v`; it is serving `100%` traffic in `adlume-prod/europe-central2`.

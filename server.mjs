@@ -130,6 +130,9 @@ const SLACK_BOT_SCOPES = [
   "im:history",
   "im:write",
 ];
+const RECENT_SLACK_MESSAGE_KEYS = [];
+const RECENT_SLACK_MESSAGE_SET = new Set();
+const RECENT_SLACK_MESSAGE_LIMIT = 200;
 
 function withTimeout(promise, timeoutMs, message) {
   let timer;
@@ -4198,9 +4201,12 @@ async function runLlmAudit(input) {
 function chatPrompt({ audit, message }) {
   return `You are Lumy, an AI performance marketing operator for AdLume.
 
-The user is asking about the current audit plan. Answer in English.
-Be direct, operator-like, and honest about missing data. Do not pretend to have Google Ads or Meta Ads access unless the audit context explicitly contains it.
-If the user asks to execute an external write action, say it needs approval and credentials.
+The user is asking about the current audit plan. Answer in Polish.
+Write casually, like a performance marketer talking to a client, but keep it concrete and transparent.
+Do not use command-bot language like "approve latest" or "why".
+Do not pretend to have Google Ads or Meta Ads access unless the audit context explicitly contains it.
+If the user asks to execute an external write action, explain that it needs explicit approval first.
+If the user asks for examples, give a practical draft or before/after example instead of only explaining the issue.
 
 Current audit:
 ${JSON.stringify({
@@ -4229,22 +4235,103 @@ function fallbackChatReply(audit, message) {
   const output = audit.audit || {};
   const tasks = output.tasks || [];
   const lower = String(message || "").toLowerCase();
-  const primary = output.primary_blocker || "the current data quality gap";
-  const firstTask = tasks[0]?.title || "verify the first blocker";
+  const primary = output.primary_blocker || "najważniejsza luka w obecnych danych";
+  const firstTask = tasks[0]?.title || "potwierdzić pierwszy bloker";
 
   if (/why|dlaczego|czemu|why this|why first/.test(lower)) {
-    return `I put "${primary}" first because it can change the budget decision. If tracking or conversion evidence is wrong, scaling or pausing campaigns becomes guesswork. The safest next task is "${firstTask}" before any external write action.`;
+    return `Dałem "${primary}" jako pierwszy temat, bo to może zmienić decyzję o budżecie. Jeśli pomiar albo konwersje są źle zmapowane, skalowanie i pauzowanie kampanii robi się zgadywaniem. Najbezpieczniej najpierw ogarnąć: "${firstTask}".`;
   }
 
   if (/what next|next|co dalej|approve|wdro/.test(lower)) {
-    return `Next: approve the plan to create one-time repair tasks and the recurring Lumy watch. If Slack is connected, I can also send the status there. I will not write to Meta or Google Ads without a separate approval gate.`;
+    return `Dalej zrobiłbym to spokojnie: najpierw przygotowałbym jeden konkretny krok do sprawdzenia, a dopiero potem rozbijał go na taski. Budżetu, kampanii ani trackingu nie ruszam bez osobnego zielonego światła.`;
   }
 
   if (/data|missing|brakuje|confidence|pewno/.test(lower)) {
-    return `Confidence is ${output.confidence || "low"} because this pass used public website data only. The missing proof is read access to ad performance and verified conversion tracking.`;
+    return `Pewność oceny jest teraz ${output.confidence || "niska"}, bo część danych nadal wymaga potwierdzenia. Najważniejszy brak to poprawne mapowanie konwersji i pewność, które zdarzenie naprawdę oznacza lead albo sprzedaż.`;
   }
 
-  return `Based on this audit, the main issue is: "${primary}". I can explain the priority, prepare the task artifacts, or mark the plan as needing more data.`;
+  return `Najważniejszy temat z audytu to: "${primary}". Mogę go rozwinąć, pokazać przykład konkretnej poprawki albo rozpisać najbezpieczniejszy następny krok.`;
+}
+
+export function fallbackSlackAuditQuestionReply(audit = {}, message = "") {
+  const normalized = normalizedSlackCommandText(message);
+  const output = audit.audit || {};
+  const tasks = output.tasks || [];
+  const bottleneck = slackBottleneck(audit, tasks);
+  const asksCommunication = /(komunikac|copy|hero|naglow|headline|social proof|proof|dowod|zaufani|meta description|opis)/i.test(normalized);
+  const asksConversion = /(konwers|cta|sciezk|formularz|lead|sprzedaz|landing)/i.test(normalized);
+  const asksTracking = /(tracking|pomiar|konwersj|event|pixel|gtm|ga4|roas|cpa)/i.test(normalized);
+  const asksExample = /(przyklad|pokaz|jak bys|jak to|napisz|zaproponuj|rozwin)/i.test(normalized);
+
+  if (asksCommunication) {
+    return [
+      "Jasne. W komunikacji zacząłbym od pierwszego ekranu, bo tam użytkownik musi od razu poczuć: wiem, co to robi i po co mam iść dalej.",
+      "",
+      "Problem widzę taki: obietnica jest jeszcze za mało konkretna. Brzmi produktowo, ale nie tłumaczy szybko efektu dla osoby, która nie chce siedzieć w panelach reklamowych.",
+      asksExample ? [
+        "",
+        "Dałbym to bardziej w tym kierunku:",
+        "„Lumy pilnuje Twoich reklam i mówi Ci w Slacku, co naprawdę wymaga decyzji.”",
+        "Niżej dopowiedzenie:",
+        "„Łączysz stronę, Google Ads i Meta Ads. Lumy sprawdza tracking, kampanie i ścieżkę konwersji, a potem wraca z krótkimi rekomendacjami zamiast kolejnym dashboardem.”",
+      ].join("\n") : "",
+      "",
+      "Dodałbym też jeden konkretny dowód zaufania blisko CTA: wynik, case, logo albo prostą linijkę typu „testowane na realnych kontach Google Ads i Meta Ads”. Bez tego user musi za bardzo wierzyć na słowo.",
+      lumySafetyLine(),
+    ].filter(Boolean).join("\n");
+  }
+
+  if (asksConversion) {
+    return [
+      "Tu patrzyłbym na jedną rzecz: czy użytkownik wie, co stanie się po kliknięciu CTA.",
+      "Jeśli CTA brzmi jak ogólny audit, warto doprecyzować efekt: czy dostanie diagnozę, listę napraw, plan do Slacka, czy konkretny pierwszy krok.",
+      asksExample ? "Przykład: zamiast samego „Get Your Free Audit” dałbym obok krótkie wyjaśnienie: „W 2-3 minuty sprawdzę stronę, tracking i konta reklamowe, a wynik dostaniesz w Slacku.”" : "",
+      "To zmniejsza niepewność i lepiej pasuje do kierunku komunikator-first.",
+      lumySafetyLine(),
+    ].filter(Boolean).join("\n");
+  }
+
+  if (asksTracking) {
+    return [
+      "Tracking traktuję teraz jako temat kontrolny, nie jako miejsce do szybkiego klikania zmian.",
+      "Najpierw trzeba potwierdzić, które zdarzenie naprawdę oznacza lead albo sprzedaż. Dopiero wtedy można sensownie mówić o CPA, ROAS albo skalowaniu.",
+      "Na dziś najbezpieczniej przygotować checklistę pomiaru: źródło konwersji, event w Meta/Google, miejsce odpalenia na stronie i zgodność z realnym celem biznesowym.",
+      lumySafetyLine(),
+    ].join("\n");
+  }
+
+  return [
+    `Jasne. Najważniejszy temat z audytu to teraz: ${operatorInsightForBottleneck(bottleneck)}`,
+    `Dlaczego: ${bottleneck.business_impact}`,
+    `Najbezpieczniejszy kolejny krok: ${polishSlackText(bottleneck.recommended_action)}`,
+    "Mogę to rozwinąć na przykładzie strony, trackingowego checklistu albo konkretnego draftu copy.",
+    lumySafetyLine(),
+  ].join("\n");
+}
+
+async function answerSlackAuditQuestion({ message, auditId = "" }) {
+  const audit = auditId ? await loadAuditRecord(auditId) : await loadLatestAuditRecord();
+  let reply = "";
+  let model = "heuristic-fallback";
+  try {
+    reply = await runLlmChat({ audit, message });
+    const selected = configuredLlm();
+    if (reply && selected) model = `${selected.provider}:${selected.model}`;
+  } catch {
+    reply = "";
+  }
+  if (!reply) reply = fallbackSlackAuditQuestionReply(audit, message);
+
+  const record = {
+    created_at: nowIso(),
+    audit_id: audit.audit_id,
+    user_message: String(message).slice(0, 1200),
+    reply,
+    model,
+    source: "slack_thread",
+  };
+  await appendLogRecord("chat", record);
+  return record;
 }
 
 async function runHaikuChat({ audit, message }) {
@@ -6234,6 +6321,93 @@ async function postSlackMessageToChannel(text, channel, teamId = "", options = {
   return response.json();
 }
 
+async function fetchLatestSlackThreadReply(event = {}, teamId = "") {
+  const channel = event.channel || event.message?.channel || "";
+  const threadTs = event.message?.thread_ts || event.message?.ts || event.thread_ts || "";
+  if (!channel || !threadTs) return null;
+  const installation = await readSlackInstallationForTeam(teamId);
+  const token = installation?.access_token || process.env.SLACK_BOT_TOKEN;
+  if (!token) return null;
+  const url = new URL("https://slack.com/api/conversations.replies");
+  url.searchParams.set("channel", channel);
+  url.searchParams.set("ts", threadTs);
+  url.searchParams.set("limit", "20");
+  const response = await fetch(url, {
+    headers: { "Authorization": `Bearer ${token}` },
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!payload.ok) {
+    console.warn("Slack thread replies fetch failed:", payload.error || "unknown_error");
+    return null;
+  }
+  const latestReplyTs = String(event.message?.latest_reply || event.latest_reply || "").trim();
+  const candidates = (payload.messages || [])
+    .filter((item) => item?.ts && item.ts !== threadTs)
+    .filter((item) => !item.bot_id && item.subtype !== "bot_message" && !item.hidden)
+    .filter((item) => String(item.text || "").trim());
+  const reply = (latestReplyTs && candidates.find((item) => item.ts === latestReplyTs))
+    || candidates.at(-1);
+  if (!reply) return null;
+  return {
+    channel,
+    team_id: teamId || event.team || "",
+    text: String(reply.text || "").trim(),
+    thread_ts: threadTs,
+    ts: reply.ts,
+    user: reply.user || "",
+    source: "thread_reply_lookup",
+  };
+}
+
+export async function normalizeSlackTextEvent(event = {}, teamId = "", options = {}) {
+  if (!event) return null;
+  const eventTeamId = teamId || event.team || "";
+  if (event.subtype === "message_replied") {
+    const fetchThreadReply = options.fetchThreadReply || fetchLatestSlackThreadReply;
+    return fetchThreadReply(event, eventTeamId);
+  }
+  if (event.bot_id || event.subtype === "bot_message" || event.hidden) return null;
+  const text = String(event.text || "").trim();
+  if (!text) return null;
+  const threadTs = event.thread_ts && event.thread_ts !== event.ts ? event.thread_ts : "";
+  return {
+    channel: event.channel || "",
+    team_id: eventTeamId,
+    text,
+    thread_ts: threadTs,
+    ts: event.ts || event.event_ts || "",
+    user: event.user || "",
+    source: "message_event",
+  };
+}
+
+function rememberRecentSlackMessage(message = {}) {
+  const ts = message.ts || message.event_ts || "";
+  const fallback = crypto.createHash("sha1").update([
+    message.channel || "",
+    message.thread_ts || "",
+    message.user || "",
+    message.text || "",
+  ].join(":")).digest("hex");
+  const key = [message.channel || "", ts || fallback].join(":");
+  if (RECENT_SLACK_MESSAGE_SET.has(key)) return false;
+  RECENT_SLACK_MESSAGE_SET.add(key);
+  RECENT_SLACK_MESSAGE_KEYS.push(key);
+  while (RECENT_SLACK_MESSAGE_KEYS.length > RECENT_SLACK_MESSAGE_LIMIT) {
+    const oldKey = RECENT_SLACK_MESSAGE_KEYS.shift();
+    RECENT_SLACK_MESSAGE_SET.delete(oldKey);
+  }
+  return true;
+}
+
+function slackThreadPostOptions(message = {}) {
+  return message.thread_ts ? { thread_ts: message.thread_ts } : {};
+}
+
+async function postSlackReplyToMessage(message = {}, text = "") {
+  return postSlackMessageToChannel(text, message.channel, message.team_id || "", slackThreadPostOptions(message));
+}
+
 async function postPlanReadySlackNotification(audit, options = {}) {
   const text = operatorSlackMessage("plan_ready", {
     audit,
@@ -6724,23 +6898,26 @@ async function rememberSlackChannel(channel, teamId = "") {
 }
 
 async function handleSlackTextEvent(event, baseUrl, teamId = "") {
-  if (!event || event.bot_id || event.subtype === "bot_message") return;
-  const channel = event.channel;
-  const eventTeamId = teamId || event.team || "";
+  const message = await normalizeSlackTextEvent(event, teamId);
+  if (!message?.channel || !message.text) return;
+  if (!rememberRecentSlackMessage(message)) return;
+  const channel = message.channel;
+  const eventTeamId = message.team_id || teamId || event.team || "";
   await rememberSlackChannel(channel, eventTeamId);
-  const text = event.text || "";
+  const text = message.text || "";
+  const reply = (replyText) => postSlackReplyToMessage(message, replyText);
   const gtmCommand = parseSlackGtmCommand(text);
   if (gtmCommand) {
-    await postSlackMessageToChannel(await handleSlackGtmCommand(gtmCommand), channel, eventTeamId);
+    await reply(await handleSlackGtmCommand(gtmCommand));
     return;
   }
 
   const whyCommand = parseSlackWhyCommand(text);
   if (whyCommand) {
     try {
-      await postSlackMessageToChannel(whySlackMessage(await loadLatestAuditRecord()), channel, eventTeamId);
+      await reply(whySlackMessage(await loadLatestAuditRecord()));
     } catch (error) {
-      await postSlackMessageToChannel("Nie mam jeszcze ostatniego audytu do wyjaśnienia. Podeślij adres strony, np. https://example.com.", channel, eventTeamId);
+      await reply("Nie mam jeszcze ostatniego audytu do wyjaśnienia. Podeślij adres strony, np. https://example.com.");
     }
     return;
   }
@@ -6748,21 +6925,21 @@ async function handleSlackTextEvent(event, baseUrl, teamId = "") {
   const taskCommand = parseSlackTaskCommand(text);
   if (taskCommand) {
     if (taskCommand.error) {
-      await postSlackMessageToChannel(`Task action failed: ${taskCommand.error}`, channel, eventTeamId);
+      await reply(`Task action failed: ${taskCommand.error}`);
       return;
     }
     try {
       if (taskCommand.action === "status") {
         try {
-          await postSlackMessageToChannel(taskQueueSlackMessage(await loadLatestApprovalRecord()), channel, eventTeamId);
+          await reply(taskQueueSlackMessage(await loadLatestApprovalRecord()));
         } catch {
-          await postSlackMessageToChannel(currentWorkSlackMessage(await loadLatestAuditRecord()), channel, eventTeamId);
+          await reply(currentWorkSlackMessage(await loadLatestAuditRecord()));
         }
         return;
       }
       if (taskCommand.action === "watch") {
         const report = await runWatch({});
-        await postSlackMessageToChannel(watchSlackMessage(report), channel, eventTeamId);
+        await reply(watchSlackMessage(report));
         return;
       }
       const latest = await loadLatestApprovalRecord();
@@ -6772,9 +6949,9 @@ async function handleSlackTextEvent(event, baseUrl, teamId = "") {
         action: taskCommand.action,
         source: "slack",
       });
-      await postSlackMessageToChannel(`Git. ${result.task.title || "Ten punkt"} jest teraz: ${taskStatusLabel(taskQueueStatus(result.task))}.`, channel, eventTeamId);
+      await reply(`Git. ${result.task.title || "Ten punkt"} jest teraz: ${taskStatusLabel(taskQueueStatus(result.task))}.`);
     } catch (error) {
-      await postSlackMessageToChannel(`Task action failed: ${error.message}`, channel, eventTeamId);
+      await reply(`Task action failed: ${error.message}`);
     }
     return;
   }
@@ -6782,27 +6959,36 @@ async function handleSlackTextEvent(event, baseUrl, teamId = "") {
   const approvalCommand = parseSlackApprovalCommand(text);
   if (approvalCommand) {
     if (approvalCommand.error) {
-      await postSlackMessageToChannel(`Nie mogę tego zatwierdzić: ${approvalCommand.error}`, channel, eventTeamId);
+      await reply(`Nie mogę tego zatwierdzić: ${approvalCommand.error}`);
       return;
     }
     try {
       const result = await approvePlan(approvalCommand.audit_id || (await loadLatestAuditRecord()).audit_id, requestFromBaseUrl(baseUrl));
       if (!result.tasks?.some((task) => task.type === "send_slack_update" && task.execution?.status === "done")) {
-        await postSlackMessageToChannel(`Mam zgodę, ale status Slacka wymaga sprawdzenia dla audytu ${result.audit_id}.`, channel, eventTeamId);
+        await reply(`Mam zgodę, ale status Slacka wymaga sprawdzenia dla audytu ${result.audit_id}.`);
       }
     } catch (error) {
-      await postSlackMessageToChannel(`Nie mogę tego zatwierdzić: ${error.message}`, channel, eventTeamId);
+      await reply(`Nie mogę tego zatwierdzić: ${error.message}`);
     }
     return;
   }
 
   const url = extractUrlFromSlackText(text);
   if (!url) {
-    await postSlackMessageToChannel("Podeślij adres strony, np. https://example.com, a zrobię szybki przegląd i wrócę z pierwszymi wnioskami.", channel, eventTeamId);
+    if (message.thread_ts) {
+      try {
+        const answer = await answerSlackAuditQuestion({ message: text });
+        await reply(answer.reply);
+      } catch (error) {
+        await reply(`Mam ten wątek, ale nie mam jeszcze audytu, do którego mogę się odnieść. Podeślij adres strony albo odpal najpierw audit. (${error.message})`);
+      }
+      return;
+    }
+    await reply("Podeślij adres strony, np. https://example.com, a zrobię szybki przegląd i wrócę z pierwszymi wnioskami.");
     return;
   }
 
-  await postSlackMessageToChannel(`Jasne, sprawdzam ${url}. Wrócę z krótkim podsumowaniem i planem naprawczym.`, channel, eventTeamId);
+  await reply(`Jasne, sprawdzam ${url}. Wrócę z krótkim podsumowaniem i planem naprawczym.`);
   try {
     const audit = await createAudit(url);
     await postPlanReadySlackNotification(audit, { channel, teamId: eventTeamId, baseUrl });

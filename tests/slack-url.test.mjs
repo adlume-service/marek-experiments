@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { addSlackConnectedSignal, approvalSlackMessage, auditPrompt, buildBottleneckSlackPayload, buildDecisionContext, buildGtmProposalRecord, buildGtmSlackOperatorPayload, buildWatchReport, connectorConnectedReturnUrl, currentWorkSlackMessage, detectAuditAnomalies, executeStoredGtmProposalCommand, extractFirstUrlFromText, extractUrlFromSlackText, gtmSlackApprovalMessage, gtmSlackCommandResponse, handleSlackGtmCommand, implementationUrl, initialTaskBoardStatus, normalizeAuditId, normalizeAuditOptions, normalizeAuditOutput, normalizeContextPayload, operatorSlackMessage, operatorThreadDetails, parseSlackApprovalCommand, parseSlackGtmCommand, parseSlackTaskCommand, parseSlackWhyCommand, pipedreamSlackTargetCandidates, safeLocalReturnPath, selectPrimaryBottleneck, slackMessageTarget, taskBoardStatus, taskBoardStatusAfterRun, taskExecutionAdapter, taskExecutionPayload, taskQueueSlackMessage, taskStatusAfterAction, testerIdFromCookieHeader, watchSlackMessage, whySlackMessage } from "../server.mjs";
+import { addSlackConnectedSignal, approvalSlackMessage, auditPrompt, buildBottleneckSlackPayload, buildDecisionContext, buildGtmProposalRecord, buildGtmSlackOperatorPayload, buildWatchReport, connectorConnectedReturnUrl, currentWorkSlackMessage, detectAuditAnomalies, executeStoredGtmProposalCommand, extractFirstUrlFromText, extractUrlFromSlackText, fallbackSlackAuditQuestionReply, gtmSlackApprovalMessage, gtmSlackCommandResponse, handleSlackGtmCommand, implementationUrl, initialTaskBoardStatus, normalizeAuditId, normalizeAuditOptions, normalizeAuditOutput, normalizeContextPayload, normalizeSlackTextEvent, operatorSlackMessage, operatorThreadDetails, parseSlackApprovalCommand, parseSlackGtmCommand, parseSlackTaskCommand, parseSlackWhyCommand, pipedreamSlackTargetCandidates, safeLocalReturnPath, selectPrimaryBottleneck, slackMessageTarget, taskBoardStatus, taskBoardStatusAfterRun, taskExecutionAdapter, taskExecutionPayload, taskQueueSlackMessage, taskStatusAfterAction, testerIdFromCookieHeader, watchSlackMessage, whySlackMessage } from "../server.mjs";
 import { buildGtmActionProposal } from "../providers/gtm-full-adapter.mjs";
 import { collectProviderEvidence, summarizeGa4Snapshot, summarizePaidAdsSnapshot } from "../providers/read-only-snapshots.mjs";
 import { adsProviderOrder, requestedAdsProvider } from "../providers/ads-provider.mjs";
@@ -73,6 +73,53 @@ test("parses generic Slack why commands before URL fallback", () => {
   assert.deepEqual(parseSlackWhyCommand("dlaczego to ważne?"), { action: "why", target: "latest" });
   assert.deepEqual(parseSlackWhyCommand("pokaż dowody"), { action: "why", target: "latest" });
   assert.equal(parseSlackWhyCommand("watch"), null);
+});
+
+test("normalizes direct Slack thread replies so responses stay in the thread", async () => {
+  const message = await normalizeSlackTextEvent({
+    type: "message",
+    channel: "C123",
+    team: "T123",
+    user: "U123",
+    text: "rozwiń komunikację",
+    ts: "1779457000.000200",
+    thread_ts: "1779456000.000100",
+  }, "T123");
+
+  assert.equal(message.text, "rozwiń komunikację");
+  assert.equal(message.channel, "C123");
+  assert.equal(message.team_id, "T123");
+  assert.equal(message.thread_ts, "1779456000.000100");
+  assert.equal(message.source, "message_event");
+});
+
+test("normalizes Slack message_replied events by loading the latest human reply", async () => {
+  const message = await normalizeSlackTextEvent({
+    type: "message",
+    subtype: "message_replied",
+    bot_id: "BROOT",
+    channel: "C123",
+    team: "T123",
+    message: {
+      ts: "1779456000.000100",
+      thread_ts: "1779456000.000100",
+      latest_reply: "1779457000.000200",
+    },
+  }, "T123", {
+    fetchThreadReply: async () => ({
+      channel: "C123",
+      team_id: "T123",
+      text: "pokaż przykład dla hero",
+      thread_ts: "1779456000.000100",
+      ts: "1779457000.000200",
+      user: "U123",
+      source: "thread_reply_lookup",
+    }),
+  });
+
+  assert.equal(message.text, "pokaż przykład dla hero");
+  assert.equal(message.thread_ts, "1779456000.000100");
+  assert.equal(message.source, "thread_reply_lookup");
 });
 
 test("parses GTM Slack write and publish commands before generic approvals", () => {
@@ -1188,6 +1235,25 @@ test("current work Slack message answers tapecie questions before plan approval"
   assert.equal(message.includes("bebeszki"), false);
   assert.equal(message.includes("Budżetu, kampanii ani trackingu nie ruszam bez Twojego zielonego światła."), true);
   assert.equal(message.includes("Task action failed"), false);
+});
+
+test("Slack audit thread question fallback gives a concrete Polish artifact", () => {
+  const message = fallbackSlackAuditQuestionReply({
+    audit_id: "adlume-co-1778568424972",
+    url: "https://adlume.co/",
+    audit: {
+      primary_blocker: "Communication and proof are too generic.",
+      tasks: [{ title: "Rewrite hero message", type: "requires_manual_action" }],
+    },
+  }, "rozwiń komunikację i pokaż przykład");
+
+  assert.equal(message.includes("W komunikacji zacząłbym od pierwszego ekranu"), true);
+  assert.equal(message.includes("Dałbym to bardziej w tym kierunku:"), true);
+  assert.equal(message.includes("Lumy pilnuje Twoich reklam"), true);
+  assert.equal(message.includes("kolejnym dashboardem"), true);
+  assert.equal(message.includes("Budżetu, kampanii ani trackingu nie ruszam bez Twojego zielonego światła."), true);
+  assert.equal(message.includes("approve latest"), false);
+  assert.equal(message.includes("Podeślij adres strony"), false);
 });
 
 test("operator thread details keep Slack main light and put audit detail into thread replies", () => {
