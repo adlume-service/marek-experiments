@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-05-22 - Production deploy: Slack conversion mapping confirmation loop
+
+- Deployed conversion-mapping confirmation commit `c94718f` to Cloud Run revision `adlume-vision-mvp-00060-9w8`, then deployed readiness hotfix commit `a230dbd` to revision `adlume-vision-mvp-00061-5j4`; revision `00061-5j4` is serving `100%` traffic in `adlume-prod/europe-central2`.
+- Shipped a read-only conversion-mapping confirmation loop: a Slack thread reply such as `CompleteRegistration = lead` is parsed, saved to the audit context, reflected in `/api/context`, and recalculates `conversion_mapping_status` to `validated` without changing GTM, Meta Ads, Google Ads, campaigns, budgets, or tracking.
+- Added `POST /api/conversion-mapping/confirm` for the same local-context-only confirmation path outside Slack.
+- Fixed `/api/integrations/status` so it can mark ads readiness from the latest read-only runtime evidence, even when the latest audit used a managed fallback adapter instead of the connector-state readiness probe.
+- Controlled production full-audit Slack test `adlume-co-1779469039669` for `https://adlume.co/` returned score `32`, `2` proposed tasks, `operator_notification.thread_replies.sent=6/6`, candidate event `CompleteRegistration`, and no external-write task.
+- Controlled signed Slack Events test in the audit thread returned `200 ok`; Lumy replied in the same Slack thread with: `Git, zapisuję to w kontekście audytu: CompleteRegistration = lead.`
+- Post-test verification confirmed `conversion_mapping_status.status=validated`, candidate confidence `confirmed`, `blocked_decisions=0`, and `/api/context` has `primary_conversion=lead` plus `meta_event_mapping=Confirmed: CompleteRegistration = lead`.
+- Post-hotfix smoke verified public dashboard gate `401`, public `/api/health` `200`, authenticated dashboard `200`, revision `Ready`, `100%` traffic, private-tester Slack `Ready`, `/api/integrations/status` `private_tester_workflow_ready=true`, Google Ads + Meta Ads readable from latest runtime evidence, and no Cloud Logging `ERROR` entries for revision `00061-5j4`.
+- No provider write, ad-account mutation, campaign activation, budget change, GTM write, GTM publish, tracking change, standalone IAM change, Secret Manager change, paid action, approval-command smoke, or tester reset was performed; Cloud Run deploy reused the existing deploy script.
+
 ## 2026-05-22 - Production deploy: conversion mapping pilot gate and Slack thread cleanup
 
 - Deployed conversion-mapping pilot commits `610fb4a` and `66c8f41` to Cloud Run revision `adlume-vision-mvp-00059-bxg`; it is serving `100%` traffic in `adlume-prod/europe-central2`.
