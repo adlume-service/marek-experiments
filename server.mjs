@@ -1915,6 +1915,92 @@ const PIPEDREAM_CONNECTORS = {
   slack: { key: "slack", provider: "slack", label: "Slack", type: "chat" },
 };
 
+function adsConnectorMode(env = process.env) {
+  return String(
+    env.LUMY_ADS_CONNECT_MODE
+    || env.LUMY_CONNECTOR_MOCK_MODE
+    || env.LUMY_MOCK_ADS_CONNECTORS
+    || "live",
+  ).trim().toLowerCase();
+}
+
+export function adsConnectorMockModeEnabled(env = process.env) {
+  return ["mock", "handoff", "true", "1", "yes"].includes(adsConnectorMode(env));
+}
+
+function adsProviderLabel(provider) {
+  return provider === "google" ? "Google Ads" : "Meta Ads";
+}
+
+function adsProviderKey(provider) {
+  return provider === "google" ? "google_ads" : "meta_ads";
+}
+
+export function mockAdsConnectorReadiness(provider) {
+  const label = adsProviderLabel(provider);
+  return {
+    key: adsProviderKey(provider),
+    provider,
+    label,
+    connected: false,
+    readable: false,
+    auth_connected: false,
+    oauth_configured: true,
+    mock_mode: true,
+    pending_implementation: true,
+    implementation_owner: "product_engineering",
+    account_count: 0,
+    selected_account_count: 0,
+    total_accounts: 0,
+    status_label: "Handoff mock",
+    action_label: "Show status",
+    detail_label: "Real connector is parked for implementation; Lumy uses demo context in this MVP.",
+    missing: ["implementation_pending"],
+    source: "mock_ads_handoff",
+    auth_provider: "mock",
+    runtime_error: null,
+    write_policy: "mock_no_external_writes",
+  };
+}
+
+export function mockAdsIntegrationReadiness() {
+  const providers = {
+    google_ads: mockAdsConnectorReadiness("google"),
+    meta_ads: mockAdsConnectorReadiness("meta"),
+  };
+  return {
+    kind: "ads_readiness",
+    source: "mock_ads_handoff",
+    configured: true,
+    runtime_available: true,
+    runtime_error: null,
+    active_ads_provider: {
+      requested: "mock_handoff",
+      order: ["mock:google", "mock:meta"],
+      forced: true,
+    },
+    full_audit_ready: false,
+    auth_connected_sources: [],
+    readable_sources: [],
+    providers,
+    write_policy: "mock_no_external_writes",
+  };
+}
+
+export function mockConnectorActionPayload(provider) {
+  return {
+    ok: true,
+    provider,
+    status: "mock_pending_implementation",
+    auth_provider: "mock",
+    source: "mock_ads_handoff",
+    message: "Na potrzeby tego MVP nie podpinamy teraz realnego konta reklamowego. Lumy pokazuje docelowy workflow na mocku; realny connector to osobny task implementacyjny.",
+    action_label: "Show status",
+    return_path: "/#connect",
+    write_policy: "mock_no_external_writes",
+  };
+}
+
 function activeConnectorAuthProvider(req, provider) {
   const requestUrl = req?.url ? new URL(req.url, `http://${req.headers.host}`) : null;
   if (provider === "slack") {
@@ -1929,6 +2015,9 @@ function activeConnectorAuthProvider(req, provider) {
     }
     return "slack_oauth";
   }
+  if (["google", "meta"].includes(provider) && adsConnectorMockModeEnabled(process.env)) {
+    return "mock";
+  }
   if (provider === "meta") {
     const requestedMeta = String(
       requestUrl?.searchParams.get("auth_provider")
@@ -1936,6 +2025,7 @@ function activeConnectorAuthProvider(req, provider) {
       || process.env.LUMY_META_AUTH_PROVIDER
       || "",
     ).trim().toLowerCase();
+    if (["mock", "handoff"].includes(requestedMeta)) return "mock";
     if (["direct", "meta_oauth", "oauth"].includes(requestedMeta)) return "meta_oauth";
     if (requestedMeta === "pipedream") return "pipedream";
     if (requestedMeta === "pipeboard") return "pipeboard";
@@ -1948,6 +2038,7 @@ function activeConnectorAuthProvider(req, provider) {
   }
   if (provider === "google") {
     const explicitGoogle = String(requestUrl?.searchParams.get("auth_provider") || "").trim().toLowerCase();
+    if (["mock", "handoff"].includes(explicitGoogle)) return "mock";
     if (explicitGoogle === "pipeboard") return "pipeboard";
     if (explicitGoogle === "pipedream") return "pipedream";
     if (
@@ -1960,6 +2051,7 @@ function activeConnectorAuthProvider(req, provider) {
       || process.env.LUMY_GOOGLE_AUTH_PROVIDER
       || "",
     ).trim().toLowerCase();
+    if (["mock", "handoff"].includes(requestedGoogle)) return "mock";
     if (requestedGoogle === "pipeboard") return "pipeboard";
     if (requestedGoogle === "pipedream") return "pipedream";
     if (
@@ -2384,6 +2476,9 @@ async function metaDirectConnectorReadiness(tester) {
 }
 
 async function pipedreamAdsIntegrationReadiness(tester) {
+  if (adsConnectorMockModeEnabled(process.env)) {
+    return mockAdsIntegrationReadiness();
+  }
   const [pipeboardGoogle, pipeboardMeta] = await Promise.all([
     googlePipeboardConnectorReadiness(),
     metaPipeboardConnectorReadiness(),
@@ -6532,6 +6627,15 @@ async function startConnectorOAuth(req, res) {
     || String(req.headers.accept || "").includes("application/json");
   if (!["google", "meta", "slack"].includes(provider)) throw httpError(400, "Unsupported connector provider.");
   const authProvider = activeConnectorAuthProvider(req, provider);
+  if (["google", "meta"].includes(provider) && authProvider === "mock") {
+    const payload = mockConnectorActionPayload(provider);
+    if (wantsJson) {
+      jsonResponse(res, 200, payload);
+      return;
+    }
+    redirectResponse(res, payload.return_path);
+    return;
+  }
   if (provider === "meta" && authProvider === "meta_oauth") {
     await startMetaOAuth(req, res, wantsJson);
     return;
@@ -8501,15 +8605,17 @@ async function integrationsStatus(req = null, res = null) {
   const tester = req ? ensureTesterContext(req, res) : null;
   const googleAuthProvider = req ? activeConnectorAuthProvider(req, "google") : "";
   const metaAuthProvider = req ? activeConnectorAuthProvider(req, "meta") : "";
-  const managedAdsProviders = new Set(["pipedream", "pipeboard", "adweave", "flyweel", "meta_oauth"]);
+  const managedAdsProviders = new Set(["pipedream", "pipeboard", "adweave", "flyweel", "meta_oauth", "mock"]);
   const useManagedAds = req && (managedAdsProviders.has(googleAuthProvider) || managedAdsProviders.has(metaAuthProvider));
   const usePipedreamSlack = req && selfServiceConnectEnabled(req, "slack");
   const slack = usePipedreamSlack ? await pipedreamSlackStatus(tester) : await slackStatus(req, res);
   let ads = useManagedAds ? await pipedreamAdsIntegrationReadiness(tester) : await adsIntegrationReadiness();
-  try {
-    ads = mergeAdsRuntimeEvidenceIntoReadiness(ads, await loadLatestAuditRecord());
-  } catch {
-    // Latest audit evidence is optional. Connector readiness should still render without it.
+  if (!adsConnectorMockModeEnabled(process.env)) {
+    try {
+      ads = mergeAdsRuntimeEvidenceIntoReadiness(ads, await loadLatestAuditRecord());
+    } catch {
+      // Latest audit evidence is optional. Connector readiness should still render without it.
+    }
   }
   const gtm = gtmFullAdapterStatus(process.env);
   return {

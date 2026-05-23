@@ -1536,14 +1536,23 @@ function integrationRowForTool(tool) {
     const readable = providerReadableForUser(tool, provider);
     const connected = Boolean(provider?.connected);
     const managedInPipeboard = provider?.auth_provider === "pipeboard";
+    const mockMode = Boolean(provider?.mock_mode || provider?.auth_provider === "mock");
     return {
       tool,
       badge: tool === "Google Ads" ? "G" : "M",
-      state: readable ? "ready" : connected ? "needs-action" : "missing",
-      status: readable ? (provider?.status_label || "Ready") : connected ? "Connected" : (provider?.oauth_configured === false ? "Setup needed" : "Needs OAuth"),
+      state: readable ? "ready" : connected || mockMode ? "needs-action" : "missing",
+      status: readable
+        ? (provider?.status_label || "Ready")
+        : mockMode
+          ? (provider?.status_label || "Handoff mock")
+          : connected
+            ? "Connected"
+            : (provider?.oauth_configured === false ? "Setup needed" : "Needs OAuth"),
       detail: readable
         ? "Ready for the next audit."
-        : connected
+        : mockMode
+          ? (provider?.detail_label || "Real connector is parked for implementation; Lumy uses demo context in this MVP.")
+          : connected
           ? "Data read setup is still pending."
           : managedInPipeboard
             ? "Reconnect or select the account in Pipeboard."
@@ -3742,6 +3751,11 @@ async function startConnector(tool) {
     showToast(`${tool} connector is not configured yet.`);
     return;
   }
+  if (provider.mock_mode || provider.auth_provider === "mock") {
+    showToast(provider.detail_label || `${tool} real connector is parked for implementation in this MVP.`);
+    await loadHealth();
+    return;
+  }
   markConnectorStarted(tool);
   setConnectorCardsBusy(tool, true);
 
@@ -3754,6 +3768,12 @@ async function startConnector(tool) {
 
     if (payload.authorization_url) {
       window.location.href = payload.authorization_url;
+      return;
+    }
+
+    if (payload.status === "mock_pending_implementation" || payload.auth_provider === "mock") {
+      showToast(payload.message || `${tool} real connector is parked for implementation in this MVP.`);
+      await loadHealth();
       return;
     }
 

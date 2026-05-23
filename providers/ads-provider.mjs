@@ -1,4 +1,4 @@
-const PROVIDER_STRATEGIES = new Set(["auto", "pipedream", "pipeboard", "adweave", "flyweel", "direct", "snapshot"]);
+const PROVIDER_STRATEGIES = new Set(["auto", "mock", "pipedream", "pipeboard", "adweave", "flyweel", "direct", "snapshot"]);
 
 function cleanString(value, fallback = "") {
   const cleaned = String(value || "").trim();
@@ -12,6 +12,7 @@ export function requestedAdsProvider(env = process.env) {
 
 export function adsProviderOrder(env = process.env) {
   const requested = requestedAdsProvider(env);
+  if (requested === "mock") return ["mock"];
   if (requested === "pipedream") return ["pipedream"];
   if (requested === "pipeboard") return ["pipeboard"];
   if (requested === "adweave") return ["adweave"];

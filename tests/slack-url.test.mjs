@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { addSlackConnectedSignal, approvalSlackMessage, auditPrompt, buildBottleneckSlackPayload, buildConversionMappingStatus, buildDecisionContext, buildGtmProposalRecord, buildGtmSlackOperatorPayload, buildWatchReport, connectorConnectedReturnUrl, currentWorkSlackMessage, detectAuditAnomalies, executeStoredGtmProposalCommand, extractFirstUrlFromText, extractUrlFromSlackText, fallbackSlackAuditQuestionReply, gtmSlackApprovalMessage, gtmSlackCommandResponse, handleSlackGtmCommand, implementationUrl, initialTaskBoardStatus, managedConnectorActionPayload, mergeAdsRuntimeEvidenceIntoReadiness, normalizeAuditId, normalizeAuditOptions, normalizeAuditOutput, normalizeContextPayload, normalizeConversionMappingConfirmation, normalizeSlackTextEvent, operatorSlackMessage, operatorThreadDetails, parseConversionMappingConfirmation, parseSlackApprovalCommand, parseSlackGtmCommand, parseSlackTaskCommand, parseSlackWhyCommand, pipedreamSlackTargetCandidates, runtimeAdsEvidenceSourcesFromAudit, safeLocalReturnPath, selectPrimaryBottleneck, slackEventShouldRunBeforeAck, slackMessageTarget, taskBoardStatus, taskBoardStatusAfterRun, taskExecutionAdapter, taskExecutionPayload, taskQueueSlackMessage, taskStatusAfterAction, testerIdFromCookieHeader, watchSlackMessage, whySlackMessage } from "../server.mjs";
+import { addSlackConnectedSignal, adsConnectorMockModeEnabled, approvalSlackMessage, auditPrompt, buildBottleneckSlackPayload, buildConversionMappingStatus, buildDecisionContext, buildGtmProposalRecord, buildGtmSlackOperatorPayload, buildWatchReport, connectorConnectedReturnUrl, currentWorkSlackMessage, detectAuditAnomalies, executeStoredGtmProposalCommand, extractFirstUrlFromText, extractUrlFromSlackText, fallbackSlackAuditQuestionReply, gtmSlackApprovalMessage, gtmSlackCommandResponse, handleSlackGtmCommand, implementationUrl, initialTaskBoardStatus, managedConnectorActionPayload, mergeAdsRuntimeEvidenceIntoReadiness, mockAdsIntegrationReadiness, mockConnectorActionPayload, normalizeAuditId, normalizeAuditOptions, normalizeAuditOutput, normalizeContextPayload, normalizeConversionMappingConfirmation, normalizeSlackTextEvent, operatorSlackMessage, operatorThreadDetails, parseConversionMappingConfirmation, parseSlackApprovalCommand, parseSlackGtmCommand, parseSlackTaskCommand, parseSlackWhyCommand, pipedreamSlackTargetCandidates, runtimeAdsEvidenceSourcesFromAudit, safeLocalReturnPath, selectPrimaryBottleneck, slackEventShouldRunBeforeAck, slackMessageTarget, taskBoardStatus, taskBoardStatusAfterRun, taskExecutionAdapter, taskExecutionPayload, taskQueueSlackMessage, taskStatusAfterAction, testerIdFromCookieHeader, watchSlackMessage, whySlackMessage } from "../server.mjs";
 import { buildGtmActionProposal } from "../providers/gtm-full-adapter.mjs";
 import { collectProviderEvidence, summarizeGa4Snapshot, summarizePaidAdsSnapshot } from "../providers/read-only-snapshots.mjs";
 import { adsProviderOrder, requestedAdsProvider } from "../providers/ads-provider.mjs";
@@ -851,11 +851,32 @@ test("managed external connector payload gives the dashboard a real action", () 
   assert.equal(payload.write_policy, "read_only_mcp_no_external_writes");
 });
 
+test("mock ads connector mode keeps Google and Meta in handoff without external redirect", () => {
+  assert.equal(adsConnectorMockModeEnabled({ LUMY_ADS_CONNECT_MODE: "mock" }), true);
+  assert.equal(adsConnectorMockModeEnabled({ LUMY_ADS_CONNECT_MODE: "handoff" }), true);
+  assert.equal(adsConnectorMockModeEnabled({ LUMY_ADS_CONNECT_MODE: "live" }), false);
+
+  const readiness = mockAdsIntegrationReadiness();
+  assert.equal(readiness.source, "mock_ads_handoff");
+  assert.equal(readiness.full_audit_ready, false);
+  assert.equal(readiness.providers.google_ads.auth_provider, "mock");
+  assert.equal(readiness.providers.meta_ads.mock_mode, true);
+  assert.deepEqual(readiness.active_ads_provider.order, ["mock:google", "mock:meta"]);
+
+  const payload = mockConnectorActionPayload("google");
+  assert.equal(payload.status, "mock_pending_implementation");
+  assert.equal(payload.auth_provider, "mock");
+  assert.equal(Object.hasOwn(payload, "external_url"), false);
+  assert.equal(payload.write_policy, "mock_no_external_writes");
+});
+
 test("frontend handles managed external connector responses without dead toast", async () => {
   const script = await readFile(new URL("../app.js", import.meta.url), "utf8");
   assert.match(script, /payload\.external_url \|\| payload\.management_url \|\| payload\.connect_url/);
   assert.match(script, /payload\.status === "configured_externally"/);
   assert.match(script, /Open Pipeboard/);
+  assert.match(script, /payload\.status === "mock_pending_implementation"/);
+  assert.match(script, /provider\.mock_mode \|\| provider\.auth_provider === "mock"/);
 });
 
 test("Pipedream Connect uses per-tester external users when provided", async () => {
@@ -1914,6 +1935,8 @@ test("selects provider strategy without coupling audit code to one vendor", () =
   assert.equal(requestedAdsProvider({ LUMY_ADS_PROVIDER: "pipedream" }), "pipedream");
   assert.equal(requestedAdsProvider({ LUMY_ADS_PROVIDER: "pipeboard" }), "pipeboard");
   assert.equal(requestedAdsProvider({ LUMY_ADS_PROVIDER: "adweave" }), "adweave");
+  assert.equal(requestedAdsProvider({ LUMY_ADS_PROVIDER: "mock" }), "mock");
+  assert.deepEqual(adsProviderOrder({ LUMY_ADS_PROVIDER: "mock" }), ["mock"]);
   assert.deepEqual(adsProviderOrder({ LUMY_ADS_PROVIDER: "pipedream" }), ["pipedream"]);
   assert.deepEqual(adsProviderOrder({ LUMY_ADS_PROVIDER: "pipeboard" }), ["pipeboard"]);
   assert.deepEqual(adsProviderOrder({ LUMY_ADS_PROVIDER: "adweave" }), ["adweave"]);
@@ -1923,12 +1946,28 @@ test("selects provider strategy without coupling audit code to one vendor", () =
   assert.deepEqual(adsProviderOrder({ LUMY_ADS_PROVIDER: "unknown" }), ["pipeboard", "pipedream", "adweave", "flyweel", "direct", "snapshot"]);
 });
 
-test("Pipeboard-enabled deploys default to Pipeboard provider mode", async () => {
+test("deploy script defaults ads connectors to mock handoff unless overridden", async () => {
   const script = await readFile(new URL("../scripts/deploy_cloud_run_with_slack.sh", import.meta.url), "utf8");
   assert.match(script, /ads_provider="\$\{LUMY_ADS_PROVIDER:-auto\}"/);
   assert.match(script, /ads_provider="\$\{LUMY_ADS_PROVIDER:-pipeboard\}"/);
+  assert.match(script, /ads_connect_mode="\$\{LUMY_ADS_CONNECT_MODE:-mock\}"/);
+  assert.match(script, /ads_provider="\$\{LUMY_ADS_PROVIDER:-mock\}"/);
   assert.match(script, /LUMY_ADS_PROVIDER=\$ads_provider/);
+  assert.match(script, /LUMY_ADS_CONNECT_MODE=\$ads_connect_mode/);
   assert.equal(script.includes("LUMY_ADS_PROVIDER=auto,LUMY_CONNECT_AUTH_PROVIDER"), false);
+});
+
+test("mock ads provider evidence does not call external ad providers", async () => {
+  const result = await collectProviderEvidence({
+    mode: "full",
+    marketing_sources: ["Google Ads", "Meta Ads"],
+  }, { LUMY_ADS_PROVIDER: "mock" });
+
+  assert.equal(result.status, "requested_not_connected");
+  assert.equal(result.provider_strategy.requested, "mock");
+  assert.deepEqual(result.items.map((item) => item.adapter), ["mock_ads_handoff", "mock_ads_handoff"]);
+  assert.deepEqual(result.items.map((item) => item.source_type), ["mock_handoff", "mock_handoff"]);
+  assert.equal(result.missing_fields.every((field) => field.includes("implementation is pending")), true);
 });
 
 test("Pipedream Google Ads proxy evidence is scoped to the current tester", async () => {

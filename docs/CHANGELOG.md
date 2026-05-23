@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-05-23 - Local: communication-first ads handoff mock
+
+- Froze the user-facing Pipeboard connector path for the MVP and added `LUMY_ADS_CONNECT_MODE=mock` / `LUMY_ADS_PROVIDER=mock` support for Google Ads and Meta Ads.
+- Dashboard Google Ads / Meta Ads rows now show a handoff/mock state instead of sending testers into Pipeboard. Clicking them stays in Lumy and explains that the real connector is an implementation task.
+- Provider evidence in mock mode returns explicit `mock_ads_handoff` missing-data items and does not call Pipeboard, Pipedream, AdWeave, Flyweel, or live ad APIs.
+- Updated the deploy script default so the next approved Cloud Run deploy keeps ads connectors in mock/handoff mode unless an operator explicitly overrides it.
+- Local only: no Cloud Run deploy, Slack send, provider write, paid provider call, GTM publish, tracking change, budget change, IAM change, or Secret Manager change was performed.
+
 ## 2026-05-22 - Production deploy: Pipeboard connector handoff UX hotfix
 
 - Deployed commit `adb1959` to Cloud Run revision `adlume-vision-mvp-00064-pxv`; revision `00064-pxv` is serving `100%` traffic in `adlume-prod/europe-central2`.

@@ -383,6 +383,17 @@ function pipeboardMissingProvider(provider, reason) {
   };
 }
 
+function mockHandoffProvider(provider) {
+  const config = SOURCE_CONFIG[provider] || {};
+  return {
+    ...missingProvider(provider, "Real connector implementation is pending; Lumy is running the communication-first MVP on demo context."),
+    adapter: "mock_ads_handoff",
+    source_type: "mock_handoff",
+    scopes: config.scopes || [],
+    scope_note: "No external ad provider was called. Google Ads and Meta Ads are parked for product implementation handoff.",
+  };
+}
+
 function hasAvailableProviderItem(items = [], provider) {
   return items.some((item) => item.provider === provider && ["available", "partial"].includes(item.status));
 }
@@ -410,6 +421,13 @@ export async function collectProviderEvidence(auditOptions = {}, env = process.e
   const pipeboardReadyForGoogle = order.includes("pipeboard") && hasPipeboardGoogleClient(providerClients);
   const adweaveReadyForMeta = order.includes("adweave") && hasAdweaveClient(providerClients);
   const flyweelReadyForMeta = order.includes("flyweel") && hasFlyweelClient(providerClients);
+
+  if (order.includes("mock")) {
+    for (const provider of requested.filter(isPaidAdsProvider)) {
+      items.push(mockHandoffProvider(provider));
+      handled.add(provider);
+    }
+  }
 
   if (order.includes("pipedream")) {
     const pipedreamRequested = requested
