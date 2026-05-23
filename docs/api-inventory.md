@@ -10,7 +10,7 @@
 | Region | `europe-central2` |
 | Cloud Run service | `adlume-vision-mvp` |
 | Public URL | `https://adlume-vision-mvp-tf5xtxpx3a-lm.a.run.app` |
-| Latest verified revision | `adlume-vision-mvp-00064-pxv` |
+| Latest verified revision | `adlume-vision-mvp-00065-bfv` |
 | Runtime | Dockerfile, Node.js, Playwright Chromium |
 | Max instances | `2` |
 | CPU / memory | `1 CPU`, `1Gi` |
@@ -33,16 +33,16 @@
 
 | Surface | Status |
 |---|---|
-| Live Cloud Run | Verified on revision `adlume-vision-mvp-00064-pxv`; local code now has an undeployed communication-first ads mock/handoff patch |
+| Live Cloud Run | Verified on revision `adlume-vision-mvp-00065-bfv`; communication-first ads mock/handoff mode is deployed |
 | Accepted UI pass | Scorecard audit, per-source scores, expandable checks, `Fix issues` CTA, concrete fix picker, functional taskboard, real audit PDF export, floating `Ask Lumy`, integration readiness, one-click approval, tester reset, Slack deep-link restore, connector UX polish, sidebar workspace, company context, task queue, weekly Lumy check, Slack lifecycle messaging, Marek-style Slack voice, humanized Slack first messages, natural `co masz na tapecie?` / `nad czym pracujesz?` current-work replies, generic `why` evidence control, Slack audit thread details, Slack audit-thread replies, concrete Polish audit answers, contextual Slack safety-line gate, fast same-thread no-URL Slack replies before ack, deterministic `conversion_mapping_status`, Slack thread cleanup for raw provider fields, Slack conversion-mapping confirmation from thread replies, latest-runtime-evidence integration readiness, and pilot review API deployed to Cloud Run. The internal pilot review UI is hidden from the main workflow. |
 | Slack test workspace | OAuth and Events are configured; private-tester `/api/integrations/status` reports Slack ready for the approved tester. Production full-audit Slack test `adlume-co-1779469039669` sent 1 main message and `6/6` thread replies on revision `adlume-vision-mvp-00060-9w8`; controlled signed thread reply `CompleteRegistration = lead` returned `200 ok`, Lumy replied in the same thread, and the audit context now stores the mapping as confirmed. Strict Pipeboard retest `adlume-co-1779472181722` on revision `adlume-vision-mvp-00063-m7f` also sent `6/6` thread replies, with no fallback provider evidence. |
-| First real ad/tracking provider | Live revision `adlume-vision-mvp-00064-pxv` still contains the strict Pipeboard experiment, but the 2026-05-23 local MVP direction freezes user-facing Pipeboard and uses ads mock/handoff mode for Google Ads / Meta Ads. The product proof now focuses on Slack-first Lumy communication, website/context analysis, and a clean handoff for Łukasz/Dawid to implement real connectors later. In mock mode, Google/Meta connect clicks stay in Lumy and provider evidence uses `mock_ads_handoff` without Pipeboard/Pipedream/AdWeave/Flyweel calls. Slack uses native Lumy OAuth so the installed Slack app identity is Lumy, not Pipedream. |
+| First real ad/tracking provider | Revision `adlume-vision-mvp-00065-bfv` freezes user-facing Pipeboard and uses ads mock/handoff mode for Google Ads / Meta Ads. The product proof now focuses on Slack-first Lumy communication, website/context analysis, and a clean handoff for Łukasz/Dawid to implement real connectors later. In mock mode, Google/Meta connect clicks stay in Lumy and provider evidence uses `mock_ads_handoff` without Pipeboard/Pipedream/AdWeave/Flyweel calls. Slack uses native Lumy OAuth so the installed Slack app identity is Lumy, not Pipedream. |
 | Pipedream Connect | Deployed and configured in production for the older Google Ads tester flow, but no longer the final MVP direction. Slack is no longer the target Pipedream path after the native Lumy Slack patch is deployed. |
-| Private-tester readiness | `/api/integrations/status` is deployed and read-only on revision `adlume-vision-mvp-00064-pxv`; local 2026-05-23 code changes ads readiness to `mock_ads_handoff` when `LUMY_ADS_CONNECT_MODE=mock`, skips latest-runtime evidence merging for ads, and keeps Google/Meta unreadable until real connector implementation exists. |
+| Private-tester readiness | `/api/integrations/status` is deployed and read-only on revision `adlume-vision-mvp-00065-bfv`; ads readiness is `mock_ads_handoff`, latest-runtime evidence merging is skipped for ads in mock mode, and Google/Meta stay unreadable until real connector implementation exists. |
 | Editable company context | `/api/context` is deployed for per-audit company facts: offer, persona, USP, conversion, pricing, market, channels, budget, campaign focus, tracking, proof, constraints, and anomaly flags; latest production smoke returned 12 questions, 10 answered/inferred, and 2 missing |
 | Operator task queue | `/api/tasks/update`, `/api/tasks/run`, and `/api/watch/run` are deployed for per-task status, Lumy task lifecycle, and read-only weekly checks; latest UI smoke uses `Check now`, while Slack still accepts `watch` as a backwards-compatible alias |
 | Audit contract | `audit_contract_v1` is deployed with source coverage, evidence-backed scorecard checks, source/section/check IDs, confidence, missing proof, mapped repair tasks, and a 1-100 readiness scorecard UI |
-| Execution-provider layer | Local Action Registry and guarded GTM adapter are implemented; Google/Meta real connector ownership is now parked for implementation handoff. Pipeboard, AdWeave, Flyweel, Pipedream, and direct OAuth adapters remain in code as legacy/experimental paths, but mock/handoff mode is the MVP default to avoid provider usage and redirect-loop onboarding. Slack send and any provider write/paused-draft smoke remain separately approval-gated. |
+| Execution-provider layer | Local Action Registry and guarded GTM adapter are implemented; Google/Meta real connector ownership is now parked for implementation handoff. Pipeboard, AdWeave, Flyweel, Pipedream, and direct OAuth adapters remain in code as legacy/experimental paths, but mock/handoff mode is the deployed MVP default to avoid provider usage and redirect-loop onboarding. Slack send and any provider write/paused-draft smoke remain separately approval-gated. |
 
 ## Endpoints
 
@@ -50,7 +50,7 @@
 |---|---|---|
 | `GET /` | Dashboard UI | protected by demo gate; verified 401 without token, 200 after access cookie |
 | `GET /api/health` | Health, storage, LLM, Slack status | verified 200 |
-| `POST /api/audit/run` | Website scrape + screenshot + LLM audit plus read-only provider evidence | protected by demo gate; live revision `00064-pxv` still reflects the strict Pipeboard experiment, while local mock mode returns explicit `mock_ads_handoff` missing-data evidence for Google/Meta without external ad provider calls |
+| `POST /api/audit/run` | Website scrape + screenshot + LLM audit plus read-only provider evidence | protected by demo gate; revision `00065-bfv` uses mock ads provider mode, so full-audit selected Google/Meta sources return explicit `mock_ads_handoff` missing-data evidence without external ad provider calls |
 | `GET /api/audit/current` | Latest audit from Firestore | verified 200 |
 | `GET /api/audit/pdf` | Generate a client-facing audit PDF for an `audit_id` | production verified 200 with `application/pdf`; no external writes |
 | `GET /api/plan/status` | Restore an approved plan by `audit_id` for Slack/deep links | production verified 200 |
@@ -66,9 +66,9 @@
 | `GET /api/providers/actions` | List local low-cost execution actions across GTM, GA4, Meta Ads, Google Ads, and fallback adapters | local only; unit verified; no external writes |
 | `GET /api/providers/gtm/actions` | List full GTM adapter capabilities, including reads, writes, preview, version, and publish actions | local only; unit verified |
 | `POST /api/providers/gtm/actions` | Prepare or execute guarded GTM actions through proposal/diff, approval phrase, executor bridge, and verification log | local only; publish is separated behind `TAK_GTM_PUBLISH`; no runtime executor is configured by default |
-| `GET /api/providers/status` | Read-only provider availability and write policy | production verified on revision `adlume-vision-mvp-00064-pxv` with strict Pipeboard; local mock deploy default will report `LUMY_ADS_PROVIDER=mock` unless explicitly overridden |
-| `GET /api/integrations/status` | Private-tester integration readiness for Website, Slack, Google Ads, and Meta Ads | production verified on revision `adlume-vision-mvp-00064-pxv`; local mock mode reports Google/Meta as handoff mock, not connected/readable, and performs no provider writes |
-| `GET /api/integrations/connect` | Self-service connector handoff for Slack / Google Ads / Meta Ads | production currently routes Google/Meta to Pipeboard; local mock mode returns `mock_pending_implementation` with no external URL, so the dashboard stays in Lumy. Slack remains native Lumy OAuth |
+| `GET /api/providers/status` | Read-only provider availability and write policy | production verified on revision `adlume-vision-mvp-00065-bfv`; Cloud Run env has `LUMY_ADS_PROVIDER=mock` and `LUMY_ADS_CONNECT_MODE=mock` |
+| `GET /api/integrations/status` | Private-tester integration readiness for Website, Slack, Google Ads, and Meta Ads | production verified on revision `adlume-vision-mvp-00065-bfv`; Google/Meta report handoff mock, not connected/readable, with no provider writes |
+| `GET /api/integrations/connect` | Self-service connector handoff for Slack / Google Ads / Meta Ads | production revision `00065-bfv` returns `mock_pending_implementation` for Google/Meta with no external URL, so the dashboard stays in Lumy. Slack remains native Lumy OAuth |
 | `POST /api/tester/reset-connections` | Private tester reset for browser connector state and per-tester Pipedream state | local code can delete only the current Pipedream external user when `LUMY_ALLOW_PIPEDREAM_TEST_RESET=true`; production smoke has not invoked it |
 | `GET /api/slack/connect` | Slack OAuth start | protected by demo gate; verified 302 to Slack OAuth after access token |
 | `GET /api/slack/status` | Slack connection status | verified 200 |
@@ -110,7 +110,6 @@ Secrets are stored in GCP Secret Manager, not in source files.
 - Validate Meta event mapping before allowing CPA/ROAS-style recommendations; production now exposes this explicitly through `conversion_mapping_status`, and audit `adlume-co-1779469039669` has a confirmed `CompleteRegistration = lead` mapping for this test context.
 - Test approval notifications only during an intentional live pilot approval, because it sends an external Slack message and creates live approval state.
 - Keep Slack test-workspace verification on the approved tester path; current full-audit thread smoke `adlume-co-1779469039669` passed with `6/6` thread replies and signed-event conversion confirmation. Approval-command smoke remains intentionally untested to avoid creating live approval state.
-- Deploy the communication-first mock/handoff patch only after explicit approval, then smoke `/api/integrations/status` and one no-provider-call dashboard connect check.
 - Hand off real Google Ads / Meta Ads connector implementation to Łukasz/Dawid; do not spend more Pipeboard calls or chase free-plan limits for the MVP mock.
 - Keep Pipedream, Pipeboard, AdWeave, and Flyweel Google/Meta work parked unless Marek explicitly approves a connector implementation spike.
 - Wire the local GTM adapter to the actual MCP executor only after proposal/diff and approval logging are production-safe.

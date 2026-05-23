@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-05-23 - Production deploy: communication-first ads handoff mock
+
+- Deployed commit `9b6bfb4` to Cloud Run revision `adlume-vision-mvp-00065-bfv`; revision `00065-bfv` is serving `100%` traffic in `adlume-prod/europe-central2`.
+- Shipped the communication-first ads mock/handoff mode: production now has `LUMY_ADS_PROVIDER=mock`, `LUMY_ADS_CONNECT_MODE=mock`, `LUMY_META_CONNECT_AUTH_PROVIDER=mock`, and `LUMY_GOOGLE_CONNECT_AUTH_PROVIDER=mock`.
+- Production smoke verified public dashboard gate `401`, public `GET /api/health` `200`, authenticated dashboard `200`, `/api/integrations/status` with `ads_auth_provider=mock_handoff`, and Google Ads / Meta Ads connect JSON returning `mock_pending_implementation` with no external Pipeboard URL.
+- Cloud Logging check found no `ERROR` entries for revision `00065-bfv` after deploy.
+- No Slack send, audit run, provider write, ad-account mutation, campaign activation, budget change, GTM write, GTM publish, tracking change, Secret Manager value change, paid Pipeboard/Pipedream/AdWeave/Flyweel call, or standalone IAM change was performed; Cloud Run deploy reused the existing allow-unauthenticated deployment path.
+
 ## 2026-05-23 - Local: communication-first ads handoff mock
 
 - Froze the user-facing Pipeboard connector path for the MVP and added `LUMY_ADS_CONNECT_MODE=mock` / `LUMY_ADS_PROVIDER=mock` support for Google Ads and Meta Ads.
