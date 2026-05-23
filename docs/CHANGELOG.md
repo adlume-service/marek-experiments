@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-05-23 - Production deploy: mock ads Slack thread copy hotfix
+
+- Deployed commit `2b9e38a` to Cloud Run revision `adlume-vision-mvp-00066-gfx`; revision `00066-gfx` is serving `100%` traffic in `adlume-prod/europe-central2`.
+- Tightened Slack audit thread copy for the communication-first mock: Google Ads / Meta Ads scorecard rows from mock mode are no longer presented as real account findings, and the thread now uses one transparent `Google Ads / Meta Ads` handoff note instead of separate fake provider sections.
+- Added regression coverage so mock Google/Meta Slack output does not leak `Open connector`, raw missing-provider English, Pipeboard copy, `No readable account`, or wording that implies real ad-account evidence.
+- Controlled production full-audit Slack retest `adlume-co-1779541753027` for `https://adlume.co/` returned `provider_data_status=requested_not_connected`, Google Ads + Meta Ads `mock_ads_handoff`, and `operator_notification.thread_replies.sent=5/5`.
+- Production smoke verified public dashboard gate `401`, public `GET /api/health` `200`, authenticated dashboard `200`, private-tester Slack `Ready`, Google/Meta connect JSON returning `mock_pending_implementation` with no external URL, revision `Ready`, `100%` traffic, and no Cloud Logging `ERROR` entries for revision `00066-gfx`.
+- No provider write, ad-account mutation, campaign activation, budget change, GTM write, GTM publish, tracking change, Secret Manager value change, paid Pipeboard/Pipedream/AdWeave/Flyweel call, or standalone IAM change was performed; the only external message was the approved controlled Slack retest.
+
 ## 2026-05-23 - Production deploy: communication-first ads handoff mock
 
 - Deployed commit `9b6bfb4` to Cloud Run revision `adlume-vision-mvp-00065-bfv`; revision `00065-bfv` is serving `100%` traffic in `adlume-prod/europe-central2`.
