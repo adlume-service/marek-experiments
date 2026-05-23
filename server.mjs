@@ -5591,6 +5591,24 @@ function polishSlackText(value = "", fallback = "") {
   const clean = String(value || fallback || "").replace(/\s+/g, " ").trim();
   if (!clean) return "";
   const lower = clean.toLowerCase();
+  if (lower.includes("real connector implementation is pending") || lower.includes("communication-first mvp on demo context")) {
+    return "Google/Meta: connector jest zamockowany w tym MVP, więc nie udaję wniosków z kont reklamowych.";
+  }
+  if (lower.includes("google ads performance data is not connected yet")) {
+    return "Google Ads: w tym MVP connector jest zamockowany, więc nie mam realnych danych z konta.";
+  }
+  if (lower.includes("meta ads performance data is not connected yet")) {
+    return "Meta Ads: w tym MVP connector jest zamockowany, więc nie mam realnych danych z konta.";
+  }
+  if (lower.includes("strona conversion tracking proof is not verified yet")) {
+    return "Strona: nie mam jeszcze potwierdzenia, że event konwersji oznacza realny lead albo sprzedaż.";
+  }
+  if (lower === "open connector." || lower === "open connector") {
+    return "Ten connector jest poza zakresem obecnego mocku MVP.";
+  }
+  if (lower.includes("no readable account")) {
+    return "Nie mam realnego odczytu z konta reklamowego w tym MVP.";
+  }
   if (lower.includes("efficiency_claims=blocked_until_mapping_validated")) {
     return "Widzę dane o konwersjach, ale nie mam jeszcze potwierdzenia, że oznaczają realny lead albo sprzedaż.";
   }
@@ -6144,6 +6162,36 @@ function auditScorecardChecks(audit = {}) {
   }))));
 }
 
+function mockAdsHandoffProviderSet(audit = {}) {
+  return new Set((audit.provider_evidence?.items || [])
+    .filter((item) => item?.adapter === "mock_ads_handoff" || item?.source_type === "mock_handoff")
+    .map((item) => item.provider)
+    .filter((provider) => ["Google Ads", "Meta Ads"].includes(provider)));
+}
+
+function adsProviderLabelFromAuditItem(item = {}) {
+  const haystack = [
+    item.provider,
+    item.source,
+    item.section_id,
+    item.section_label,
+    item.group_id,
+    item.group_title,
+    item.id,
+    item.check_id,
+    item.title,
+    item.label,
+  ].filter(Boolean).join(" ").toLowerCase();
+  if (/google[_ -]?ads|google ads/.test(haystack)) return "Google Ads";
+  if (/meta[_ -]?ads|meta ads|facebook/.test(haystack)) return "Meta Ads";
+  return "";
+}
+
+function isMockAdsHandoffAuditItem(item = {}, mockProviders = new Set()) {
+  const provider = adsProviderLabelFromAuditItem(item);
+  return Boolean(provider && mockProviders.has(provider));
+}
+
 function auditFindingsForTopic(audit = {}, topic = {}) {
   const terms = topic.terms || [];
   const sources = topic.sources || [];
@@ -6171,7 +6219,10 @@ function auditFindingsForTopic(audit = {}, topic = {}) {
     ...checks.filter((item) => sourceMatches(item) && (areaMatches(item) || termMatches(item))),
     ...findings.filter((item) => sourceMatches(item) && (areaMatches(item) || termMatches(item))),
     ...tasks.filter((item) => sourceMatches(item) && (areaMatches(item) || termMatches(item))),
-  ].filter((item) => item.status !== "pass").slice(0, 3);
+  ]
+    .filter((item) => !isMockAdsHandoffAuditItem(item, mockAdsHandoffProviderSet(audit)))
+    .filter((item) => item.status !== "pass")
+    .slice(0, 3);
 }
 
 function auditTopicLine(item = {}) {
@@ -6201,6 +6252,18 @@ function auditTopicThreadMessage(topic = {}, audit = {}) {
   ].join("\n");
 }
 
+function mockAdsHandoffThreadMessage(audit = {}) {
+  const providers = [...mockAdsHandoffProviderSet(audit)];
+  if (!providers.length) return "";
+  const title = providers.length === 2 ? "Google Ads / Meta Ads" : providers[0];
+  const scope = providers.length === 2 ? "Google Ads i Meta Ads" : providers[0];
+  return [
+    `*${title}*`,
+    `- W tej wersji MVP nie udaję wniosków z kont reklamowych. ${scope} działa teraz jako mock/handoff dla zespołu technicznego.`,
+    "- Teraz sensownie pracuję na stronie, ścieżce konwersji i pomiarze. Realne dane reklamowe wrócą, kiedy connector będzie podpięty.",
+  ].join("\n");
+}
+
 function conversionMappingStatusSlackLines(audit = {}) {
   const status = audit.audit?.conversion_mapping_status || buildConversionMappingStatus(audit);
   const candidate = status.candidate_event;
@@ -6226,7 +6289,8 @@ export function operatorThreadDetails(audit = {}) {
   const missingProof = auditMissingProofSlackLines(audit);
   const bottleneck = slackBottleneck(audit, audit.audit?.tasks || []);
   const mappingLines = conversionMappingStatusSlackLines(audit);
-  const topics = [
+  const mockProviders = mockAdsHandoffProviderSet(audit);
+  const baseTopics = [
     {
       title: "Komunikacja i dowód zaufania",
       sources: ["Website"],
@@ -6248,6 +6312,8 @@ export function operatorThreadDetails(audit = {}) {
       terms: ["tracking", "measurement", "conversion mapping", "event", "pixel", "tag"],
       empty: "Tracking nadal wymaga potwierdzenia źródeł, zanim oprę na nim decyzje budżetowe.",
     },
+  ];
+  const adsTopics = [
     {
       title: "Google Ads",
       sources: ["Google Ads"],
@@ -6262,7 +6328,13 @@ export function operatorThreadDetails(audit = {}) {
       terms: ["meta ads", "facebook", "campaign", "purchase", "spend", "conversion"],
       empty: "Meta Ads jest czytelne przez Pipeboard, ale conversion mapping nadal ogranicza pewność rekomendacji.",
     },
-  ].map((topic) => auditTopicThreadMessage(topic, audit));
+  ];
+  const topics = [
+    ...baseTopics.map((topic) => auditTopicThreadMessage(topic, audit)),
+    mockProviders.size
+      ? mockAdsHandoffThreadMessage(audit)
+      : adsTopics.map((topic) => auditTopicThreadMessage(topic, audit)),
+  ].flat().filter(Boolean);
   const final = [
     "*Co zrobiłbym najpierw*",
     `- ${operatorInsightForBottleneck(bottleneck)}`,

@@ -1583,6 +1583,96 @@ test("operator thread details keep Slack main light and put audit detail into th
   assert.equal(combinedThread.includes("No changes were made"), false);
 });
 
+test("operator thread details do not pretend mock Google and Meta connectors are real evidence", () => {
+  const audit = {
+    audit_id: "adlume-co-1779541031026",
+    url: "https://adlume.co/",
+    provider_evidence: {
+      status: "requested_not_connected",
+      missing_fields: [
+        "Google Ads performance data is not connected yet.",
+        "Meta Ads performance data is not connected yet.",
+        "Real connector implementation is pending; Lumy is running the communication-first MVP on demo context.",
+      ],
+      items: [
+        {
+          provider: "Google Ads",
+          status: "requested_not_connected",
+          adapter: "mock_ads_handoff",
+          source_type: "mock_handoff",
+          missing_fields: ["Real connector implementation is pending; Lumy is running the communication-first MVP on demo context."],
+        },
+        {
+          provider: "Meta Ads",
+          status: "requested_not_connected",
+          adapter: "mock_ads_handoff",
+          source_type: "mock_handoff",
+          missing_fields: ["Real connector implementation is pending; Lumy is running the communication-first MVP on demo context."],
+        },
+      ],
+    },
+    audit: {
+      missing_data: ["Strona conversion tracking proof is not verified yet."],
+      primary_blocker: "No obvious website conversion tracking script detected in public HTML.",
+      conversion_mapping_status: {
+        status: "needs_validation",
+        candidate_event: null,
+        missing_proof: ["Confirmed mapping between provider event and real lead or sale."],
+        blocked_decisions: ["CPA/ROAS conclusions"],
+      },
+      tasks: [{ title: "Validate conversion chain", type: "prepare_tracking_checklist" }],
+      audit_scorecard: {
+        sections: [
+          {
+            id: "website",
+            label: "Website",
+            groups: [{
+              id: "conversion_path",
+              title: "Conversion path",
+              checks: [{ id: "website_tracking_hint", status: "fail", area: "tracking", title: "No website tracking hint.", next: "Verify the real event." }],
+            }],
+          },
+          {
+            id: "google_ads",
+            label: "Google Ads",
+            groups: [{
+              id: "google_ads_account_proof",
+              title: "Account data",
+              checks: [{ id: "google_ads_readable", status: "fail", area: "data_quality", title: "Read-only account", detail: "No readable account.", next: "Open connector." }],
+            }],
+          },
+          {
+            id: "meta_ads",
+            label: "Meta Ads",
+            groups: [{
+              id: "meta_ads_account_proof",
+              title: "Account data",
+              checks: [{ id: "meta_ads_readable", status: "fail", area: "data_quality", title: "Read-only account", detail: "No readable account.", next: "Open connector." }],
+            }],
+          },
+        ],
+      },
+    },
+  };
+
+  const thread = operatorThreadDetails(audit);
+  const combinedThread = thread.join("\n\n");
+
+  assert.equal(thread.length, 5);
+  assert.equal(combinedThread.includes("*Google Ads / Meta Ads*"), true);
+  assert.equal(combinedThread.includes("nie udaję wniosków z kont reklamowych"), true);
+  assert.equal(combinedThread.includes("działa teraz jako mock/handoff"), true);
+  assert.equal(combinedThread.includes("Open connector"), false);
+  assert.equal(combinedThread.includes("performance data is not connected yet"), false);
+  assert.equal(combinedThread.includes("Real connector implementation"), false);
+  assert.equal(combinedThread.includes("No readable account"), false);
+  assert.equal(combinedThread.includes("Connect account"), false);
+  assert.equal(combinedThread.includes("widać dane reklamowe"), false);
+  assert.equal(combinedThread.includes("Pipeboard"), false);
+  assert.equal(combinedThread.includes("Google/Meta: connector jest zamockowany"), true);
+  assert.equal(combinedThread.includes("Strona: nie mam jeszcze potwierdzenia"), true);
+});
+
 test("safe task execution payload exposes a reviewable artifact without external writes", () => {
   const payload = taskExecutionPayload({
     id: "T1",
