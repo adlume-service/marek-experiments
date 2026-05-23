@@ -2,7 +2,7 @@ export type Severity = "critical" | "high" | "medium" | "low";
 export type BoardStatus = "to_do" | "in_progress" | "needs_action" | "done";
 export type ConnectionStatus = "readable" | "not_connected" | "error";
 export type ScoreBand = "strong" | "good" | "partial" | "weak" | "critical" | "waiting";
-export type ResultView = "audit" | "plan" | "integrations" | "context";
+export type ResultView = "audit" | "plan" | "integrations" | "context" | "board" | "watch";
 
 export interface AuditCheck {
   id: string;
@@ -79,4 +79,68 @@ export interface ChatMessage {
   role: "user" | "lumy";
   content: string;
   timestamp: string;
+}
+
+/* ─── Watch / Monitor types ──────────────────────────────────────────────── */
+export interface WatchAnomaly {
+  id: string;
+  title: string;
+  severity: Severity;
+  detail: string;
+}
+
+export interface WatchReport {
+  generated_at: string;
+  anomalies: WatchAnomaly[];
+  context_gaps: string[];
+}
+
+/* ─── Provider / Execution registry types ────────────────────────────────── */
+export interface ProviderAdapter {
+  provider: string;
+  label: string;
+  status: string;
+  cost: string;
+  role: string;
+}
+
+export interface ProviderAction {
+  action_id: string;
+  platform: string;
+  adapter: string;
+  execution_mode: string;
+  risk_tier: string;
+  read: boolean;
+  propose: boolean;
+  dry_run: boolean;
+  execute: boolean;
+  verify: boolean;
+  approval_required: boolean;
+  approval_copy: string;
+  manual_fallback: string;
+  verification_method: string;
+}
+
+export interface ExecutionRegistryStatus {
+  version: string;
+  cost_policy: string;
+  write_policy: string;
+  approval_gate: string;
+  adapters: Record<string, ProviderAdapter>;
+  action_count: number;
+  actions_by_mode: Record<string, number>;
+  actions_by_platform: Record<string, number>;
+  external_write_actions: string[];
+  blocked_until_verified: string[];
+}
+
+/* ─── Company context ────────────────────────────────────────────────────── */
+export interface CompanyContext {
+  domain: string;
+  primary_offer: string;
+  target_persona: string;
+  primary_conversion: string;
+  campaign_budget: string;
+  tracking_stack: string;
+  [key: string]: string;
 }
