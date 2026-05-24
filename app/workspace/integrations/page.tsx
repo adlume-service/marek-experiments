@@ -38,9 +38,9 @@ function MetaIcon() {
 
 const INTEGRATIONS = [
   { type: "mark",   mark: "W",  name: "Website",    status: "connected",     detail: "Ready" },
-  { type: "icon",   icon: <SlackIcon />,      name: "Slack",      status: "connect",       detail: "Connect" },
-  { type: "icon",   icon: <GoogleAdsIcon />,  name: "Google Ads", status: "connect",       detail: "Connect" },
-  { type: "icon",   icon: <MetaIcon />,       name: "Meta Ads",   status: "connect",       detail: "Connect" },
+  { type: "icon",   icon: <SlackIcon />,      name: "Slack",      status: "connect",       detail: "Setup needed" },
+  { type: "icon",   icon: <GoogleAdsIcon />,  name: "Google Ads", status: "connect",       detail: "Setup needed" },
+  { type: "icon",   icon: <MetaIcon />,       name: "Meta Ads",   status: "connect",       detail: "Setup needed" },
   { type: "mark",   mark: "GA", name: "GA4",        status: "not_connected", detail: "Not connected" },
   { type: "mark",   mark: "TM", name: "GTM",        status: "not_connected", detail: "Not connected" },
 ] as const;

@@ -1,97 +1,180 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
-const FIELDS = [
-  { key: "primary_offer",      label: "Primary offer",      placeholder: "e.g. Performance marketing services" },
-  { key: "target_persona",     label: "Target persona",     placeholder: "e.g. E-commerce founders, €1M+ revenue" },
-  { key: "primary_conversion", label: "Primary conversion", placeholder: "e.g. Discovery call booked" },
-  { key: "campaign_budget",    label: "Campaign budget",    placeholder: "e.g. €3,000/mo across Meta + Google" },
-  { key: "tracking_stack",     label: "Tracking stack",     placeholder: "e.g. GA4 + GTM + Meta Pixel + CAPI" },
-  { key: "rules",              label: "Operator rules",     placeholder: "e.g. Never pause campaigns without approval" },
+interface Question {
+  id: string;
+  label: string;
+  question: string;
+  status: "confirmed" | "inferred" | "missing";
+  answer: string;
+  inferred_answer: string;
+  evidence: { source: string; text: string }[];
+}
+
+interface Completion {
+  total: number;
+  answered: number;
+  confirmed: number;
+  missing: number;
+}
+
+const DEFAULT_QUESTIONS: Question[] = [
+  { id: "offer",              label: "Offer",          question: "What does this company sell?",                                               status: "missing", answer: "", inferred_answer: "", evidence: [] },
+  { id: "persona",            label: "Persona",        question: "Who is the primary customer?",                                              status: "missing", answer: "", inferred_answer: "", evidence: [] },
+  { id: "usp",                label: "USP",            question: "Why should that customer choose this company?",                             status: "missing", answer: "", inferred_answer: "", evidence: [] },
+  { id: "primary_conversion", label: "Conversion",     question: "What is the primary conversion event?",                                    status: "missing", answer: "", inferred_answer: "", evidence: [] },
+  { id: "meta_event_mapping", label: "Event mapping",  question: "Which ad-platform event most likely represents the primary business conversion?", status: "missing", answer: "", inferred_answer: "", evidence: [] },
+  { id: "pricing_model",      label: "Pricing",        question: "What pricing, trial, or commercial model is visible?",                     status: "missing", answer: "", inferred_answer: "", evidence: [] },
+  { id: "market",             label: "Market",         question: "Which geography or segment appears targeted?",                             status: "missing", answer: "", inferred_answer: "", evidence: [] },
+  { id: "active_channels",    label: "Channels",       question: "Which acquisition channels are active or connected?",                      status: "missing", answer: "", inferred_answer: "", evidence: [] },
+  { id: "budget",             label: "Budget",         question: "What paid-media budget or spend is visible?",                              status: "missing", answer: "", inferred_answer: "", evidence: [] },
+  { id: "campaign_focus",     label: "Campaign focus", question: "What campaign objective or message is being pushed?",                      status: "missing", answer: "", inferred_answer: "", evidence: [] },
+  { id: "tracking_stack",     label: "Tracking",       question: "Which tracking and analytics sources are visible?",                        status: "missing", answer: "", inferred_answer: "", evidence: [] },
+  { id: "proof",              label: "Proof",          question: "What proof, guarantees, or trust signals are visible?",                    status: "missing", answer: "", inferred_answer: "", evidence: [] },
+  { id: "constraints",        label: "Constraints",    question: "What should Lumy avoid changing without separate approval?",               status: "missing", answer: "", inferred_answer: "", evidence: [] },
 ];
 
 export default function ContextDocument() {
-  const [values, setValues] = useState<Record<string, string>>({});
+  const [questions, setQuestions] = useState<Question[]>(DEFAULT_QUESTIONS);
+  const [completion, setCompletion] = useState<Completion>({ total: 13, answered: 0, confirmed: 0, missing: 13 });
   const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
 
-  function handleChange(key: string, value: string) {
+  useEffect(() => {
+    fetch("/api/context")
+      .then((r) => r.json())
+      .then((data: { answers?: Record<string, string> }) => {
+        const savedAnswers = data?.answers ?? {};
+        const loaded = DEFAULT_QUESTIONS.map((q) => {
+          const userAnswer = String(savedAnswers[q.id] ?? "").trim();
+          const status: Question["status"] = userAnswer ? "confirmed" : "missing";
+          return { ...q, answer: userAnswer, status };
+        });
+        setQuestions(loaded);
+        setCompletion(recalcCompletion(loaded));
+      })
+      .catch(() => {});
+  }, []);
+
+  function handleChange(id: string, value: string) {
     setSaved(false);
-    setValues((prev) => ({ ...prev, [key]: value }));
+    setQuestions((prev) =>
+      prev.map((q) => {
+        if (q.id !== id) return q;
+        const newStatus = value.trim()
+          ? "confirmed"
+          : q.inferred_answer
+          ? "inferred"
+          : "missing";
+        return { ...q, answer: value, status: newStatus };
+      }),
+    );
+  }
+
+  function recalcCompletion(qs: Question[]): Completion {
+    return {
+      total: qs.length,
+      answered: qs.filter((q) => q.status !== "missing").length,
+      confirmed: qs.filter((q) => q.status === "confirmed").length,
+      missing: qs.filter((q) => q.status === "missing").length,
+    };
   }
 
   async function handleSave() {
+    setSaving(true);
+    const answers: Record<string, string> = {};
+    questions.forEach((q) => {
+      if (q.answer.trim()) answers[q.id] = q.answer.trim();
+    });
     try {
       await fetch("/api/context", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(values),
+        body: JSON.stringify({ answers }),
       });
+      const updated = questions.map((q) => ({
+        ...q,
+        status: q.answer.trim()
+          ? ("confirmed" as const)
+          : q.inferred_answer
+          ? ("inferred" as const)
+          : ("missing" as const),
+      }));
+      setQuestions(updated);
+      setCompletion(recalcCompletion(updated));
       setSaved(true);
     } catch {
-      // silent — user can retry
+      // silent
+    } finally {
+      setSaving(false);
     }
   }
 
   return (
-    <>
-      <header style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 16, marginBottom: 16 }}>
-        <div>
-          <span style={{ color: "var(--chartreuse)", fontSize: 11, fontWeight: 900, letterSpacing: "0.04em", textTransform: "uppercase" }}>
-            Company context
-          </span>
-          <strong style={{ display: "block", color: "var(--white)", fontSize: 22, marginTop: 4 }}>
-            What Lumy knows
-          </strong>
-        </div>
+    <div className="company-context-panel">
+      <div className="company-context-summary">
+        <strong>
+          {completion.answered}/{completion.total} answered
+        </strong>
+        <span>
+          {completion.confirmed} confirmed · {completion.missing} missing
+        </span>
+      </div>
+
+      <div className="company-context-grid">
+        {questions.map((q) => (
+          <div
+            key={q.id}
+            className={`company-question-card ${q.status}`}
+            data-question-id={q.id}
+          >
+            <div className="company-question-head">
+              <span>{q.label}</span>
+              <em data-state={q.status}>
+                {q.status === "confirmed" ? "Confirmed" : q.status === "inferred" ? "Inferred" : "Missing"}
+              </em>
+            </div>
+
+            <strong>{q.question}</strong>
+
+            <textarea
+              value={q.answer}
+              placeholder={q.status === "missing" ? "Needs client input." : q.inferred_answer}
+              onChange={(e) => handleChange(q.id, e.target.value)}
+            />
+
+            {q.evidence.length > 0 && (
+              <p className="company-question-evidence">
+                {q.evidence.map((ev) => `${ev.source}: ${ev.text}`).join(" · ")}
+              </p>
+            )}
+          </div>
+        ))}
+      </div>
+
+      <div className="company-context-actions">
+        <span>Changes are local until saved.</span>
         <button
           type="button"
           onClick={handleSave}
+          disabled={saving}
           style={{
             minHeight: 40,
-            padding: "0 16px",
+            padding: "0 20px",
             border: "1px solid rgba(134,255,29,0.3)",
             borderRadius: 999,
-            background: "rgba(134,255,29,0.08)",
+            background: saved ? "rgba(134,255,29,0.15)" : "rgba(134,255,29,0.08)",
             color: saved ? "var(--chartreuse)" : "var(--white)",
             fontSize: 13,
             fontWeight: 900,
-            cursor: "pointer",
+            cursor: saving ? "default" : "pointer",
             whiteSpace: "nowrap",
           }}
         >
-          {saved ? "Saved ✓" : "Save context"}
+          {saving ? "Saving…" : saved ? "Saved ✓" : "Save context"}
         </button>
-      </header>
-
-      <dl>
-        {FIELDS.map((f) => (
-          <div key={f.key}>
-            <dt>{f.label}</dt>
-            <dd>
-              <input
-                className="context-field"
-                type="text"
-                placeholder={f.placeholder}
-                value={values[f.key] ?? ""}
-                onChange={(e) => handleChange(f.key, e.target.value)}
-                style={{
-                  width: "100%",
-                  minHeight: 40,
-                  padding: "8px 12px",
-                  border: "1px solid rgba(255,255,255,0.13)",
-                  borderRadius: 10,
-                  background: "rgba(255,255,255,0.04)",
-                  color: "var(--white)",
-                  fontSize: 15,
-                  outline: "none",
-                  fontFamily: "inherit",
-                }}
-              />
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </>
+      </div>
+    </div>
   );
 }
