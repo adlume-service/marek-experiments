@@ -1685,6 +1685,262 @@
   }
 }
 
+/* ─── Lumy operating / loading overlay ──────────────────────────────────── */
+
+@keyframes lumy-pulse {
+  0%, 100% { box-shadow: 0 0 0 12px rgba(134, 255, 29, 0.08), 0 0 80px rgba(134, 255, 29, 0.22); }
+  50%       { box-shadow: 0 0 0 20px rgba(134, 255, 29, 0.04), 0 0 120px rgba(134, 255, 29, 0.32); }
+}
+
+.lumy-operating-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: grid;
+  place-items: start center;
+  padding: 7vh 24px 40px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(134, 255, 29, 0.07), transparent 52%),
+    rgba(10, 10, 11, 0.96);
+  backdrop-filter: blur(8px);
+}
+
+.loading-card {
+  display: grid;
+  place-items: center;
+  width: min(100%, 700px);
+  padding: 44px;
+  border-radius: 28px;
+  text-align: center;
+  gap: 0;
+}
+
+.lumy-orb {
+  display: grid;
+  place-items: center;
+  width: 112px;
+  height: 112px;
+  margin-bottom: 28px;
+  border-radius: 999px;
+  background: rgba(134, 255, 29, 0.11);
+  border: 1px solid rgba(134, 255, 29, 0.34);
+  box-shadow: 0 0 0 12px rgba(134, 255, 29, 0.08), 0 0 80px rgba(134, 255, 29, 0.22);
+  animation: lumy-pulse 1.8s ease-in-out infinite;
+}
+
+.lumy-orb img {
+  width: 52px;
+  height: 52px;
+}
+
+.lumy-kicker {
+  color: var(--chartreuse);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+}
+
+.loading-title {
+  min-height: 72px;
+  margin: 0 0 32px;
+  max-width: 560px;
+  color: var(--white);
+  font-size: clamp(30px, 4vw, 48px);
+  line-height: 1.06;
+}
+
+.loading-track {
+  overflow: hidden;
+  width: min(430px, 100%);
+  height: 8px;
+  margin-bottom: 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.loading-progress-bar {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--chartreuse), var(--lemon));
+  transition: width 240ms ease;
+}
+
+.analysis-steps {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  max-width: 560px;
+  margin: 18px 0 12px;
+}
+
+.analysis-steps span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 900;
+  transition: border-color 0.2s, color 0.2s, background 0.2s;
+}
+
+.analysis-steps span[data-state="active"] {
+  border-color: var(--lemon);
+  color: var(--lemon);
+}
+
+.analysis-steps span[data-state="done"] {
+  border-color: rgba(134, 255, 29, 0.35);
+  color: var(--chartreuse);
+  background: rgba(134, 255, 29, 0.08);
+}
+
+.loading-note {
+  margin: 0 0 22px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.handoff-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.handoff-note-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--chartreuse);
+  flex-shrink: 0;
+}
+
+.handoff-note strong {
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.handoff-note em {
+  color: var(--white);
+  font-style: normal;
+}
+
+/* ─── Task modal (refined from current branch) ───────────────────────────── */
+
+.task-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: rgba(0, 0, 0, 0.68);
+  cursor: pointer;
+}
+
+.task-modal-panel {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 16px;
+  width: min(100%, 560px);
+  max-height: min(720px, calc(100vh - 48px));
+  overflow-y: auto;
+  padding: 22px;
+  border: 1px solid rgba(134, 255, 29, 0.28);
+  border-radius: 18px;
+  background: rgba(17, 18, 19, 0.96);
+  box-shadow: 0 26px 80px rgba(0, 0, 0, 0.48);
+}
+
+.task-modal-panel-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  align-items: start;
+}
+
+.task-modal-panel-head > div > span {
+  color: var(--chartreuse);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.task-modal-panel-head h2 {
+  margin: 5px 0 0;
+  font-size: clamp(22px, 3vw, 34px);
+  line-height: 1.06;
+  color: var(--white);
+  overflow-wrap: anywhere;
+}
+
+.task-modal-panel-close {
+  min-height: 40px;
+  padding: 9px 13px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--white);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.task-modal-panel-close:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.task-modal-panel > p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.task-modal-body {
+  display: grid;
+  gap: 10px;
+}
+
+.task-modal-block {
+  display: grid;
+  gap: 7px;
+  padding: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.task-modal-block dt {
+  color: rgba(255, 255, 255, 0.48);
+  font-size: 11px;
+  font-weight: 850;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.task-modal-block dd {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.74);
+  font-size: 14px;
+  line-height: 1.42;
+  overflow-wrap: anywhere;
+}
+
 /* ─── Office shell responsive overrides ─────────────────────────────────── */
 @media (max-width: 768px) {
   .office-shell {

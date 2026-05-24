@@ -5,15 +5,19 @@ import Link from "next/link";
 import Image from "next/image";
 
 const NAV_ITEMS = [
-  { label: "Dashboard",    href: "/workspace" },
+  { label: "Workspace",    href: "/workspace" },
   { label: "Integrations", href: "/workspace/integrations" },
+  { label: "Context",      href: "/workspace/context" },
   { label: "History",      href: "/workspace/history" },
-  { label: "Account",      href: "/workspace/account" },
-  { label: "Settings",     href: "/workspace/settings" },
 ];
 
 export default function OfficeSidebar() {
   const pathname = usePathname();
+
+  function isActive(href: string) {
+    if (href === "/workspace") return pathname === "/workspace";
+    return pathname.startsWith(href);
+  }
 
   return (
     <aside className="office-sidebar" aria-label="Workspace navigation">
@@ -27,18 +31,12 @@ export default function OfficeSidebar() {
           <Link
             key={item.href}
             href={item.href}
-            className={pathname === item.href || (item.href !== "/workspace" && pathname.startsWith(item.href)) ? "active" : ""}
+            className={isActive(item.href) ? "active" : ""}
           >
             <span>{item.label}</span>
           </Link>
         ))}
       </nav>
-
-      <div className="office-sidebar-bottom">
-        <Link href="/">
-          <span>Back to Audit</span>
-        </Link>
-      </div>
     </aside>
   );
 }
