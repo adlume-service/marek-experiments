@@ -245,6 +245,29 @@ New provider integrations go in `lib/providers/`. Follow the existing adapter pa
 
 ---
 
+## Git workflow
+
+`main` is the stable branch — never commit directly to it.
+
+```bash
+# 1. always start from an up-to-date main
+git checkout main
+git pull origin main
+
+# 2. create a feature branch
+git checkout -b your-feature-name
+
+# 3. work, commit freely on your branch
+
+# 4. push and open a PR targeting main
+git push -u origin your-feature-name
+gh pr create --base main
+```
+
+Changes land in `main` only through a merged PR. No direct pushes.
+
+---
+
 ## Key constraints
 
 - **Every external provider write requires approval.** No adapter may execute a change without going through the Action Registry → approval gate → verification → log flow.
