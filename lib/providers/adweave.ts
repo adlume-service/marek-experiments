@@ -1,15 +1,13 @@
-const ADWEAVE_ENDPOINT = "https://mcp.adweave.io/";
+const ADWEAVE_ENDPOINT = "https://mcp.adweave.ai/meta-ads-mcp";
 const PROTOCOL_VERSION = "2025-06-18";
 
 const ADWEAVE_READ_ONLY_TOOLS = new Set([
-  "get_ad_accounts",
-  "get_campaigns",
-  "get_adsets",
-  "get_ads",
-  "get_insights",
-  "get_account_diagnostics",
-  "list_pixels",
-  "get_pixel_events",
+  "tool_get_ad_accounts",
+  "tool_get_account_info",
+  "tool_get_campaigns",
+  "tool_get_adsets",
+  "tool_get_ads",
+  "tool_get_insights",
 ]);
 
 interface McpTool { name: string; description?: string; }
@@ -73,18 +71,18 @@ export class AdweaveMetaProvider {
   }
 
   async getAdAccounts(): Promise<string> {
-    return this.call("get_ad_accounts", {});
+    return this.call("tool_get_ad_accounts", {});
+  }
+
+  async getAccountInfo(adAccountId: string): Promise<string> {
+    return this.call("tool_get_account_info", { ad_account_id: adAccountId });
   }
 
   async getCampaigns(adAccountId: string, args: Record<string, unknown> = {}): Promise<string> {
-    return this.call("get_campaigns", { ad_account_id: adAccountId, ...args });
+    return this.call("tool_get_campaigns", { ad_account_id: adAccountId, ...args });
   }
 
   async getInsights(adAccountId: string, args: Record<string, unknown> = {}): Promise<string> {
-    return this.call("get_insights", { ad_account_id: adAccountId, ...args });
-  }
-
-  async getPixelEvents(pixelId: string): Promise<string> {
-    return this.call("get_pixel_events", { pixel_id: pixelId });
+    return this.call("tool_get_insights", { ad_account_id: adAccountId, ...args });
   }
 }

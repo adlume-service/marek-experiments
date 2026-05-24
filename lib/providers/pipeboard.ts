@@ -18,12 +18,28 @@ const META_READ_ONLY_TOOLS = new Set([
 const GOOGLE_READ_ONLY_TOOLS = new Set([
   "execute_google_ads_gaql_query",
   "get_google_ads_account_info",
+  "get_google_ads_ad_group_metrics",
+  "get_google_ads_ad_groups",
+  "get_google_ads_ad_metrics",
+  "get_google_ads_ads",
+  "get_google_ads_auction_insights",
+  "get_google_ads_audiences",
+  "get_google_ads_bidding_strategy_report",
   "get_google_ads_campaign_metrics",
   "get_google_ads_campaigns",
+  "get_google_ads_device_performance",
+  "get_google_ads_extensions",
+  "get_google_ads_geo_performance",
+  "get_google_ads_hour_of_day_performance",
   "get_google_ads_keyword_metrics",
   "get_google_ads_keywords",
+  "get_google_ads_negative_keywords",
+  "get_google_ads_pmax_asset_groups",
   "get_google_ads_search_terms_report",
+  "list_google_ads_assets",
   "list_google_ads_customers",
+  "list_google_ads_email_reports",
+  "query_google_ads_api_docs",
 ]);
 
 interface PipeboardOptions {

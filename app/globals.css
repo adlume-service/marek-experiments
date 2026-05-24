@@ -2187,3 +2187,483 @@
     flex-direction: column;
   }
 }
+
+/* ─── Result screen + hidden state overrides (ported from current branch) ── */
+
+body[data-screen="result"] {
+  color: var(--white);
+  background: var(--night);
+}
+
+body[data-screen="result"]::before,
+body[data-screen="result"] .brand-scene,
+body[data-screen="result"] .brand-bar {
+  display: none;
+}
+
+body[data-screen="result"] .app-shell {
+  padding: 0;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.legacy-runtime[hidden] {
+  display: none !important;
+}
+
+.office-result-shell .office-main > .office-page[hidden] {
+  display: none;
+}
+
+/* ─── Integration card variants ─────────────────────────────────────────── */
+
+.office-action-link.primary {
+  border-color: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--white);
+}
+
+.office-integration-grid.essential-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.office-integration-card.connected em,
+.office-integration-card[data-connection-state="ready"] em,
+.office-integration-card[data-connection-state="connected"] em {
+  color: var(--chartreuse);
+}
+
+.office-integration-card.starter-tool-card {
+  grid-template-columns: 42px minmax(0, 1fr);
+  min-height: 72px;
+  padding: 14px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.085), rgba(255, 255, 255, 0.035)),
+    rgba(21, 21, 22, 0.54);
+  color: var(--white);
+  box-shadow: 0 18px 52px rgba(0, 0, 0, 0.18);
+  backdrop-filter: blur(22px);
+}
+
+.office-integration-card.starter-tool-card:hover {
+  border-color: rgba(134, 255, 29, 0.32);
+  background: rgba(134, 255, 29, 0.06);
+}
+
+.office-integration-card.starter-tool-card .integration-logo {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: none;
+}
+
+.office-integration-card.starter-tool-card svg {
+  width: 23px;
+  height: 23px;
+}
+
+.office-integration-card.starter-tool-card strong {
+  color: var(--white);
+  font-size: 18px;
+  line-height: 1.1;
+}
+
+.office-integration-card.starter-tool-card em {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.44);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.office-integration-card.starter-tool-card.connected,
+.office-integration-card.starter-tool-card.tool-selected {
+  border-color: rgba(134, 255, 29, 0.3);
+  background: rgba(134, 255, 29, 0.06);
+}
+
+.office-integration-card.starter-tool-card.connected em,
+.office-integration-card.starter-tool-card.tool-selected em {
+  color: var(--chartreuse);
+}
+
+/* ─── Account dashboard ──────────────────────────────────────────────────── */
+
+.account-dashboard {
+  gap: 14px;
+}
+
+.account-dashboard-hero {
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+/* ─── Result sidebar navigation ─────────────────────────────────────────── */
+
+.result-sidebar {
+  position: sticky;
+  top: 18px;
+  display: grid;
+  gap: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  background: rgba(17, 18, 19, 0.72);
+  padding: 8px;
+  backdrop-filter: blur(16px);
+}
+
+.result-sidebar a.result-nav-item {
+  text-decoration: none;
+}
+
+.result-nav-item {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  min-height: 62px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--white);
+  cursor: pointer;
+  padding: 11px 12px;
+  text-align: left;
+}
+
+.result-nav-item span {
+  font-size: 14px;
+  font-weight: 900;
+}
+
+.result-nav-item em {
+  color: var(--muted-2);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 800;
+}
+
+.result-nav-item.active {
+  border-color: rgba(134, 255, 29, 0.42);
+  background: rgba(134, 255, 29, 0.09);
+}
+
+.result-nav-item.active em {
+  color: var(--chartreuse);
+}
+
+/* ─── Audit workbench layout ─────────────────────────────────────────────── */
+
+.audit-workbench-layout {
+  display: block;
+  width: min(100%, 1080px);
+  margin: 0 auto 44px;
+}
+
+.audit-workbench-layout.with-sidebar {
+  display: grid;
+  grid-template-columns: 188px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.audit-workbench-layout.simple-audit {
+  width: min(100%, 900px);
+}
+
+.result-view {
+  display: grid;
+}
+
+.result-view[hidden] {
+  display: none !important;
+}
+
+/* ─── Result plan card ───────────────────────────────────────────────────── */
+
+.audit-next-action-card,
+.result-plan-card {
+  padding: 16px;
+  border: 1px solid rgba(134, 255, 29, 0.24);
+  border-radius: 16px;
+  background:
+    linear-gradient(135deg, rgba(134, 255, 29, 0.075), rgba(255, 255, 255, 0.024) 58%),
+    rgba(17, 18, 19, 0.72);
+  backdrop-filter: blur(16px);
+}
+
+.result-plan-card {
+  display: grid;
+  gap: 14px;
+}
+
+.audit-primary-actions-card {
+  margin-bottom: 14px;
+}
+
+.result-plan-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.audit-next-action-card span,
+.result-plan-head span,
+.plan-approval-gate span {
+  color: var(--chartreuse);
+  font-size: 11px;
+  font-weight: 850;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.audit-next-action-card h3,
+.result-plan-head h3 {
+  margin: 3px 0 4px;
+  font-size: 20px;
+  line-height: 1.15;
+}
+
+.audit-next-action-card p,
+.result-plan-head p,
+.plan-approval-gate p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.result-plan-summary {
+  display: grid;
+  grid-template-columns: 0.62fr 0.82fr 1.56fr;
+  gap: 10px;
+}
+
+.result-plan-summary.compact {
+  grid-template-columns: minmax(0, 220px);
+}
+
+.result-plan-summary > p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.result-plan-summary-item {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.result-plan-summary-item span,
+.result-plan-summary-item strong {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.result-plan-summary-item span {
+  color: rgba(255, 255, 255, 0.54);
+  font-size: 11px;
+  font-weight: 850;
+  text-transform: uppercase;
+}
+
+.result-plan-summary-item strong {
+  margin-top: 3px;
+  color: var(--white);
+  font-size: 14px;
+  line-height: 1.25;
+}
+
+/* ─── Technical details collapsible ─────────────────────────────────────── */
+
+.technical-details-card {
+  padding: 0;
+}
+
+.technical-details-card > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 54px;
+  padding: 16px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.technical-details-card > summary::-webkit-details-marker {
+  display: none;
+}
+
+.technical-details-card > summary span {
+  color: var(--white);
+  font-size: 15px;
+  font-weight: 900;
+}
+
+.technical-details-card > summary em {
+  color: var(--muted);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 850;
+}
+
+.technical-details-card > summary::after {
+  content: "Show";
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 6px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  color: var(--chartreuse);
+  font-size: 11px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.technical-details-card[open] > summary {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.technical-details-card[open] > summary::after {
+  content: "Hide";
+}
+
+.technical-details-card .audit-source-tabs {
+  padding: 16px 16px 0;
+}
+
+/* ─── Top issue card sub-selectors (new variants) ───────────────────────── */
+
+.top-issue-card p b {
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.top-issue-card .primary-action {
+  min-width: 96px;
+}
+
+/* ─── Operator wow card extras ───────────────────────────────────────────── */
+
+.operator-wow-card .slack-preview {
+  max-width: 780px;
+  margin: 2px 0 0;
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  color: rgba(255, 255, 255, 0.72);
+  background: rgba(0, 0, 0, 0.18);
+  font: 12px/1.45 var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.operator-wow-card.execution {
+  margin-bottom: 14px;
+}
+
+/* ─── Operator detail drawer ─────────────────────────────────────────────── */
+
+.operator-detail-drawer {
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.025);
+  overflow: hidden;
+}
+
+.operator-detail-drawer > summary {
+  min-height: 44px;
+  padding: 12px 14px;
+  color: rgba(255, 255, 255, 0.72);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 850;
+  list-style: none;
+}
+
+.operator-detail-drawer > summary::-webkit-details-marker {
+  display: none;
+}
+
+.operator-detail-drawer[open] > summary {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.operator-detail-drawer .result-plan-list {
+  padding: 10px;
+}
+
+/* ─── Workflow strip ─────────────────────────────────────────────────────── */
+
+.workflow-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.workflow-step {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.workflow-step.active {
+  border-color: rgba(134, 255, 29, 0.28);
+  background: rgba(134, 255, 29, 0.065);
+}
+
+.workflow-step span,
+.workflow-step strong,
+.workflow-step p {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.workflow-step span {
+  color: var(--chartreuse);
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.workflow-step strong {
+  margin-top: 5px;
+  color: var(--white);
+  font-size: 14px;
+  line-height: 1.1;
+}
+
+.workflow-step p {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+/* ─── Plan approval gate ─────────────────────────────────────────────────── */
+
+.plan-approval-gate {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  padding: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.16);
+}
+
+.plan-approval-gate strong {
+  display: block;
+  margin: 3px 0;
+  font-size: 16px;
+  line-height: 1.25;
+}

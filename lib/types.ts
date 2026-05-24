@@ -102,6 +102,7 @@ export interface ProviderAdapter {
   status: string;
   cost: string;
   role: string;
+  verification_needed?: string;
 }
 
 export interface ProviderAction {
