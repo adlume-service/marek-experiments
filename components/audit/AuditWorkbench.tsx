@@ -8,12 +8,16 @@ import SectionGrid from "./SectionGrid";
 import SourceTabs from "./SourceTabs";
 import PlanView from "./PlanView";
 import FloatingChat from "@/components/chat/FloatingChat";
+import TaskBoard from "@/components/board/TaskBoard";
+import WatchReport from "@/components/watch/WatchReport";
 
 const NAV: { key: ResultView; label: string; sub: string }[] = [
   { key: "audit",        label: "Audit",        sub: "Current state" },
   { key: "plan",         label: "Fixes",         sub: "Safe queue" },
   { key: "integrations", label: "Integrations",  sub: "Sources" },
   { key: "context",      label: "Context",       sub: "Company facts" },
+  { key: "board",        label: "Board",         sub: "Task queue" },
+  { key: "watch",        label: "Watch",         sub: "Health checks" },
 ];
 
 interface Props { audit: AuditResult; }
@@ -66,6 +70,8 @@ export default function AuditWorkbench({ audit }: Props) {
         {view === "plan"         && <PlanView tasks={audit.tasks} auditId={audit.audit_id} />}
         {view === "integrations" && <IntegrationsView />}
         {view === "context"      && <ContextView domain={audit.domain} />}
+        {view === "board"        && <TaskBoard tasks={audit.tasks} auditId={audit.audit_id} />}
+        {view === "watch"        && <WatchReport auditId={audit.audit_id} />}
       </section>
 
       <FloatingChat />
